@@ -1,0 +1,107 @@
+.login-page {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0, var(--primary-soft), transparent 58%),
+    var(--bg-page);
+}
+
+.login-card {
+  width: min(100%, 430px);
+  padding: clamp(28px, 7vw, 48px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-raised);
+  text-align: center;
+}
+
+.login-brand-icon {
+  width: 58px;
+  height: 58px;
+  margin-bottom: 20px;
+}
+
+.login-eyebrow {
+  color: var(--primary);
+  font-size: var(--font-size-caption);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.login-card h1 {
+  margin-top: 8px;
+  font-size: clamp(28px, 7vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.login-description {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+}
+
+.login-google-button {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 12px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.login-google-button:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-tint);
+}
+
+.login-google-button:active {
+  transform: scale(0.985);
+}
+
+.login-google-button svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+}
+
+.login-message,
+.login-setup-message {
+  margin-top: 18px;
+  color: var(--text-light);
+  font-size: var(--font-size-caption);
+  line-height: 1.6;
+}
+
+.login-setup-message {
+  padding: 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-sm);
+  background: var(--primary-tint);
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.login-page[hidden] {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  .login-page {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,7 @@
+database/.env*
+database/node_modules/
+database/archive/fisioclara.backup
+backend/node_modules/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/

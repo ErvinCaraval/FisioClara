@@ -1,0 +1,70 @@
+{
+  "modal-appointment": {
+    "id": "modal-appointment",
+    "path": "templates/modals/appointments.html"
+  },
+  "modal-appointment-services": {
+    "id": "modal-appointment-services",
+    "path": "templates/modals/appointments.html"
+  },
+  "modal-person": {
+    "id": "modal-person",
+    "path": "templates/modals/appointments.html"
+  },
+  "modal-person-delete-confirm": {
+    "id": "modal-person-delete-confirm",
+    "path": "templates/modals/appointments.html"
+  },
+  "modal-backup": {
+    "id": "modal-backup",
+    "path": "templates/modals/backup.html"
+  },
+  "modal-confirm": {
+    "id": "modal-confirm",
+    "path": "templates/modals/confirm.html"
+  },
+  "modal-expense-register": {
+    "id": "modal-expense-register",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-expense-register-category": {
+    "id": "modal-expense-register-category",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-other-expense": {
+    "id": "modal-other-expense",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-recurring-expense": {
+    "id": "modal-recurring-expense",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-expense-categories": {
+    "id": "modal-expense-categories",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-expense-category-editor": {
+    "id": "modal-expense-category-editor",
+    "path": "templates/modals/expenses.html"
+  },
+  "modal-income": {
+    "id": "modal-income",
+    "path": "templates/modals/income.html"
+  },
+  "modal-refund": {
+    "id": "modal-refund",
+    "path": "templates/modals/income.html"
+  },
+  "modal-apartado": {
+    "id": "modal-apartado",
+    "path": "templates/modals/savings.html"
+  },
+  "modal-aporte-apartado": {
+    "id": "modal-aporte-apartado",
+    "path": "templates/modals/savings.html"
+  },
+  "modal-service": {
+    "id": "modal-service",
+    "path": "templates/modals/services.html"
+  }
+}

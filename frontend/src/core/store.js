@@ -1,0 +1,577 @@
+import { ALMACENAMIENTO_CLAVE } from "../config/constants.js";
+import * as predeterminadoApi from "./api.js";
+import {
+  construirLimpioEstado,
+  esEstadoEfectivamenteVacio,
+  normalizarEstado,
+  validarRespaldo as validarRespaldoDatos
+} from "./migrations.js";
+import { obtenerActualHoraBogota, obtenerHoyISO } from "./periods.js";
+import { obtenerNavegadorAlmacenamiento } from "./storage.js";
+
+export function crearAlmacen({
+  storage: almacenamiento = obtenerNavegadorAlmacenamiento(),
+  api = predeterminadoApi,
+  onError: alError = null,
+  nowProvider: ahoraProvider = obtenerHoyISO
+} = {}) {
+  let persistenciaError = null;
+  let ilegibleAlmacenamiento = false;
+  let servidorEnabled = false;
+  let remotoRevision = null;
+  let ultimoSyncedEstado = null;
+  let metricasQueue = Promise.resolve();
+  let sincronizacionEstado = "local"; // "local" | "syncing" | "synced" | "offline" | "error"
+  let sincronizacionMensaje = "Guardado en este dispositivo";
+  let sincronizacionEnFlight = false;
+  let sincronizacionQueued = false;
+  let sincronizacionPromesa = null;
+  let remotoQueue = Promise.resolve();
+
+  const listeners = new Set();
+  const sincronizacionListeners = new Set();
+
+  function establecerSincronizacionEstado(estado, mensaje) {
+    sincronizacionEstado = estado;
+    sincronizacionMensaje = mensaje;
+    sincronizacionListeners.forEach((oyente) => oyente({ status: sincronizacionEstado, message: sincronizacionMensaje, revision: remotoRevision }));
+  }
+
+  function informarPersistenciaError(mensaje, error, notificar = true) {
+    persistenciaError = { message: mensaje, cause: error };
+    console.error(mensaje, error);
+    if (notificar && typeof alError === "function") {
+      alError(mensaje, error);
+    }
+  }
+
+  function persistirEstado(siguienteEstado, permitirIlegible = false, notificar = true) {
+    if (ilegibleAlmacenamiento && !permitirIlegible) {
+      const error = new Error("No se sobrescribieron los datos guardados porque no pudieron leerse.");
+      informarPersistenciaError(error.message, persistenciaError?.cause || error, notificar);
+      if (notificar) throw error;
+      return false;
+    }
+
+    try {
+      almacenamiento.setItem(ALMACENAMIENTO_CLAVE, JSON.stringify(siguienteEstado));
+      persistenciaError = null;
+      ilegibleAlmacenamiento = false;
+      return true;
+    } catch (error) {
+      informarPersistenciaError("No se pudieron guardar los cambios en este navegador.", error, notificar);
+      if (notificar) throw error;
+      return false;
+    }
+  }
+
+  function cargarEstado() {
+    const hoyISO = ahoraProvider();
+    let crudo;
+    try {
+      crudo = almacenamiento.getItem(ALMACENAMIENTO_CLAVE);
+    } catch (error) {
+      ilegibleAlmacenamiento = true;
+      informarPersistenciaError(
+        "No se pudo leer el almacenamiento local; no se sobrescribirán datos existentes.",
+        error,
+        false
+      );
+      return construirLimpioEstado(hoyISO);
+    }
+
+    if (!crudo) {
+      const limpioEstado = construirLimpioEstado(hoyISO);
+      persistirEstado(limpioEstado, true, false);
+      return limpioEstado;
+    }
+
+    let guardado;
+    try {
+      guardado = JSON.parse(crudo);
+      if (!guardado || typeof guardado !== "object" || Array.isArray(guardado)) {
+        throw new TypeError("El estado guardado no es un objeto válido.");
+      }
+    } catch (error) {
+      ilegibleAlmacenamiento = true;
+      informarPersistenciaError(
+        "Los datos guardados están dañados; no se sobrescribirán automáticamente.",
+        error,
+        false
+      );
+      return construirLimpioEstado(hoyISO);
+    }
+
+    const resultado = normalizarEstado(guardado, hoyISO);
+    if (JSON.stringify(resultado.state) !== crudo || resultado.categoriesChanged) {
+      persistirEstado(resultado.state, false, false);
+    }
+    return resultado.state;
+  }
+
+  let estado = cargarEstado();
+
+  function notificarListeners() {
+    listeners.forEach((oyente) => oyente(estado));
+  }
+
+  function aplicarEstadoConfirmado(resultado, estadoEnviado) {
+    if (!resultado?.state || typeof resultado.state !== "object") {
+      ultimoSyncedEstado = estadoEnviado;
+      return;
+    }
+
+    const estadoSinCambiosDuranteEnvio = JSON.stringify(estado) === estadoEnviado;
+    const gastosExistentes = new Map(estado.otrosGastos.map((gasto) => [gasto.id, gasto]));
+    let cambio = false;
+    for (const gasto of resultado.state.otrosGastos || []) {
+      const gastoLocal = gastosExistentes.get(gasto.id);
+      if (
+        gastoLocal &&
+        gastoLocal.tipo === undefined &&
+        gasto.tipo &&
+        gastoLocal.categoria === gasto.categoria
+      ) {
+        gastoLocal.tipo = gasto.tipo;
+        cambio = true;
+      } else if (gasto.recurrenteId && !gastoLocal) {
+        estado.otrosGastos.push(gasto);
+        gastosExistentes.set(gasto.id, gasto);
+        cambio = true;
+      }
+    }
+
+    const apartadosExistentes = new Map(estado.apartados.map((apartado) => [apartado.id, apartado]));
+    for (const apartadoConfirmado of resultado.state.apartados || []) {
+      const apartado = apartadosExistentes.get(apartadoConfirmado.id);
+      if (!apartado) continue;
+      const entregasPorId = new Map((apartado.entregas || []).map((entrega) => [entrega.id, entrega]));
+      for (const entregaConfirmada of apartadoConfirmado.entregas || []) {
+        const entrega = entregasPorId.get(entregaConfirmada.id);
+        if (!entrega) continue;
+        if (!entrega.nombreRegla && entregaConfirmada.nombreRegla) {
+          entrega.nombreRegla = entregaConfirmada.nombreRegla;
+          cambio = true;
+        }
+        if (!entrega.periodoId && entregaConfirmada.periodoId) {
+          entrega.periodoId = entregaConfirmada.periodoId;
+          cambio = true;
+        }
+      }
+    }
+
+    if (!estadoSinCambiosDuranteEnvio) {
+      ultimoSyncedEstado = estadoEnviado;
+      if (cambio) {
+        persistirEstado(estado, true, false);
+        notificarListeners();
+      }
+      return;
+    }
+
+    const programacionesPorId = new Map(
+      estado.gastosRecurrentes.map((programacion) => [programacion.id, programacion])
+    );
+    for (const programacionConfirmada of resultado.state.gastosRecurrentes || []) {
+      const programacion = programacionesPorId.get(programacionConfirmada.id);
+      if (!programacion) continue;
+
+      const ocurrencias = new Map(
+        (programacion.ocurrencias || []).map((ocurrencia) => [ocurrencia.fecha, ocurrencia])
+      );
+      let cambioOcurrencias = false;
+      for (const ocurrencia of programacionConfirmada.ocurrencias || []) {
+        const anterior = ocurrencias.get(ocurrencia.fecha);
+        if (JSON.stringify(anterior) !== JSON.stringify(ocurrencia)) {
+          ocurrencias.set(ocurrencia.fecha, ocurrencia);
+          cambioOcurrencias = true;
+          cambio = true;
+        }
+      }
+      if (cambioOcurrencias) programacion.ocurrencias = [...ocurrencias.values()];
+    }
+
+    ultimoSyncedEstado = JSON.stringify(estado);
+    if (cambio) {
+      persistirEstado(estado, true, false);
+      notificarListeners();
+    }
+  }
+
+  function encolarRemotoOperacion(operacion) {
+    const solicitud = remotoQueue.then(operacion);
+    remotoQueue = solicitud.then(() => undefined, () => undefined);
+    return solicitud;
+  }
+
+  async function enviarEstadoRemoto(estadoInstantanea) {
+    const enviarEstado = () => api.pushRemoteState(JSON.parse(estadoInstantanea), remotoRevision);
+    let resultado;
+    try {
+      resultado = await enviarEstado();
+    } catch (error) {
+      if (error.status !== 409 || error.data?.currentRevision === undefined) throw error;
+      const masReciente = await api.fetchRemoteState();
+      remotoRevision = masReciente.revision;
+      resultado = await enviarEstado();
+    }
+    remotoRevision = resultado.revision;
+    aplicarEstadoConfirmado(resultado, estadoInstantanea);
+  }
+
+  async function flushRemotoSincronizacion() {
+    if (!servidorEnabled) return false;
+    if (sincronizacionEnFlight) {
+      sincronizacionQueued = true;
+      if (sincronizacionPromesa) await sincronizacionPromesa;
+      return sincronizacionEstado === "synced";
+    }
+
+    sincronizacionEnFlight = true;
+    sincronizacionPromesa = (async () => {
+      do {
+        sincronizacionQueued = false;
+        establecerSincronizacionEstado("syncing", "Guardando en base de datos...");
+        try {
+          await encolarRemotoOperacion(async () => {
+            await enviarEstadoRemoto(JSON.stringify(estado));
+          });
+          establecerSincronizacionEstado("synced", "Sincronizado");
+        } catch (error) {
+          if (error.status && error.status >= 400 && error.status < 500) {
+            establecerSincronizacionEstado("error", error.message || "Validación rechazada por servidor");
+            if (typeof alError === "function") alError(error.message);
+          } else {
+            establecerSincronizacionEstado("offline", "Sin conexión · Guardado localmente");
+          }
+          break;
+        }
+      }
+      while (sincronizacionQueued);
+    })();
+
+    try {
+      await sincronizacionPromesa;
+    } finally {
+      sincronizacionEnFlight = false;
+      sincronizacionPromesa = null;
+    }
+    return sincronizacionEstado === "synced";
+  }
+
+  async function conciliarDiezmoRemoto() {
+    if (!servidorEnabled || typeof api.reconcileRemoteTithe !== "function") return false;
+    if (!(await flushRemotoSincronizacion())) return false;
+
+    return encolarRemotoOperacion(async () => {
+      const estadoInstantanea = JSON.stringify(estado);
+      if (estadoInstantanea !== ultimoSyncedEstado) {
+        await enviarEstadoRemoto(estadoInstantanea);
+      }
+
+      const resultado = await api.reconcileRemoteTithe();
+      if (!resultado?.state || typeof resultado.state !== "object") {
+        throw new Error("La conciliación del diezmo no devolvió un estado válido.");
+      }
+      remotoRevision = resultado.revision;
+
+      const diezmoLocal = estado.apartados.find(
+        (apartado) => apartado.id === "apa_diezmo" ||
+          (apartado.nombre || "").trim().toLocaleLowerCase() === "diezmo"
+      );
+      const diezmoRemoto = (resultado.state.apartados || []).find(
+        (apartado) => apartado.id === "apa_diezmo" ||
+          (apartado.nombre || "").trim().toLocaleLowerCase() === "diezmo"
+      );
+      let cambio = false;
+      if (diezmoLocal && diezmoRemoto) {
+        const deducciones = new Map(
+          (diezmoLocal.deducciones || []).map((deduccion) => [deduccion.id, deduccion])
+        );
+        for (const deduccion of diezmoRemoto.deducciones || []) {
+          if (JSON.stringify(deducciones.get(deduccion.id)) !== JSON.stringify(deduccion)) {
+            deducciones.set(deduccion.id, deduccion);
+            cambio = true;
+          }
+        }
+        if (cambio) diezmoLocal.deducciones = [...deducciones.values()];
+      }
+
+      if (cambio) {
+        persistirEstado(estado, true);
+        notificarListeners();
+      }
+      ultimoSyncedEstado = JSON.stringify(estado);
+      return true;
+    });
+  }
+
+  async function eliminarPeriodosCerrados(ids) {
+    if (!servidorEnabled || typeof api.deleteRemoteClosedPeriods !== "function") {
+      throw new Error("Conecta la base de datos para eliminar períodos cerrados de forma segura.");
+    }
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string" || !id)) {
+      throw new Error("Selecciona al menos un período cerrado válido.");
+    }
+    if (!(await flushRemotoSincronizacion())) {
+      throw new Error("No se pudo sincronizar el historial. Revisa la conexión e inténtalo de nuevo.");
+    }
+
+    return encolarRemotoOperacion(async () => {
+      const estadoEnviado = JSON.stringify(estado);
+      if (estadoEnviado !== ultimoSyncedEstado) await enviarEstadoRemoto(estadoEnviado);
+      const instantaneaEnviada = JSON.parse(estadoEnviado);
+      const resultado = await api.deleteRemoteClosedPeriods(ids, remotoRevision);
+      if (!resultado?.state || typeof resultado.state !== "object") {
+        throw new Error("El servidor no devolvió el historial actualizado tras eliminar períodos.");
+      }
+
+      remotoRevision = resultado.revision;
+      const estadoServidor = normalizarEstado(resultado.state, ahoraProvider()).state;
+      if (JSON.stringify(estado) === estadoEnviado) {
+        estado = estadoServidor;
+      } else {
+        const idsEliminados = new Set(resultado.deletedPeriodIds || ids);
+        const periodosEliminados = instantaneaEnviada.periodosFinancieros.filter(
+          (periodo) => idsEliminados.has(periodo.id)
+        );
+        estado = normalizarEstado(estado, ahoraProvider()).state;
+        estado.periodosFinancieros = estado.periodosFinancieros.filter(
+          (periodo) => !idsEliminados.has(periodo.id)
+        );
+        estado.cobros = estado.cobros.filter((pago) => !idsEliminados.has(pago.periodoId));
+        estado.otrosGastos = estado.otrosGastos.filter((gasto) => !idsEliminados.has(gasto.periodoId));
+        const diezmo = estado.apartados.find(
+          (apartado) =>
+            apartado.id === "apa_diezmo" ||
+            (apartado.nombre || "").trim().toLocaleLowerCase() === "diezmo"
+        );
+        if (Array.isArray(diezmo?.deducciones)) {
+          diezmo.deducciones = diezmo.deducciones.filter(
+            (deduccion) =>
+              !periodosEliminados.some(
+                (periodo) => deduccion.inicio >= periodo.inicio && deduccion.fin <= periodo.fin
+              )
+          );
+        }
+        const auditoriasEnviadas = new Set(instantaneaEnviada.auditoria.map((registro) => registro.id));
+        const auditoriasNuevas = estadoServidor.auditoria.filter(
+          (registro) => !auditoriasEnviadas.has(registro.id)
+        );
+        estado.auditoria.unshift(...auditoriasNuevas);
+      }
+
+      ultimoSyncedEstado = JSON.stringify(estadoServidor);
+      persistirEstado(estado, true);
+      notificarListeners();
+      establecerSincronizacionEstado("synced", "Sincronizado");
+      if (JSON.stringify(estado) !== ultimoSyncedEstado) void flushRemotoSincronizacion();
+      return resultado;
+    });
+  }
+
+  async function obtenerMetricas(inicio, fin, periodo = null) {
+    if (!servidorEnabled || typeof api.fetchRemoteMetrics !== "function") return null;
+    const solicitud = metricasQueue.then(async () => {
+      try {
+        return await encolarRemotoOperacion(async () => {
+          const actualEstado = JSON.stringify(estado);
+          if (actualEstado !== ultimoSyncedEstado) {
+            const estadoInstantanea = JSON.parse(actualEstado);
+            try {
+              const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
+              remotoRevision = synced.revision;
+            } catch (error) {
+              if (error.status !== 409 || error.data?.currentRevision === undefined) throw error;
+              const masReciente = await api.fetchRemoteState();
+              remotoRevision = masReciente.revision;
+              const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
+              remotoRevision = synced.revision;
+            }
+            ultimoSyncedEstado = actualEstado;
+          }
+          const resultado = await api.fetchRemoteMetrics(inicio, fin, periodo);
+          return resultado.metrics;
+        });
+      } catch (error) {
+        if (error.status && error.status >= 400 && error.status < 500) {
+          establecerSincronizacionEstado("error", error.message || "El servidor rechazó la consulta financiera");
+        } else {
+          establecerSincronizacionEstado("offline", "Sin conexión · Cifras financieras no disponibles");
+        }
+        throw error;
+      }
+    });
+    metricasQueue = solicitud.then(() => undefined, () => undefined);
+    return solicitud;
+  }
+
+  async function inicializarRemotoSincronizacion() {
+    if (!api || typeof api.checkHealth !== "function") return false;
+    const healthy = await api.checkHealth();
+    if (!healthy) {
+      servidorEnabled = false;
+      establecerSincronizacionEstado("local", "Modo local");
+      return false;
+    }
+
+    servidorEnabled = true;
+    establecerSincronizacionEstado("syncing", "Conectando base de datos...");
+
+    try {
+      const remoto = await api.fetchRemoteState();
+      remotoRevision = remoto.revision;
+
+      if (remoto.isEmpty && !esEstadoEfectivamenteVacio(estado)) {
+        const estadoInstantanea = JSON.stringify(estado);
+        const pushed = await api.pushRemoteState(JSON.parse(estadoInstantanea), remotoRevision);
+        remotoRevision = pushed.revision;
+        aplicarEstadoConfirmado(pushed, estadoInstantanea);
+        establecerSincronizacionEstado("synced", "Sincronizado");
+      } else if (!remoto.isEmpty) {
+        estado = normalizarEstado(remoto.state, ahoraProvider()).state;
+        ultimoSyncedEstado = JSON.stringify(estado);
+        persistirEstado(estado, true, false);
+        establecerSincronizacionEstado("synced", "Sincronizado");
+        notificarListeners();
+      } else {
+        ultimoSyncedEstado = JSON.stringify(estado);
+        establecerSincronizacionEstado("synced", "Sincronizado");
+      }
+      if (typeof api.reconcileRemoteTithe === "function") {
+        try {
+          const reconciled = await api.reconcileRemoteTithe();
+          remotoRevision = reconciled.revision;
+          estado = normalizarEstado(reconciled.state, ahoraProvider()).state;
+          ultimoSyncedEstado = JSON.stringify(estado);
+          persistirEstado(estado, true, false);
+          notificarListeners();
+        } catch (error) {
+          console.warn("No se pudieron reconciliar los diezmos:", error);
+        }
+      }
+      return true;
+    } catch (error) {
+      establecerSincronizacionEstado("offline", "Sin conexión · Guardado localmente");
+      console.warn("No se pudo sincronizar al iniciar:", error);
+      return false;
+    }
+  }
+
+  function suscribir(oyente) {
+    listeners.add(oyente);
+    return () => listeners.delete(oyente);
+  }
+
+  function suscribirSincronizacion(oyente) {
+    sincronizacionListeners.add(oyente);
+    return () => sincronizacionListeners.delete(oyente);
+  }
+
+  function obtenerEstado() {
+    return estado;
+  }
+
+  function guardarEstado({ notify: notificar = true } = {}) {
+    persistirEstado(estado, false, true);
+    if (notificar) notificarListeners();
+    if (servidorEnabled) {
+      void flushRemotoSincronizacion();
+    }
+  }
+
+  function actualizar(mutator, { audit: auditoria = null, notify: notificar = true } = {}) {
+    mutator(estado);
+    if (auditoria) {
+      agregarAuditoria(auditoria.accion, auditoria.detalle, auditoria.anterior, auditoria.nuevo);
+    }
+    guardarEstado({ notify: notificar });
+    return estado;
+  }
+
+  function restablecerALimpioEstado() {
+    estado = construirLimpioEstado(ahoraProvider());
+    persistirEstado(estado, true);
+    notificarListeners();
+    if (servidorEnabled) {
+      establecerSincronizacionEstado("syncing", "Reiniciando base de datos...");
+      void encolarRemotoOperacion(() => api.resetRemoteState())
+        .then((res) => {
+          remotoRevision = res.revision;
+          establecerSincronizacionEstado("synced", "Sincronizado");
+        })
+        .catch(() => establecerSincronizacionEstado("offline", "Sin conexión · Guardado localmente"));
+    }
+    return estado;
+  }
+
+  function validarRespaldo(guardado) {
+    return validarRespaldoDatos(guardado, ahoraProvider());
+  }
+
+  function restaurarRespaldo(guardado) {
+    const restoredEstado = validarRespaldo(guardado);
+    persistirEstado(restoredEstado, true);
+    estado = restoredEstado;
+    notificarListeners();
+    if (servidorEnabled) {
+      establecerSincronizacionEstado("syncing", "Restaurando en base de datos...");
+      void encolarRemotoOperacion(() => api.restoreRemoteBackup(restoredEstado))
+        .then((res) => {
+          remotoRevision = res.revision;
+          establecerSincronizacionEstado("synced", "Sincronizado");
+        })
+        .catch(() => establecerSincronizacionEstado("offline", "Sin conexión · Guardado localmente"));
+    }
+    return estado;
+  }
+
+  function agregarAuditoria(accion, detalle, anterior, nuevo) {
+    estado.auditoria.unshift({
+      id: `aud_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+      fechaHora: `${estado.meta.hoyISO} ${obtenerActualHoraBogota()}`,
+      usuario: "Titular",
+      accion,
+      detalle,
+      anterior: anterior || "—",
+      nuevo: nuevo || "—"
+    });
+  }
+
+  function genIdentificador(prefix) {
+    return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  }
+
+  return {
+    getState: obtenerEstado,
+    subscribe: suscribir,
+    subscribeSync: suscribirSincronizacion,
+    initRemoteSync: inicializarRemotoSincronizacion,
+    fetchMetrics: obtenerMetricas,
+    retrySync: flushRemotoSincronizacion,
+    reconcileTithe: conciliarDiezmoRemoto,
+    deleteClosedPeriods: eliminarPeriodosCerrados,
+    getSyncInfo: () => ({ status: sincronizacionEstado, message: sincronizacionMensaje, revision: remotoRevision, backendEnabled: servidorEnabled }),
+    saveState: guardarEstado,
+    update: actualizar,
+    resetToCleanState: restablecerALimpioEstado,
+    validateBackup: validarRespaldo,
+    restoreBackup: restaurarRespaldo,
+    addAudit: agregarAuditoria,
+    genId: genIdentificador,
+    getPersistenceError: () => persistenciaError
+  };
+}
+
+let predeterminadoAlmacen = null;
+
+export function obtenerAlmacen() {
+  if (!predeterminadoAlmacen) {
+    predeterminadoAlmacen = crearAlmacen();
+  }
+  return predeterminadoAlmacen;
+}
+
+export function establecerPredeterminadoAlmacen(instancia) {
+  predeterminadoAlmacen = instancia;
+}

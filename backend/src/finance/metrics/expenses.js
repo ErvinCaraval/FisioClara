@@ -1,0 +1,67 @@
+import { obtenerGastoFrecuencia, obtenerGastoMetricasEnRango } from "./common.js";
+import { enRango } from "../calendar.js";
+
+export function calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio) {
+  const otrosGastosPeriodo = obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio);
+  const gastosOcasionalesPendientes = (estado.otrosGastos || []).filter(
+    (gasto) =>
+      gasto.estadoPago === "pendiente" &&
+      !gasto.obligacionId &&
+      enRango(gasto.fechaOcurrencia || gasto.fecha, inicioISO, finISO)
+  );
+  const totalGastosOcasionalesPendientes = gastosOcasionalesPendientes.reduce(
+    (suma, gasto) => suma + Math.round(Number(gasto.valor) || 0),
+    0
+  );
+  const totalOtrosGastos = otrosGastosPeriodo.reduce(
+    (suma, gasto) => suma + Math.round(gasto.valor || 0),
+    0
+  );
+  const gastosPorTipo = { Trabajo: 0, Personal: 0, "Sin clasificar": 0 };
+  const gastosPorFrecuencia = {
+    Diario: 0,
+    Semanal: 0,
+    Quincenal: 0,
+    Mensual: 0,
+    Trimestral: 0,
+    Semestral: 0,
+    Anual: 0,
+    Ocasional: 0
+  };
+  const gastosPorCategoria = {};
+  const gastosPorCategoriaYFrecuencia = {};
+  const gastosPorTipoYFrecuencia = {
+    Diario: { Trabajo: 0, Personal: 0, "Sin clasificar": 0 }
+  };
+  for (const gasto of otrosGastosPeriodo) {
+    const categoria = (estado.categoriasGastos || []).find((elemento) => elemento.nombre === gasto.categoria);
+    const tipo = ["Trabajo", "Personal", "Sin clasificar"].includes(categoria?.tipo)
+      ? categoria.tipo
+      : ["Trabajo", "Personal", "Sin clasificar"].includes(gasto.tipo)
+        ? gasto.tipo
+        : "Sin clasificar";
+    const monto = Math.round(Number(gasto.valor) || 0);
+    gastosPorTipo[tipo] += monto;
+    const frecuencia = obtenerGastoFrecuencia(estado, gasto);
+    gastosPorFrecuencia[frecuencia] += monto;
+    gastosPorCategoria[gasto.categoria || "Sin categoría"] =
+      (gastosPorCategoria[gasto.categoria || "Sin categoría"] || 0) + monto;
+    gastosPorCategoriaYFrecuencia[frecuencia] ||= {};
+    gastosPorCategoriaYFrecuencia[frecuencia][gasto.categoria || "Sin categoría"] =
+      (gastosPorCategoriaYFrecuencia[frecuencia][gasto.categoria || "Sin categoría"] || 0) + monto;
+    gastosPorTipoYFrecuencia[frecuencia] ||= { Trabajo: 0, Personal: 0, "Sin clasificar": 0 };
+    gastosPorTipoYFrecuencia[frecuencia][tipo] += monto;
+  }
+  const totalGastos = totalOtrosGastos;
+  return {
+    otrosGastosPeriodo,
+    totalGastosOcasionalesPendientes,
+    totalOtrosGastos,
+    totalGastos,
+    gastosPorTipo,
+    gastosPorFrecuencia,
+    gastosPorCategoria,
+    gastosPorCategoriaYFrecuencia,
+    gastosPorTipoYFrecuencia
+  };
+}

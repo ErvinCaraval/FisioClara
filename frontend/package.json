@@ -1,0 +1,19 @@
+{
+  "name": "fisioclara-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA modular para agenda, cobros y control financiero de fisioterapia independiente.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test ../tests/frontend/*.test.js",
+    "build": "node scripts/build.mjs",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

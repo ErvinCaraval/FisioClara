@@ -1,0 +1,54 @@
+<div class="period-customize">
+  <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-customize aria-expanded="false">
+    Personalizar período
+  </button>
+  <dialog class="period-config-dialog" data-period-config-panel aria-modal="true" aria-labelledby="periodConfigTitle">
+    <section class="period-config">
+      <header class="period-config-header">
+        <div>
+          <span class="period-config-eyebrow">AJUSTES DEL PERÍODO</span>
+          <h3 id="periodConfigTitle">Personalizar período {{optionLabel}}</h3>
+        </div>
+        <button type="button" class="period-config-close" data-period-cancel aria-label="Cerrar personalización">
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+      <p class="period-config-intro">Elige cómo quieres delimitar esta frecuencia. El ajuste se guarda solo para esta opción.</p>
+      <div class="period-config-body">
+        <label class="field-group">
+          <span class="field-label">Tipo de período</span>
+          <select class="input-box" data-period-mode>
+            <option value="calendario" {{#calendarMode}}selected{{/calendarMode}}>Período de calendario</option>
+            <option value="anclado" {{#anchoredMode}}selected{{/anchoredMode}}>Ciclo desde una fecha elegida</option>
+            <option value="rango" {{#rangeMode}}selected{{/rangeMode}}>Rango exacto</option>
+          </select>
+        </label>
+        <div class="period-config-fields" data-period-anchored-fields>
+          <label class="field-group">
+            <span class="field-label">Repetir cada</span>
+            <input type="number" class="input-box num" data-period-interval min="1" max="32767" step="1" value="{{interval}}" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">Fecha de inicio</span>
+            <input type="date" class="input-box" data-period-anchor value="{{anchorDate}}" />
+          </label>
+          <p class="field-help">Los ciclos consecutivos no se solapan: el siguiente comienza el día posterior al anterior.</p>
+        </div>
+        <div class="period-config-fields" data-period-range-fields>
+          <label class="field-group">
+            <span class="field-label">Desde (incluida)</span>
+            <input type="date" class="input-box" data-period-start value="{{rangeStart}}" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">Hasta (incluida)</span>
+            <input type="date" class="input-box" data-period-end value="{{rangeEnd}}" />
+          </label>
+        </div>
+      </div>
+      <footer class="period-config-actions">
+        <button type="button" class="btn-sm btn-ghost" data-period-cancel>Cancelar</button>
+        <button type="button" class="btn-sm btn-primary" data-period-apply>Aplicar período</button>
+      </footer>
+    </section>
+  </dialog>
+</div>

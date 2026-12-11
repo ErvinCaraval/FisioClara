@@ -1,0 +1,48 @@
+import { enRango } from "../calendar.js";
+
+export function calcularAhorrosMetricas(
+  estado,
+  inicioISO,
+  finISO,
+  saldoEstimado,
+  gananciaAntesDiezmo,
+  ingresos
+) {
+  const apartadosDetalle = (estado.apartados || [])
+    .filter((elemento) => elemento.id !== "apa_diezmo" && (elemento.nombre || "").trim().toLocaleLowerCase() !== "diezmo")
+    .map((elemento) => {
+      const baseMonto = elemento.base === "d"
+        ? Math.max(0, saldoEstimado)
+        : elemento.base === "b" || elemento.base === "c"
+          ? Math.max(0, gananciaAntesDiezmo)
+          : ingresos;
+      const debia = elemento.tipo === "porcentaje"
+        ? Math.round((baseMonto * Number(elemento.valor || 0)) / 100)
+        : Math.round(Number(elemento.valor || 0));
+      const entregado = (elemento.entregas || [])
+        .filter((entrega) => enRango(entrega.fecha, inicioISO, finISO))
+        .reduce((suma, entrega) => suma + Math.round(Number(entrega.monto) || 0), 0);
+      return {
+        id: elemento.id,
+        nombre: elemento.nombre,
+        tipo: elemento.tipo,
+        valor: Number(elemento.valor || 0),
+        base: elemento.base,
+        destino: elemento.destino,
+        frecuencia: elemento.frecuencia,
+        estado: elemento.estado,
+        baseMonto,
+        debia,
+        entregado,
+        falta: Math.max(0, debia - entregado)
+      };
+    });
+  const apartadosTotal = apartadosDetalle.reduce((suma, elemento) => suma + elemento.debia, 0);
+  const apartadosPendientes = apartadosDetalle.reduce((suma, elemento) => suma + elemento.falta, 0);
+  return {
+    apartadosDetalle,
+    apartadosTotal,
+    apartadosPendientes,
+    saldoTrasApartados: saldoEstimado - apartadosTotal
+  };
+}

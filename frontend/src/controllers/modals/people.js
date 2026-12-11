@@ -1,0 +1,138 @@
+import { formatearCOP } from "../../core/formatters.js";
+import { obtenerAlmacen } from "../../core/store.js";
+import { representarPlantilla } from "../../core/templates.js";
+import { obtenerServicioPrecio, conciliarCitaSeries } from "../../domain/appointments.js";
+import { esNombrePersonaValido, esTelefonoValido } from "../../domain/validation.js";
+import { abrirPanel } from "../../ui/modal.js";
+import { mostrarToast } from "../../ui/toast.js";
+
+export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, { onRender: alRepresentar = () => {} } = {}) {
+  const almacen = obtenerAlmacen();
+  const estado = almacen.getState();
+  const existente = personaIdentificador ? estado.pacientes.find((persona) => persona.id === personaIdentificador) : null;
+  const asignadoServicioIds = new Set(existente?.servicioIds || []);
+
+  const servicios = estado.servicios.map((servicio) => ({
+    id: servicio.id,
+    checked: asignadoServicioIds.has(servicio.id),
+    name: servicio.nombre,
+    priceFormatted: formatearCOP(obtenerServicioPrecio(servicio)),
+    duration: servicio.duracionMin
+  }));
+
+  let confirmarDel = false;
+
+  abrirPanel(
+    representarPlantilla("modal-person", {
+      title: existente ? "Editar paciente" : "Nuevo paciente",
+      name: existente ? existente.nombre : "",
+      initials: existente ? existente.iniciales : "",
+      hasServices: servicios.length > 0,
+      services: servicios,
+      phone: existente ? existente.telefono : "",
+      payer: existente ? existente.pagador : "El mismo paciente",
+      address: existente ? existente.direccion : "",
+      note: existente ? existente.nota : "",
+      isEdit: Boolean(existente),
+      isActive: existente ? existente.activo : true,
+      submitLabel: existente ? "Guardar cambios" : "Guardar persona"
+    }),
+    (panel, cerrar) => {
+      let esActivo = existente ? existente.activo : true;
+      panel.querySelector("#npActivo")?.addEventListener("click", (evento) => {
+        esActivo = !esActivo;
+        evento.target.classList.toggle("on", esActivo);
+        evento.target.setAttribute("aria-checked", esActivo ? "true" : "false");
+      });
+
+      panel.querySelector("#btnSavePac").addEventListener("click", () => {
+        const nombre = panel.querySelector("#npNom").value.trim();
+        if (!esNombrePersonaValido(nombre)) {
+          mostrarToast("Escribe un nombre válido sin números");
+          return;
+        }
+        const telefono = panel.querySelector("#npTel").value.trim();
+        if (!esTelefonoValido(telefono)) {
+          mostrarToast("Escribe un teléfono válido o déjalo vacío");
+          return;
+        }
+        const servicioIds = [...panel.querySelectorAll("[data-person-service]:checked")]
+          .map((entrada) => entrada.getAttribute("data-person-service"))
+          .filter((servicioIdentificador) => estado.servicios.some((servicio) => servicio.id === servicioIdentificador));
+        if (estado.servicios.length > 0 && !servicioIds.length) {
+          mostrarToast("Asigna al menos un servicio a esta persona");
+          return;
+        }
+        const payload = {
+          nombre: nombre,
+          iniciales: panel.querySelector("#npIni").value.trim() || nombre.slice(0, 2).toUpperCase(),
+          telefono: telefono || "Sin registrar",
+          pagador: panel.querySelector("#npPag").value.trim() || "El mismo paciente",
+          servicioIds: servicioIds,
+          direccion: panel.querySelector("#npDir").value.trim() || "Domicilio",
+          nota: panel.querySelector("#npNota").value.trim(),
+          activo: esActivo
+        };
+        if (existente) {
+          Object.assign(existente, payload);
+          almacen.addAudit("Persona editada", nombre, "—", "Actualizada");
+        } else {
+          estado.pacientes.push({
+            id: almacen.genId("pac"),
+            fechaAutorizacion: estado.meta.hoyISO,
+            ...payload
+          });
+          almacen.addAudit("Persona creada", nombre, "—", "Activa");
+        }
+        almacen.saveState();
+        cerrar();
+        mostrarToast("Paciente guardado");
+        if (alGuardadoRetrollamada) alGuardadoRetrollamada();
+        else alRepresentar();
+      });
+
+      panel.querySelector("#btnDeletePac")?.addEventListener("click", (evento) => {
+        if (!confirmarDel) {
+          confirmarDel = true;
+          evento.target.textContent = "Confirmar eliminación definitiva";
+          return;
+        }
+        estado.pacientes = estado.pacientes.filter((persona) => persona.id !== existente.id);
+        estado.citas = estado.citas.filter((cita) => cita.pacienteId !== existente.id);
+        conciliarCitaSeries(estado);
+        almacen.addAudit("Persona eliminada", existente.nombre, "Activa", "Eliminada");
+        almacen.saveState();
+        cerrar();
+        mostrarToast("Persona y sus citas eliminadas");
+        alRepresentar();
+      });
+    }
+  );
+}
+
+export function abrirConfirmarEliminarPersonaModal(personaIdentificador, { onRender: alRepresentar = () => {} } = {}) {
+  const almacen = obtenerAlmacen();
+  const estado = almacen.getState();
+  const persona = estado.pacientes.find((elemento) => elemento.id === personaIdentificador);
+  if (!persona) return;
+  const citaCantidad = estado.citas.filter((cita) => cita.pacienteId === persona.id).length;
+
+  abrirPanel(
+    representarPlantilla("modal-person-delete-confirm", {
+      name: persona.nombre,
+      appointmentCount: citaCantidad
+    }),
+    (panel, cerrar) => {
+      panel.querySelector("#btnConfDelPac").addEventListener("click", () => {
+        estado.pacientes = estado.pacientes.filter((elemento) => elemento.id !== persona.id);
+        estado.citas = estado.citas.filter((cita) => cita.pacienteId !== persona.id);
+        conciliarCitaSeries(estado);
+        almacen.addAudit("Persona eliminada", persona.nombre, `${citaCantidad} citas`, "Eliminada");
+        almacen.saveState();
+        cerrar();
+        mostrarToast("Registro eliminado");
+        alRepresentar();
+      });
+    }
+  );
+}

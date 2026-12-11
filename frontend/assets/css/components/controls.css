@@ -1,0 +1,419 @@
+.period-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.period-controls-panel {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.period-navigation {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 9px;
+  border-radius: 13px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.period-navigation-shell {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.period-customize-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.period-customize {
+  flex: 0 0 auto;
+}
+
+.period-config-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(82dvh, 680px);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+}
+
+.period-config-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(2px);
+}
+
+.period-config {
+  width: 100%;
+  max-height: min(82dvh, 680px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 4vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-raised);
+}
+
+.period-config-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.period-config-eyebrow {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.period-config-header h3 {
+  margin: 4px 0 0;
+  color: var(--text-main);
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.period-config-close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 25px;
+  line-height: 1;
+}
+
+.period-config-intro {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.period-config-body {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.period-config .field-group {
+  min-width: 0;
+}
+
+.period-config-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.period-config-fields[hidden] {
+  display: none;
+}
+
+.period-config-fields .field-help {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.period-config-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.period-options-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.period-options-row > .carousel-shell {
+  flex: 1;
+}
+
+.period-customize-trigger {
+  min-height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.period-navigation-with-today {
+  grid-template-columns: 32px minmax(0, 1fr) auto 32px;
+}
+
+.period-today-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.period-navigation .btn-sm {
+  min-height: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.period-navigation .btn-sm svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.period-navigation-label {
+  text-align: center;
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.seg-tabs {
+  display: flex;
+  background: var(--seg-bg);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  gap: 5px;
+}
+
+.seg-tab {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.seg-tab:hover:not(.active) {
+  color: var(--text-main);
+}
+
+.seg-tab.active {
+  background: var(--seg-active);
+  color: var(--text-main);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.control-group-label {
+  padding: 0 2px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.carousel-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.period-options-row > .carousel-shell {
+  flex-shrink: 1;
+}
+
+.carousel-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 4px;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.carousel-track:active {
+  cursor: grabbing;
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-arrow {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-card);
+  transition: opacity 0.15s, transform 0.1s, border-color 0.15s;
+}
+
+.carousel-arrow svg {
+  display: block;
+}
+
+.carousel-arrow:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.carousel-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.pill-tab {
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pill-tab:hover:not(.active) {
+  border-color: var(--primary-border);
+  color: var(--text-main);
+}
+
+.pill-tab.active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+[data-theme="dark"] .pill-tab:hover:not(.active) {
+  border-color: var(--primary-border);
+  color: var(--text-main);
+}
+
+.chip-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip-opt {
+  min-height: 44px;
+  padding: 7px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+.chip-opt.selected {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.switch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.switch-label {
+  font-size: 13px;
+}
+
+.toggle-btn {
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  position: relative;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+
+.toggle-btn.on {
+  background: var(--primary);
+}
+
+.toggle-btn::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.toggle-btn.on::after {
+  transform: translateX(20px);
+}

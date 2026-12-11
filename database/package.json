@@ -1,0 +1,17 @@
+{
+  "name": "fisioclara-database",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Esquema, adaptador PostgreSQL, configuración y utilidades de datos para FisioClara.",
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --env-file-if-exists=.env --test ../tests/database/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

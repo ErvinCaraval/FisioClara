@@ -1,0 +1,82 @@
+import { expect, prueba as base } from "./playwright-api.js";
+
+const APLICACION_ORIGEN = "http://127.0.0.1:4174";
+
+export const prueba = base.extend({
+  appFailures: [
+    async ({ page: pagina, request: solicitud }, usar) => {
+      const failures = [];
+      const restablecer = await solicitud.post("/api/state/reset");
+      expect(restablecer.ok()).toBeTruthy();
+      pagina.on("pageerror", (error) => failures.push(`pageerror: ${error.message}`));
+      pagina.on("response", (respuesta) => {
+        if (respuesta.url().startsWith(APLICACION_ORIGEN) && respuesta.status() >= 500) {
+          failures.push(`HTTP ${respuesta.status()}: ${respuesta.url()}`);
+        }
+      });
+      await pagina.goto("/");
+      await expect(pagina.locator("#appMain")).toContainText("Ganancia neta");
+      await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+      await usar(failures);
+      await pagina.waitForLoadState("networkidle");
+      await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+      expect(failures).toEqual([]);
+    },
+    { auto: true }
+  ]
+});
+
+export async function navegarA(pagina, pestana) {
+  await pagina.locator(`.nav-item[data-tab="${pestana}"]`).click();
+}
+
+export async function leerRemotoEstado(solicitud) {
+  const respuesta = await solicitud.get("/api/state");
+  expect(respuesta.ok()).toBeTruthy();
+  return respuesta.json();
+}
+
+export async function esperarForRemotoEstado(solicitud, predicate) {
+  await expect.poll(async () => predicate((await leerRemotoEstado(solicitud)).state)).toBe(true);
+  return (await leerRemotoEstado(solicitud)).state;
+}
+
+export async function crearPersona(pagina, nombre) {
+  await navegarA(pagina, "agenda");
+  await pagina.locator('[data-ag-tab="personas"]').click();
+  await pagina.locator("#btnNewPersona").click();
+  await pagina.locator("#npNom").fill(nombre);
+  await pagina.locator("[data-person-service]").first().check();
+  await pagina.locator("#btnSavePac").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+}
+
+export async function crearCita(pagina, {
+  date: fecha,
+  start: inicio = "16:00",
+  recurrence: recurrencia = "single",
+  value: valor
+}) {
+  await navegarA(pagina, "agenda");
+  await pagina.locator('[data-ag-tab="citas"]').click();
+  await pagina.locator("#btnNewCitaAgenda").click();
+  await pagina.locator("#citFecha").fill(fecha);
+  await pagina.locator("#citInicio").fill(inicio);
+  if (valor !== undefined) await pagina.locator("#citValor").fill(String(valor));
+  if (recurrencia !== "single") {
+    await pagina.locator("#citRepetir").check();
+    if (recurrencia === "weekly4") await pagina.locator("#citRecCount").fill("4");
+  }
+  await pagina.locator("#btnGuardarCita").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+}
+
+export async function registrarGasto(pagina, { category: categoria, date: fecha, amount: monto, note = "" }) {
+  await pagina.locator("#btnAddOtroGasto").click();
+  await pagina.locator("#registroGastoCategoria").selectOption({ label: categoria });
+  await pagina.locator("#registroGastoFecha").fill(fecha);
+  await pagina.locator("#registroGastoValor").fill(String(monto));
+  await pagina.locator("#registroGastoNota").fill(note);
+  await pagina.locator("#btnRegistrarCategoria").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+}

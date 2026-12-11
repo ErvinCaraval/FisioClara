@@ -1,0 +1,115 @@
+import { verificar, verificarSoloKeys, esValidoISOFecha, horaAMinutos } from "./primitives.js";
+
+export function validarCitas(payload, pacienteIds, citaSeriesIds) {
+  const citaSeries = payload.seriesCitas || [];
+// Validar citas y detectar superposiciones activas
+const activoPorFecha = new Map();
+for (const cita of payload.citas) {
+  verificarSoloKeys(
+    cita,
+    new Set([
+      "id", "pacienteId", "serieId", "servicioIds", "fecha", "inicio", "fin",
+      "lugar", "valor", "estado", "nota"
+    ]),
+    "citas"
+  );
+  verificar(typeof cita.id === "string" && cita.id.trim(), "Toda cita debe tener id.");
+  verificar(pacienteIds.has(cita.pacienteId), `Paciente inexistente en cita ${cita.id}: ${cita.pacienteId || ""}.`);
+  if (cita.serieId !== undefined && cita.serieId !== null) {
+    verificar(
+      typeof cita.serieId === "string" && citaSeriesIds.has(cita.serieId),
+      `La serie de citas no existe para la cita ${cita.id}.`
+    );
+  }
+  verificar(
+    cita.servicioIds === undefined || Array.isArray(cita.servicioIds),
+    `Lista de servicios inválida en cita ${cita.id}.`
+  );
+  verificar(
+    new Set(cita.servicioIds || []).size === (cita.servicioIds || []).length,
+    `Hay servicios duplicados en cita ${cita.id}.`
+  );
+  for (const servicioIdentificador of cita.servicioIds || []) {
+    verificar(typeof servicioIdentificador === "string" && servicioIdentificador.trim(), `Id de servicio inválido en cita ${cita.id}.`);
+  }
+  verificar(esValidoISOFecha(cita.fecha), `Fecha inválida en cita ${cita.id}.`);
+  const inicioMinimo = horaAMinutos(cita.inicio);
+  verificar(inicioMinimo !== null, `Hora de inicio inválida en cita ${cita.id}.`);
+  const finMinimo = horaAMinutos(cita.fin);
+  if (finMinimo !== null) {
+    verificar(finMinimo > inicioMinimo, `La hora final debe ser mayor a la inicial en cita ${cita.id}.`);
+  }
+  verificar(Number(cita.valor) >= 0, `Valor inválido en cita ${cita.id}.`);
+
+  if (cita.estado !== "cancelada" && cita.estado !== "no_asistio") {
+    const intervaloFin = finMinimo !== null && finMinimo > inicioMinimo ? finMinimo : inicioMinimo + 60;
+    const lista = activoPorFecha.get(cita.fecha) || [];
+    for (const prev of lista) {
+      if (inicioMinimo < prev.end && prev.start < intervaloFin) {
+        verificar(false, `Conflicto de horario el ${cita.fecha} entre cita ${prev.id} y ${cita.id}.`);
+      }
+    }
+    lista.push({ id: cita.id, start: inicioMinimo, end: intervaloFin });
+    activoPorFecha.set(cita.fecha, lista);
+  }
+}
+
+const seriesCitas = new Map();
+for (const series of citaSeries) {
+  verificarSoloKeys(
+    series,
+    new Set(["id", "fechaInicio", "frecuenciaSemanas", "diasSemana", "fin"]),
+    "series de citas"
+  );
+  verificar(series.fin && typeof series.fin === "object" && !Array.isArray(series.fin), `La finalización de la serie ${series.id} no es válida.`);
+  verificarSoloKeys(series.fin, new Set(["tipo", "cantidad", "fecha"]), `finalización de serie ${series.id}`);
+  verificar(typeof series.id === "string" && series.id.trim(), "Toda serie de citas debe tener id.");
+  verificar(esValidoISOFecha(series.fechaInicio), `Fecha inicial inválida en serie ${series.id}.`);
+  verificar(
+    Number.isInteger(series.frecuenciaSemanas) &&
+      series.frecuenciaSemanas >= 1 &&
+      series.frecuenciaSemanas <= 4,
+    `La frecuencia de la serie ${series.id} debe estar entre 1 y 4 semanas.`
+  );
+  verificar(
+    Array.isArray(series.diasSemana) &&
+      series.diasSemana.length > 0 &&
+      series.diasSemana.every((dia) => Number.isInteger(dia) && dia >= 0 && dia <= 6) &&
+      new Set(series.diasSemana).size === series.diasSemana.length,
+    `Los días de la semana no son válidos en la serie ${series.id}.`
+  );
+  verificar(series.fin && typeof series.fin === "object" && !Array.isArray(series.fin), `La finalización de la serie ${series.id} no es válida.`);
+  if (series.fin.tipo === "cantidad") {
+    verificar(
+      Number.isInteger(series.fin.cantidad) &&
+        series.fin.cantidad >= 2 &&
+        series.fin.cantidad <= 365,
+      `La cantidad de citas de la serie ${series.id} debe estar entre 2 y 365.`
+    );
+  } else {
+    verificar(
+      series.fin.tipo === "fecha" &&
+        esValidoISOFecha(series.fin.fecha) &&
+        series.fin.fecha >= series.fechaInicio,
+      `La fecha final de la serie ${series.id} no es válida.`
+    );
+  }
+  seriesCitas.set(series.id, []);
+}
+for (const cita of payload.citas) {
+  if (cita.serieId) seriesCitas.get(cita.serieId)?.push(cita);
+}
+for (const series of citaSeries) {
+  const citas = seriesCitas.get(series.id) || [];
+  verificar(citas.length >= 2, `La serie ${series.id} debe tener por lo menos dos citas.`);
+  if (series.fin.tipo === "cantidad") {
+    verificar(citas.length === series.fin.cantidad, `La cantidad de citas no coincide con la serie ${series.id}.`);
+  } else {
+    verificar(
+      citas.every((cita) => cita.fecha <= series.fin.fecha),
+      `Hay citas posteriores a la fecha final de la serie ${series.id}.`
+    );
+  }
+}
+
+}

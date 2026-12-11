@@ -1,0 +1,89 @@
+import { PERIODO_CONTEXTO_LABELS, PERIODO_OPCIONES, TIMEZONE } from "../config/constants.js";
+import { formatearCOP } from "../core/formatters.js";
+import { resolverPeriodoRango } from "../core/periods.js";
+import { obtenerCitaServicioIds } from "../domain/appointments.js";
+import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
+
+export function formatearDiaHeading(iso, hoyISO) {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const fecha = new Date(Date.UTC(ano, mes - 1, dia, 12));
+  const etiqueta = new Intl.DateTimeFormat("es-CO", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: TIMEZONE
+  }).format(fecha);
+  const limpio = `${etiqueta.charAt(0).toUpperCase()}${etiqueta.slice(1)}`;
+  return iso === hoyISO ? `Hoy · ${limpio}` : limpio;
+}
+
+export function crearResumenModelo(estado, servidorMetricas = null) {
+  const configuracion = estado.config.selectorGlobal;
+  const hoyISO = estado.meta.hoyISO;
+  const referenciaFecha = configuracion.fechaReferencia || hoyISO;
+  const rango = resolverPeriodoRango(configuracion, referenciaFecha);
+  const hoyEnPeriodo = hoyISO >= rango.start && hoyISO <= rango.end;
+  const metricas = servidorMetricas || {
+    ingresos: 0,
+    totalGastos: 0,
+    gananciaAntesDiezmo: 0,
+    diezmoReglaConfigurada: false,
+    diezmoTipo: null,
+    diezmoPorcentaje: 0,
+    diezmoBaseMonto: 0,
+    diezmoMonto: 0,
+    saldoDisponible: 0,
+    pendienteCobro: 0,
+    citasPendientesCobro: []
+  };
+  const seleccionadoOpcion =
+    PERIODO_OPCIONES.find((opcion) => opcion.id === configuracion.opcion) ||
+    PERIODO_OPCIONES.find((opcion) => opcion.id === "1m");
+
+  const hoyCitas = (estado.citas || [])
+    .filter(
+      (cita) =>
+        hoyEnPeriodo &&
+        cita.fecha === hoyISO &&
+        cita.estado !== "cancelada" &&
+        cita.estado !== "no_asistio"
+    )
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+    .map((cita) => {
+      const persona = (estado.pacientes || []).find((p) => p.id === cita.pacienteId);
+      const servicioNames = obtenerCitaServicioIds(cita)
+        .map((identificador) => (estado.servicios || []).find((s) => s.id === identificador)?.nombre)
+        .filter(Boolean)
+        .join(" · ");
+      const recibido = obtenerMontoRecibidoForCita(estado.cobros, cita.id);
+      const saldo = obtenerPendienteMonto(cita, estado.cobros);
+      return {
+        id: cita.id,
+        start: cita.inicio,
+        end: cita.fin || "",
+        personName: persona ? persona.nombre : "Cliente",
+        place: cita.lugar || "Domicilio",
+        serviceSummary: servicioNames || "Sesión",
+        valueFormatted: formatearCOP(cita.valor),
+        status: cita.estado,
+        canComplete: cita.estado === "programada" || cita.estado === "confirmada",
+        canCollect: cita.estado === "realizada" && saldo > 0,
+        isPaid: saldo === 0 && recibido > 0,
+        balanceFormatted: formatearCOP(saldo)
+      };
+    });
+
+  return {
+    periodOptions: PERIODO_OPCIONES,
+    config: configuracion,
+    range: rango,
+    todayISO: hoyISO,
+    showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
+    selectedOption: seleccionadoOpcion,
+    contextLabel: PERIODO_CONTEXTO_LABELS[seleccionadoOpcion.id] || seleccionadoOpcion.label,
+    metrics: metricas,
+    todayAppointments: hoyCitas,
+    todayOutsidePeriod: !hoyEnPeriodo,
+    formatCOP: formatearCOP
+  };
+}

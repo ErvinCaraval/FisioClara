@@ -1,0 +1,44 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Base de datos PostgreSQL",
+			"type": "shell",
+			"command": "docker",
+			"args": [
+				"compose",
+				"-f",
+				"database/compose.yaml",
+				"up"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Backend FisioClara API",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"start",
+				"--prefix",
+				"backend"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Frontend FisioClara",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"-m",
+				"http.server",
+				"4173",
+				"--directory",
+				"frontend"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

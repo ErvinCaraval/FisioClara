@@ -1,0 +1,86 @@
+<template id="modal-income">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  {{#appointmentContext}}
+  <div class="callout callout-info callout-row">
+    <span><strong>{{patientName}}</strong> · {{date}} {{start}}</span>
+    <button type="button" class="link-btn link-btn-compact" id="btnVerCitaOrigen">Ver cita →</button>
+  </div>
+  {{/appointmentContext}}
+  {{#isRefund}}
+  <div class="callout callout-warn">Este movimiento es una devolución ({{refundAmountFormatted}}).</div>
+  {{/isRefund}}
+  {{#periodClosed}}
+  <div class="callout callout-warn">Este movimiento pertenece a un período cerrado. No se puede editar ni eliminar.</div>
+  {{/periodClosed}}
+  {{^periodClosed}}
+  {{^isEdit}}
+  <div class="callout callout-info">Se guardará en el período financiero {{periodLabel}}.</div>
+  {{/isEdit}}
+  {{/periodClosed}}
+  <div class="form-grid-2">
+    <div class="field-group">
+      <label class="field-label" for="cobFecha">Fecha de cobro</label>
+      <input type="date" id="cobFecha" class="input-box" value="{{defaultDate}}" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="cobMonto">{{amountLabel}}</label>
+      <input type="number" id="cobMonto" class="input-box num" value="{{defaultAmount}}" min="1000" step="1000" />
+    </div>
+  </div>
+  <div class="field-group">
+    <span class="field-label">Tipo de pago</span>
+    <div class="chip-select">
+      {{#methods}}
+      <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-medio="{{name}}">{{name}}</button>
+      {{/methods}}
+    </div>
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="cobPagador">Quién pagó</label>
+    <input type="text" id="cobPagador" class="input-box" value="{{defaultPayer}}" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="cobNota">Nota (opcional)</label>
+    <input type="text" id="cobNota" class="input-box" value="{{defaultNote}}" placeholder="Ej. Paquete o sesión" />
+  </div>
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarCobro" {{#periodClosed}}disabled{{/periodClosed}}>{{submitLabel}}</button>
+  {{#isEdit}}
+  <div class="modal-action-row modal-action-spaced">
+    {{#canRefund}}
+    <button type="button" class="btn-sm btn-ghost flex-1" id="btnDevCobro">Registrar devolución</button>
+    {{/canRefund}}
+    {{#canDelete}}
+    <button type="button" class="btn-sm btn-danger-soft flex-1" id="btnDelCobro">{{deleteLabel}}</button>
+    {{/canDelete}}
+    {{^canDelete}}
+    <button type="button" class="btn-sm btn-danger-soft flex-1" id="btnDelCobro" disabled aria-describedby="income-delete-help">{{deleteLabel}}</button>
+    {{/canDelete}}
+  </div>
+  {{^canDelete}}
+  <p class="field-help" id="income-delete-help">{{deleteDisabledReason}}</p>
+  {{/canDelete}}
+  {{/isEdit}}
+</template>
+
+<template id="modal-refund">
+  <div class="modal-head">
+    <h3>Devolución</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="callout callout-warn">
+    Se registra un movimiento negativo vinculado a <strong>{{payer}}</strong>. Disponible para devolver: <strong>{{maxRefundFormatted}}</strong>.
+  </div>
+  <div class="callout callout-info">La devolución se guardará en el período financiero {{periodLabel}}.</div>
+  <div class="field-group">
+    <label class="field-label" for="devFecha">Fecha real de devolución</label>
+    <input type="date" id="devFecha" class="input-box" value="{{defaultDate}}" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="devMonto">Monto a devolver (COP)</label>
+    <input type="number" id="devMonto" class="input-box num" value="{{maxRefund}}" max="{{maxRefund}}" min="1" step="1" />
+  </div>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnGuardarDev">Confirmar devolución</button>
+</template>

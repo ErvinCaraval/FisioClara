@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS series_citas (
+  id TEXT PRIMARY KEY,
+  regla JSONB NOT NULL
+);
+
+ALTER TABLE citas
+  ADD COLUMN IF NOT EXISTS serie_id TEXT REFERENCES series_citas(id) ON DELETE SET NULL;

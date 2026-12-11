@@ -1,0 +1,104 @@
+import { PERIODO_OPCIONES } from "../config/constants.js";
+import { formatearCOP } from "../core/formatters.js";
+import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
+import { obtenerCitaServicioIds, obtenerServicioPrecio } from "../domain/appointments.js";
+import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
+import { formatearDiaHeading } from "./summary.js";
+import { representarPersonalizacionPeriodo } from "../core/period-config.js";
+
+const ESTADO_FILTRAR_OPCIONES = [
+  { id: "todas", label: "Todas" },
+  { id: "pendientes", label: "Por atender" },
+  { id: "realizadas", label: "Realizadas" },
+  { id: "por_cobrar", label: "Por cobrar" }
+];
+
+export function crearAgendaModelo(estado, { tab: pestana, viewMode: vistaModo, selectedDate: seleccionadoFecha, personSearch: personaBuscar, estadoFiltrar = "todas" }) {
+  const hoyISO = estado.meta.hoyISO;
+  const counts = {
+    citas: estado.citas.length,
+    personas: estado.pacientes.length,
+    servicios: estado.servicios.length
+  };
+
+  if (pestana === "servicios") {
+    return { tab: pestana, counts, services: estado.servicios, formatCOP: formatearCOP };
+  }
+
+  if (pestana === "personas") {
+    const consulta = (personaBuscar || "").toLowerCase();
+    const personas = estado.pacientes
+      .filter(
+        (persona) =>
+          persona.nombre.toLowerCase().includes(consulta) ||
+          (persona.direccion || "").toLowerCase().includes(consulta) ||
+          (persona.telefono || "").includes(personaBuscar || "")
+      )
+      .map((persona) => {
+        const citaCantidad = estado.citas.filter((cita) => cita.pacienteId === persona.id).length;
+        const asignadoServicios = (persona.servicioIds || [])
+          .map((servicioIdentificador) => estado.servicios.find((servicio) => servicio.id === servicioIdentificador))
+          .filter(Boolean)
+          .map((servicio) => `${servicio.nombre} ${formatearCOP(obtenerServicioPrecio(servicio))}`);
+        return {
+          person: persona,
+          appointmentCount: citaCantidad,
+          serviceSummary: asignadoServicios.length ? asignadoServicios.join(" · ") : "Sin servicios asignados"
+        };
+      });
+
+    return { tab: pestana, counts, people: personas, search: personaBuscar || "" };
+  }
+
+  const refFecha = seleccionadoFecha || estado.config?.selectorGlobal?.fechaReferencia || hoyISO;
+  const activoModo = vistaModo || estado.config?.selectorGlobal?.opcion || "7d";
+  const periodoConfiguracion = estado.config?.selectorGlobal || { opcion: activoModo };
+  const rango = resolverPeriodoRango({ ...periodoConfiguracion, opcion: activoModo }, refFecha);
+  const seleccionadoPeriodoOpcion = PERIODO_OPCIONES.find((opt) => opt.id === activoModo) || PERIODO_OPCIONES[1];
+  const mappedCitas = estado.citas
+    .filter((cita) => cita.fecha >= rango.start && cita.fecha <= rango.end)
+    .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio))
+    .map((cita) => {
+      const persona = estado.pacientes.find((elemento) => elemento.id === cita.pacienteId);
+      const servicioIds = obtenerCitaServicioIds(cita);
+      const servicioResumen = servicioIds
+        .map((servicioIdentificador) => estado.servicios.find((servicio) => servicio.id === servicioIdentificador)?.nombre || "Servicio eliminado")
+        .join(" · ");
+      const pagoRecibido = obtenerMontoRecibidoForCita(estado.cobros, cita.id);
+      const pagoSaldo = obtenerPendienteMonto(cita, estado.cobros);
+      return {
+        appointment: cita,
+        personName: persona ? persona.nombre : "Cliente",
+        serviceSummary: servicioResumen,
+        paymentReceived: pagoRecibido,
+        paymentBalance: pagoSaldo,
+        dayLabel: formatearDiaHeading(cita.fecha, hoyISO)
+      };
+    });
+
+  const filtradoCitas = mappedCitas.filter((elemento) => {
+    const st = elemento.appointment.estado;
+    if (estadoFiltrar === "pendientes") return st === "programada" || st === "confirmada";
+    if (estadoFiltrar === "realizadas") return st === "realizada";
+    if (estadoFiltrar === "por_cobrar") return st === "realizada" && elemento.paymentBalance > 0;
+    return true;
+  });
+
+  return {
+    tab: pestana,
+    counts,
+    appointments: filtradoCitas,
+    totalInRange: mappedCitas.length,
+    statusFilter: estadoFiltrar,
+    statusFilters: ESTADO_FILTRAR_OPCIONES.map((opt) => ({ ...opt, active: opt.id === estadoFiltrar })),
+    periodOptions: PERIODO_OPCIONES,
+    periodCustomization: representarPersonalizacionPeriodo(periodoConfiguracion),
+    viewMode: activoModo,
+    periodLabel: seleccionadoPeriodoOpcion?.label || "",
+    periodConfig: periodoConfiguracion,
+    range: rango,
+    showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
+    formatDateShort: formatearFechaCorto,
+    formatCOP: formatearCOP
+  };
+}

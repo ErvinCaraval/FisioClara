@@ -1,0 +1,1130 @@
+/* =========================================================
+   Responsive application layouts
+   ========================================================= */
+@media (min-width: 768px) {
+  .app-header {
+    height: 76px;
+    padding: 10px clamp(24px, 4vw, 64px);
+  }
+
+  .header-top {
+    width: min(100%, 1480px);
+    height: 100%;
+    margin: 0 auto;
+  }
+
+  .bottom-nav {
+    display: flex;
+    top: 76px;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    height: 56px;
+    padding: 0 clamp(24px, 4vw, 64px);
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    justify-content: center;
+  }
+
+  .nav-item {
+    flex: 0 1 190px;
+    height: 100%;
+    min-height: 44px;
+  }
+
+  .app-main {
+    padding-top: 76px;
+    padding-right: clamp(24px, 4vw, 64px);
+    padding-left: clamp(24px, 4vw, 64px);
+    padding-bottom: 40px;
+  }
+
+  .agenda-page,
+  .money-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .agenda-page > .seg-tabs,
+  .money-page > .seg-tabs {
+    align-self: center;
+    width: min(100%, 760px);
+  }
+
+  .income-period-controls,
+  .money-period-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px;
+  }
+
+  .ind-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .expense-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .modal-backdrop {
+    align-items: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-header {
+    height: 82px;
+    padding-right: 40px;
+    padding-left: 40px;
+  }
+
+  .header-top {
+    width: min(100%, 1320px);
+  }
+
+  .app-title {
+    font-size: 25px;
+  }
+
+  .bottom-nav {
+    top: 82px;
+    height: 64px;
+  }
+
+  .nav-item {
+    height: 48px;
+    margin: 8px 5px;
+    border-radius: 14px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .nav-item:hover {
+    background: var(--bg-subtle);
+  }
+
+  .nav-item.active {
+    background: var(--primary-soft);
+  }
+
+  .app-main {
+    width: min(100%, 1320px);
+    gap: 22px;
+    padding: 88px clamp(36px, 4vw, 56px) 44px;
+  }
+
+  .app-main > .seg-tabs {
+    align-self: center;
+    width: min(100%, 760px);
+  }
+
+  .app-main > .agenda-page,
+  .app-main > .money-page {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  .agenda-page,
+  .money-page,
+  .agenda-section,
+  .money-section {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .service-grid,
+  .people-grid {
+    gap: 16px;
+  }
+
+  .agenda-appointments {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .money-income,
+  .money-apartments,
+  .money-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .income-period-controls,
+  .money-period-controls,
+  .money-view-heading {
+    grid-column: 1 / -1;
+  }
+
+  .income-period-controls,
+  .money-period-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 18px;
+  }
+
+  .income-period-controls > .control-group,
+  .money-period-controls > .control-group {
+    width: 100%;
+  }
+
+  .income-period-controls > .period-navigation,
+  .money-period-controls > .period-navigation {
+    max-width: 460px;
+    justify-self: end;
+  }
+
+  .income-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+    grid-column: 1 / -1;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .income-overview > * {
+    height: 100%;
+  }
+
+  .income-pending,
+  .income-payments,
+  .income-methods-card,
+  .apartments-rules {
+    grid-column: 1 / -1;
+  }
+
+  .money-expenses {
+    display: grid;
+    grid-template-columns: minmax(340px, 0.88fr) minmax(0, 1.12fr);
+    align-items: start;
+  }
+
+  .money-expenses > .money-period-controls,
+  .money-expenses > .money-view-heading {
+    grid-column: 1 / -1;
+  }
+
+  .money-expenses > .expense-summary {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .money-expenses > .expense-schedules {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .money-expenses > .callout {
+    grid-column: 1 / -1;
+  }
+
+  .money-expenses > .expense-movements {
+    grid-column: 1 / -1;
+  }
+
+  .apartments-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    grid-column: 1;
+  }
+
+  .apartments-rules:not(.apartments-tithe) {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .apartments-tithe {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .money-summary > .card {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .money-summary .ind-card {
+    padding: 18px;
+  }
+
+  .money-summary .ind-name {
+    font-size: 13px;
+  }
+
+  .money-summary .ind-val {
+    font-size: 22px;
+  }
+
+  .money-summary .ind-hint {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .money-summary > .money-view-heading {
+    grid-column: 1 / -1;
+  }
+
+  .money-summary > .ind-grid {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .money-summary > .ind-grid .span-2 {
+    grid-column: 1 / -1;
+  }
+
+  .seg-tab {
+    min-height: 44px;
+    padding: 11px 16px;
+    font-size: 14px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  .pill-tab {
+    height: 40px;
+    padding-right: 16px;
+    padding-left: 16px;
+    font-size: 13.5px;
+  }
+
+  .section-head h3 {
+    font-size: 18px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+
+  .cita-row-card {
+    padding: 17px 18px;
+  }
+
+  .cita-name {
+    font-size: 16px;
+  }
+
+  .cita-subline {
+    font-size: 13px;
+  }
+
+  .app-main > .control-group {
+    align-self: center;
+    width: min(100%, 960px);
+  }
+
+  .summary-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .summary-page > .summary-toolbar,
+  .summary-page > .hero-card,
+  .summary-page > .summary-stats,
+  .summary-page > .summary-today-section {
+    grid-column: 1 / -1;
+  }
+
+  .summary-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.8fr);
+    gap: 22px;
+  }
+
+  .summary-period-controls .period-navigation {
+    width: min(100%, 460px);
+  }
+
+  .summary-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .hero-card {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: 12px 32px;
+    padding: 32px 36px;
+  }
+
+  .hero-overview {
+    grid-column: 1;
+  }
+
+  .hero-amount {
+    font-size: clamp(42px, 4vw, 56px);
+  }
+
+  .hero-overview .hero-sub {
+    max-width: 44ch;
+    margin-top: 0;
+  }
+
+  .hero-breakdown {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 10px;
+    margin-top: 0;
+    padding: 4px 0 4px 30px;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 13px;
+  }
+
+  .breakdown-row {
+    align-items: center;
+  }
+
+  .breakdown-row.total {
+    margin-top: 6px;
+    padding-top: 12px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .app-main {
+    padding-right: 64px;
+    padding-left: 64px;
+  }
+
+  .ind-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .expense-breakdown {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hero-card {
+    padding: 30px 34px;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-viewport,
+  .app-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .app-header {
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+
+  .header-top {
+    min-height: 40px;
+    gap: 8px;
+  }
+
+  .header-title-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .header-title-wrap > div:last-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-kicker {
+    display: none;
+  }
+
+  .app-title {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(17px, 4.7vw, 20px);
+    line-height: 1.15;
+    margin-top: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-badges {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .sync-pill,
+  .theme-toggle-btn,
+  .logout-button,
+  .change-account-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .sync-pill {
+    justify-content: center;
+  }
+
+  .logout-button {
+    display: grid;
+    place-items: center;
+  }
+
+  .logout-icon {
+    display: block;
+  }
+
+  .logout-label {
+    display: none;
+  }
+
+  .change-account-button {
+    display: grid;
+    place-items: center;
+  }
+
+  .change-account-button svg {
+    display: block;
+  }
+
+  .change-account-button span {
+    display: none;
+  }
+
+  .app-main {
+    padding: 18px 14px calc(88px + env(safe-area-inset-bottom));
+    gap: 18px;
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: calc(72px + env(safe-area-inset-bottom));
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 28px rgba(23, 40, 36, 0.08);
+  }
+
+  .nav-item {
+    min-width: 0;
+    min-height: 54px;
+    margin: 3px 4px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 5px 2px;
+    font-size: 11.5px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .nav-item svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .nav-item.active {
+    color: var(--primary);
+  }
+
+  .nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .seg-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .period-options-row {
+    flex-wrap: nowrap;
+  }
+
+  .period-options-row > .carousel-shell {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .period-customize-row {
+    margin-top: 10px;
+  }
+
+  .period-customize-trigger {
+    min-height: 44px;
+    padding-right: 12px;
+    padding-left: 12px;
+    font-size: 12px;
+  }
+
+  .period-config-dialog {
+    width: calc(100vw - 24px);
+    max-height: min(88dvh, 680px);
+  }
+
+  .period-config {
+    max-height: min(88dvh, 680px);
+    padding: 20px;
+    border-radius: 18px;
+  }
+
+  .period-config-header h3 {
+    font-size: 18px;
+  }
+
+  .period-config-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .carousel-shell {
+    display: block;
+  }
+
+  .carousel-arrow {
+    display: none;
+  }
+
+  .carousel-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    overflow: visible;
+    padding: 2px 0;
+    cursor: default;
+    user-select: auto;
+  }
+
+  .carousel-track .pill-tab,
+  .carousel-track .chip-opt {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .period-options-row .carousel-shell {
+    display: flex;
+  }
+
+  .period-options-row .carousel-track {
+    display: flex;
+    grid-template-columns: none;
+    overflow-x: auto;
+    gap: 4px;
+    padding: 2px 0;
+  }
+
+  .period-options-row .carousel-track .pill-tab {
+    min-width: max-content;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+
+  .agenda-tabs,
+  .money-tabs {
+    display: grid;
+    overflow: visible;
+    gap: 3px;
+  }
+
+  .agenda-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .money-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .agenda-tabs .seg-tab,
+  .money-tabs .seg-tab {
+    min-width: 0;
+    flex: 1;
+    padding: 8px 4px;
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  .summary-period-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  .summary-stats {
+    gap: 12px;
+  }
+
+  .summary-stat-card {
+    min-height: 112px;
+    gap: 8px;
+    padding: 13px;
+  }
+
+  .summary-stat-label {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .summary-stat-detail {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .hero-card {
+    padding: 20px;
+  }
+
+  .hero-sub {
+    font-size: 13px;
+  }
+
+  .view-section-heading,
+  .money-view-heading,
+  .people-toolbar,
+  .appointments-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .agenda-page,
+  .money-page {
+    gap: 20px;
+  }
+
+  .agenda-section,
+  .money-section {
+    gap: 18px;
+  }
+
+  .tx-row {
+    flex-wrap: wrap;
+  }
+
+  .tx-row-interactive {
+    flex-basis: 100%;
+  }
+
+  .tx-pending-actions {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 6px;
+  }
+
+  .people-search-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .people-search-actions .search-field,
+  .people-search-actions > .btn-sm {
+    width: 100%;
+  }
+
+  .agenda-appointments-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .period-controls-panel {
+    padding: 12px;
+  }
+
+  .appointments-heading .view-section-heading {
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .appointments-heading .view-section-heading > div {
+    min-width: 0;
+  }
+
+  .appointments-heading .view-section-heading h3 {
+    font-size: 20px;
+  }
+
+  .appointment-create-action {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .expense-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .expense-actions .btn-sm {
+    min-width: 0;
+    width: 100%;
+    min-height: 48px;
+    padding-right: 10px;
+    padding-left: 10px;
+    white-space: normal;
+  }
+
+  .expense-actions .btn-sm:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .expense-schedule-row {
+    flex-direction: column;
+  }
+
+  .expense-schedule-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agenda-toolbar-footer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .agenda-period-summary {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .agenda-toolbar-summary {
+    justify-content: flex-start;
+  }
+
+  .service-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agenda-status-filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .agenda-status-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .agenda-status-filters .pill-tab {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 6px;
+    white-space: normal;
+  }
+
+  .carousel-arrow {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .period-navigation .btn-sm {
+    min-height: 40px;
+    height: 40px;
+  }
+
+  .period-today-btn {
+    min-height: 40px;
+    height: 40px;
+  }
+
+  .appointment-card {
+    flex-wrap: wrap;
+  }
+
+  .appointment-card .cita-info {
+    flex-basis: calc(100% - 78px);
+  }
+
+  .appointment-card .cita-name {
+    font-size: 14.5px;
+  }
+
+  .appointment-card .cita-subline {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .appointment-status {
+    width: 100%;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    justify-content: flex-start;
+  }
+
+  .empty-state {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 17px;
+  }
+
+  .empty-state-icon {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 13px;
+    font-size: 19px;
+  }
+
+  .empty-state {
+    min-height: 104px;
+    padding: 16px;
+  }
+
+  .income-guidance {
+    flex-wrap: wrap;
+  }
+
+  .income-guidance > span:nth-child(2) {
+    flex-basis: calc(100% - 42px);
+  }
+
+  .seg-tab {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding-right: 10px;
+    padding-left: 10px;
+    font-size: 12px;
+  }
+
+  .expense-breakdown,
+  .expense-type-breakdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .income-methods-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sync-pill .sync-label {
+    display: none;
+  }
+
+  .expense-actions {
+    justify-content: stretch;
+  }
+
+  .expense-actions .btn-sm {
+    flex: 1;
+  }
+
+  .cita-row-card {
+    gap: 8px;
+    padding: 11px 10px;
+  }
+
+  .cita-subline {
+    white-space: normal;
+  }
+
+  .cita-right {
+    gap: 4px;
+  }
+
+  .cita-right .btn-sm {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .modal-sheet {
+    width: 100%;
+    max-height: calc(92vh - env(safe-area-inset-top));
+    max-height: calc(92dvh - env(safe-area-inset-top));
+    padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+  }
+
+  .modal-head {
+    top: -14px;
+  }
+
+  .modal-head h3 {
+    font-size: 19px;
+  }
+
+  .modal-sheet::before {
+    content: "";
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 0 auto 2px;
+    flex-shrink: 0;
+  }
+
+  .toast {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .header-badges {
+    gap: 4px;
+  }
+
+  .header-title-wrap {
+    gap: 6px;
+  }
+
+  .app-main {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .income-methods-grid {
+    gap: 8px;
+  }
+
+  .income-method-tile {
+    padding: 11px;
+  }
+
+  .expense-actions .btn-sm {
+    min-width: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+    white-space: normal;
+  }
+
+  .form-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appointment-date-time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apartments-heading-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .rule-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rule-card-actions .btn-sm {
+    min-width: 0;
+    padding: 0 8px;
+    white-space: normal;
+  }
+
+  .modal-sheet {
+    padding: 12px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .period-controls-panel {
+    padding: 8px;
+    border-radius: 18px;
+  }
+
+  .summary-stats {
+    gap: 9px;
+  }
+
+  .summary-stat-card {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .money-tabs .seg-tab {
+    font-size: 11.5px;
+  }
+
+  .hero-card {
+    padding: 18px 16px;
+  }
+
+  .hero-amount {
+    font-size: clamp(30px, 8vw, 36px);
+  }
+}
+
+@media (max-width: 359px) {
+  .header-badges {
+    gap: 3px;
+  }
+
+  .theme-toggle-btn {
+    width: 40px;
+    min-width: 40px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .sync-pill,
+  .logout-button,
+  .change-account-button {
+    width: 40px;
+    min-width: 40px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .app-header {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .app-title {
+    font-size: 15px;
+    letter-spacing: -0.05em;
+  }
+
+  .period-controls-panel {
+    padding: 6px;
+  }
+
+  .agenda-status-filters {
+    gap: 4px;
+  }
+
+  .carousel-track {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .carousel-track .pill-tab,
+  .carousel-track .chip-opt {
+    padding: 6px 2px;
+    font-size: 11px;
+  }
+
+  .appointment-create-action {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

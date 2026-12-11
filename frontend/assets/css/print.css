@@ -1,0 +1,167 @@
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body.printing-history-report,
+  body.printing-history-report .app-viewport,
+  body.printing-history-report .app-shell,
+  body.printing-history-report .app-main {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.printing-history-report .app-header,
+  body.printing-history-report .bottom-nav,
+  body.printing-history-report .history-export-panel,
+  body.printing-history-report .history-period-actions,
+  body.printing-history-report > .toast-container {
+    display: none !important;
+  }
+
+  body.printing-history-report .history-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #17212b !important;
+    background: #fff !important;
+  }
+
+  body.printing-history-report .history-page .card,
+  body.printing-history-report .history-overview-card {
+    box-shadow: none !important;
+    background: #fff !important;
+    break-inside: avoid;
+  }
+
+  body.printing-history-report .history-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 16px;
+  }
+
+  body.printing-history-report .history-overview-card {
+    padding: 10px !important;
+    border: 1px solid #d7e1e8 !important;
+  }
+
+  body.printing-history-report .history-period-list {
+    display: block !important;
+  }
+
+  body.printing-history-report .history-period-card {
+    margin: 0 0 12mm !important;
+    border: 1px solid #d7e1e8 !important;
+    break-inside: auto;
+  }
+
+  body.printing-history-report .history-period-card + .history-period-card {
+    break-before: page;
+  }
+
+  body.printing-history-single-period .history-overview,
+  body.printing-history-single-period .history-page > .view-heading,
+  body.printing-history-single-period .history-page > .callout,
+  body.printing-history-single-period .history-period-card:not(.history-print-target) {
+    display: none !important;
+  }
+
+  body.printing-history-report .history-period-summary,
+  body.printing-history-report .history-chart,
+  body.printing-history-report .history-period-pending,
+  body.printing-history-report .history-period-tithe,
+  body.printing-history-report .history-period-after-close {
+    break-inside: avoid;
+  }
+
+  body.printing-history-report .history-chart-track,
+  body.printing-history-report .history-chart-bar,
+  body.printing-history-report .badge {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body.printing-history-report .history-movement-details {
+    display: block !important;
+  }
+
+  body.printing-history-report .history-movement-details > summary {
+    display: none !important;
+  }
+
+  body.printing-history-report .history-movement-details > .money-list-card {
+    display: block !important;
+    padding: 0 12px 12px !important;
+  }
+
+  body.printing-history-report .history-movement-details .tx-row {
+    break-inside: avoid;
+  }
+
+  body.printing-history-report .history-chart-label,
+  body.printing-history-report .history-period-summary,
+  body.printing-history-report .history-period-totals,
+  body.printing-history-report .history-period-pending,
+  body.printing-history-report .history-period-tithe,
+  body.printing-history-report .history-period-after-close,
+  body.printing-history-report .history-movement-details {
+    color: #17212b !important;
+  }
+
+  body.printing-finance-report,
+  body.printing-finance-report .app-viewport,
+  body.printing-finance-report .app-shell,
+  body.printing-finance-report .app-main {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.printing-finance-report .app-header,
+  body.printing-finance-report .bottom-nav,
+  body.printing-finance-report .money-page > .seg-tabs,
+  body.printing-finance-report .money-page > .money-income,
+  body.printing-finance-report .money-page > .money-expenses,
+  body.printing-finance-report .money-page > .money-apartments,
+  body.printing-finance-report .money-period-controls,
+  body.printing-finance-report .money-report-actions,
+  body.printing-finance-report .money-summary > .period-bar {
+    display: none !important;
+  }
+
+  body.printing-finance-report .money-page,
+  body.printing-finance-report .money-summary {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #17212b !important;
+    background: #fff !important;
+  }
+
+  body.printing-finance-report .money-view-heading {
+    margin-bottom: 16px;
+  }
+
+  body.printing-finance-report .money-summary .card,
+  body.printing-finance-report .money-summary .ind-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  body.printing-finance-report .money-summary .ind-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

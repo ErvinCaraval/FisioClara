@@ -1,0 +1,110 @@
+<div class="summary-page">
+  {{#metricsUnavailable}}
+  <div class="callout callout-info" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
+  {{/metricsUnavailable}}
+  <div class="summary-toolbar period-controls-panel">
+    <div class="control-group period-options-control">
+      <span class="control-group-label">Período del resumen</span>
+      <div class="period-options-row">
+        <div class="carousel-shell" data-carousel>
+          <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver períodos anteriores"></button>
+          <div class="carousel-track" role="tablist" aria-label="Período financiero">
+            {{#periodOptions}}
+            <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-hoy-per="{{id}}">{{label}}</button>
+            {{/periodOptions}}
+          </div>
+          <button type="button" class="carousel-arrow" data-car-next aria-label="Ver períodos siguientes"></button>
+        </div>
+        {{{periodCustomization}}}
+      </div>
+    </div>
+    <div class="summary-period-controls">
+      {{{periodNavigation}}}
+    </div>
+  </div>
+
+  <section class="hero-card" aria-label="{{heroTitle}} del período">
+    <div class="hero-overview">
+      <span class="hero-label">{{heroTitle}} {{contextLabel}} <span class="hero-period">· {{selectedOptionLabel}}</span></span>
+      <div class="hero-amount num">{{saldoDisponible}}</div>
+      <p class="hero-sub">{{heroDescription}}</p>
+    </div>
+    <details class="hero-breakdown" aria-label="Cómo se calcula la ganancia">
+      <summary class="hero-breakdown-toggle">
+        <span class="hero-breakdown-title">Así se calcula tu ganancia</span>
+        <span class="hero-breakdown-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="hero-breakdown-rows">
+      {{#breakdownRows}}
+      <div class="breakdown-row {{#total}}total{{/total}}">
+        <span>{{label}}</span>
+        {{#strong}}<strong class="num">{{value}}</strong>{{/strong}}
+        {{^strong}}<span class="num">{{value}}</span>{{/strong}}
+      </div>
+      {{/breakdownRows}}
+      </div>
+    </details>
+  </section>
+
+  <section class="summary-stats" aria-label="Indicadores del período">
+    {{#summaryStats}}
+    <article class="summary-stat-card {{tone}}">
+      <div class="summary-stat-top">
+        <span class="summary-stat-icon" aria-hidden="true">{{icon}}</span>
+        <span class="summary-stat-label">{{label}}</span>
+      </div>
+      <strong class="summary-stat-value num">{{value}}</strong>
+      <span class="summary-stat-detail">{{detail}}</span>
+    </article>
+    {{/summaryStats}}
+  </section>
+
+  <section class="summary-today-section" aria-label="Agenda de hoy">
+    <div class="section-head">
+      <h3>Hoy en tu agenda ({{todayAppointmentsCount}})</h3>
+      <button type="button" class="link-btn" id="btnHoyVerAgenda">Ver agenda completa →</button>
+    </div>
+    {{#hasTodayAppointments}}
+    <div class="list-stack">
+      {{#todayAppointments}}
+      <article class="cita-row-card appointment-card" data-summary-open-cita="{{id}}" role="button" tabindex="0" aria-label="Ver cita de {{personName}}">
+        <div class="time-pill"><strong class="num">{{start}}</strong><span>{{end}}</span></div>
+        <div class="cita-info">
+          <div class="cita-name">{{personName}}</div>
+          <div class="cita-subline">{{place}} · {{serviceSummary}} · <span class="num">{{valueFormatted}}</span></div>
+        </div>
+        <div class="appointment-status">
+          <span class="badge {{statusBadgeClass}}">{{status}}</span>
+          {{#canComplete}}
+          <button type="button" class="btn-sm btn-soft btn-compact" data-summary-complete="{{id}}">✓ Realizada</button>
+          {{/canComplete}}
+          {{#canCollect}}
+          <button type="button" class="btn-sm btn-primary btn-compact" data-summary-collect="{{id}}">Cobrar {{balanceFormatted}}</button>
+          {{/canCollect}}
+          {{#isPaid}}
+          <span class="badge badge-green">Cobrada</span>
+          {{/isPaid}}
+        </div>
+      </article>
+      {{/todayAppointments}}
+    </div>
+    {{/hasTodayAppointments}}
+    {{^hasTodayAppointments}}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">✓</span>
+      {{#todayOutsidePeriod}}
+      <div>
+        <h4>Hoy no pertenece a este período</h4>
+        <p>Las citas de hoy se mostrarán cuando el período seleccionado incluya esta fecha.</p>
+      </div>
+      {{/todayOutsidePeriod}}
+      {{^todayOutsidePeriod}}
+      <div>
+        <h4>Sin citas activas para hoy</h4>
+        <p>Puedes agendar nuevas atenciones desde la sección <strong>Agenda</strong>.</p>
+      </div>
+      {{/todayOutsidePeriod}}
+    </div>
+    {{/hasTodayAppointments}}
+  </section>
+</div>

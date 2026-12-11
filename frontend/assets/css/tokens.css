@@ -1,0 +1,136 @@
+/* FisioClara design tokens: neutral surfaces, accessible contrast, teal accent. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-page: #f4f7f6;
+  --bg-card: #ffffff;
+  --bg-subtle: #eef4f1;
+  --bg-input: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.92);
+
+  --primary: #0b7468;
+  --primary-dark: #075d54;
+  --primary-soft: #dcf2ec;
+  --primary-tint: #eff8f5;
+  --primary-border: #b4dcd2;
+  --on-primary: #ffffff;
+
+  --text-main: #172824;
+  --text-muted: #4c615b;
+  --text-light: #687a75;
+
+  --border: rgba(23, 40, 36, 0.08);
+  --border-strong: #d1ded9;
+
+  --amber: #97500b;
+  --amber-soft: #fff3d8;
+  --rose: #b42345;
+  --rose-soft: #fff0f2;
+  --rose-tint: #fff7f8;
+  --rose-border: #f1c7d0;
+  --indigo: #4a4ab2;
+  --indigo-soft: #ededff;
+  --green: #187347;
+  --green-soft: #e5f5eb;
+  --slate-soft: #edf1f0;
+  --slate-text: #465b56;
+
+  --warn-bg: #fff7e7;
+  --warn-text: #70430d;
+  --info-bg: #edf6f8;
+  --info-text: #244e5a;
+
+  --seg-bg: #e8efed;
+  --seg-active: #ffffff;
+
+  --hero-bg: linear-gradient(125deg, #0b7468 0%, #0a6158 54%, #104b45 100%);
+  --hero-shadow: 0 18px 42px rgba(8, 91, 82, 0.16);
+
+  --shadow-card: 0 1px 3px rgba(23, 40, 36, 0.035), 0 10px 28px rgba(23, 40, 36, 0.04);
+  --shadow-raised: 0 16px 40px rgba(23, 40, 36, 0.12);
+  --shadow-overlay: 0 24px 64px rgba(13, 30, 26, 0.24);
+  --focus-ring: 0 0 0 3px rgba(11, 116, 104, 0.2);
+  --toast-bg: #172522;
+  --toast-text: #ffffff;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-page: #101715;
+  --bg-card: #19221f;
+  --bg-subtle: #222d29;
+  --bg-input: #151d1a;
+  --bg-glass: rgba(20, 29, 26, 0.94);
+
+  --primary: #62d4bf;
+  --primary-dark: #85e4d4;
+  --primary-soft: rgba(98, 212, 191, 0.16);
+  --primary-tint: rgba(98, 212, 191, 0.1);
+  --primary-border: rgba(98, 212, 191, 0.32);
+  --on-primary: #082f29;
+
+  --text-main: #eef5f2;
+  --text-muted: #c1d0ca;
+  --text-light: #9cafa7;
+
+  --border: rgba(234, 245, 240, 0.08);
+  --border-strong: #394741;
+
+  --amber: #f5c46e;
+  --amber-soft: rgba(245, 196, 110, 0.14);
+  --rose: #ff8296;
+  --rose-soft: rgba(255, 130, 150, 0.14);
+  --rose-tint: rgba(255, 130, 150, 0.08);
+  --rose-border: rgba(255, 130, 150, 0.3);
+  --indigo: #b7b7ff;
+  --indigo-soft: rgba(183, 183, 255, 0.14);
+  --green: #72d69b;
+  --green-soft: rgba(114, 214, 155, 0.14);
+  --slate-soft: rgba(193, 208, 202, 0.12);
+  --slate-text: #c1d0ca;
+
+  --warn-bg: rgba(245, 196, 110, 0.12);
+  --warn-text: #f5d99e;
+  --info-bg: rgba(103, 180, 194, 0.12);
+  --info-text: #b6e0e7;
+
+  --seg-bg: #202a26;
+  --seg-active: #303d37;
+
+  --hero-bg: linear-gradient(125deg, #105f56 0%, #104b44 58%, #123a35 100%);
+  --hero-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.14);
+  --shadow-raised: 0 12px 30px rgba(0, 0, 0, 0.28);
+  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 3px rgba(98, 212, 191, 0.24);
+  --toast-bg: #eef5f2;
+  --toast-text: #172522;
+}
+
+:root {
+  --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --content-max: 1320px;
+  --page-gutter: clamp(16px, 4vw, 56px);
+
+  --font-size-caption: 0.75rem;
+  --font-size-small: 0.875rem;
+  --font-size-body: 1rem;
+  --line-height-copy: 1.55;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+}

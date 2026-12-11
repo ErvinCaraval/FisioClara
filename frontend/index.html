@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es-CO" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="FisioClara: agenda de citas, cobros, gastos y control financiero para fisioterapeutas independientes." />
+  <meta name="theme-color" id="metaThemeColor" content="#08776C" />
+  <title>FisioClara · Gestión financiera y agenda</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="assets/css/main.css" />
+</head>
+<body>
+  <a class="skip-link" href="#appMain">Saltar al contenido principal</a>
+  <main id="authGate" class="login-page" aria-labelledby="loginTitle">
+    <section class="login-card">
+      <img class="login-brand-icon" src="assets/icons/icon.svg" alt="" />
+      <p class="login-eyebrow">FISIOCLARA · ACCESO PRIVADO</p>
+      <h1 id="loginTitle">Inicia sesión</h1>
+      <p class="login-description">Accede con la cuenta Google autorizada. Después puedes verificar otra cuenta desde FisioClara.</p>
+      <a id="googleLoginButton" class="login-google-button" href="./api/auth/google">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.64 5.93c4.46-4.11 7.03-10.15 7.03-17.58z"/>
+          <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.87l-7.64-5.93c-2.13 1.43-4.85 2.28-8.27 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Continuar con Google</span>
+      </a>
+      <p id="loginMessage" class="login-message" role="status" aria-live="polite">
+        Tu contraseña de Google nunca se comparte con FisioClara; el cambio de cuenta se verifica en Google.
+      </p>
+      <p id="loginSetupMessage" class="login-setup-message hidden" role="alert"></p>
+    </section>
+  </main>
+
+  <div id="applicationRoot" class="hidden">
+  <div class="app-viewport">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="header-top">
+          <div class="header-title-wrap">
+            <button type="button" id="btnHeaderBack" class="header-back-btn hidden" aria-label="Volver">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div>
+              <span class="app-kicker" id="headerSubtitle">Panorama financiero</span>
+              <h2 class="app-title" id="headerTitle">Resumen general</h2>
+            </div>
+          </div>
+          <div class="header-badges">
+            <button type="button" id="btnHeaderSync" class="sync-pill sync-pill-local" title="Estado de sincronización" aria-label="Estado de sincronización">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <span class="sync-label">Local</span>
+            </button>
+            <button type="button" id="btnHeaderTheme" class="theme-toggle-btn" title="Tema claro / oscuro" aria-label="Cambiar tema claro u oscuro">
+              <span class="theme-icon-slot"></span>
+            </button>
+            <button type="button" id="btnHeaderBackup" class="theme-toggle-btn" title="Respaldar o limpiar datos" aria-label="Respaldar o limpiar datos">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+            <button type="button" id="btnChangeGoogleAccount" class="btn-sm btn-ghost change-account-button hidden" aria-label="Cambiar cuenta Google autorizada">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 7v5h-5M4 17v-5h5"></path>
+                <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"></path>
+              </svg>
+              <span>Administrar cuenta</span>
+            </button>
+            <button type="button" id="btnLogout" class="btn-sm btn-ghost logout-button" aria-label="Cerrar sesión" title="Cerrar sesión">
+              <svg class="logout-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3"></path>
+                <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"></path>
+              </svg>
+              <span class="logout-label">Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="appMain" class="app-main" tabindex="-1"></main>
+
+      <nav class="bottom-nav" aria-label="Navegación principal">
+        <a href="/resumen" class="nav-item active" data-tab="hoy" aria-current="page" aria-label="Resumen general">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+          <span>Resumen</span>
+        </a>
+        <a href="/agenda" class="nav-item" data-tab="agenda">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 7H5v10h14V9z"/></svg>
+          <span>Agenda</span>
+        </a>
+        <a href="/dinero" class="nav-item" data-tab="dinero">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15.9V19h-2v-1.1a4 4 0 0 1-3-1.7l1.6-1.2a2.5 2.5 0 0 0 2.4 1.2c1.2 0 2-.5 2-1.3s-.7-1.1-2.3-1.5c-2.1-.5-3.4-1.3-3.4-3.1A3.1 3.1 0 0 1 11 7.2V6h2v1.2a3.7 3.7 0 0 1 2.7 1.4l-1.5 1.2a2.2 2.2 0 0 0-2-.9c-1.1 0-1.8.5-1.8 1.2s.7 1 2.3 1.4c2.2.5 3.4 1.4 3.4 3.2a3.2 3.2 0 0 1-3.1 3.2z"/></svg>
+          <span>Dinero</span>
+        </a>
+        <a href="/historial" class="nav-item" data-tab="historial">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-8.5 6H1l3.5-4L8 9H5.6A7 7 0 1 0 12 5V3zm-1 4h2v5.2l3.2 1.9-1 1.7-4.2-2.5V7z"/></svg>
+          <span>Historial</span>
+        </a>
+      </nav>
+
+      <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div id="modalSheet" class="modal-sheet"></div>
+      </div>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

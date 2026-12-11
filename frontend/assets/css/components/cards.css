@@ -1,0 +1,262 @@
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.val-primary { color: var(--primary); }
+.val-rose { color: var(--rose); }
+.val-indigo { color: var(--indigo); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 4px;
+}
+
+.badge-green { background: var(--green-soft); color: var(--green); }
+.badge-rose { background: var(--rose-soft); color: var(--rose); }
+.badge-indigo { background: var(--indigo-soft); color: var(--indigo); }
+.badge-slate { background: var(--slate-soft); color: var(--slate-text); }
+.badge-teal { background: var(--primary-soft); color: var(--primary); }
+
+.callout {
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.callout-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.callout-info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.callout-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 118px;
+  padding: 22px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.empty-state-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.empty-state-icon svg {
+  display: block;
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.empty-state h4 {
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.empty-state p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-copy);
+}
+
+.tx-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tx-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.tx-row:first-child {
+  padding-top: 0;
+}
+
+.tx-row-interactive {
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-row-clickable {
+  cursor: pointer;
+  margin: 0 -10px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+}
+
+.tx-row-clickable > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-row-clickable:hover {
+  background: var(--bg-subtle);
+}
+
+.tx-row-interactive:hover .tx-title {
+  color: var(--primary);
+}
+
+.tx-pending-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tx-pending-balance {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.tx-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.tx-sub {
+  font-size: 11.5px;
+  color: var(--text-light);
+  margin-top: 2px;
+}
+
+.tx-amount {
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cita-row-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 15px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.cita-row-card:hover {
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-raised);
+}
+
+.cita-row-card[role="button"] {
+  cursor: pointer;
+}
+
+.cita-row-card[role="button"]:hover {
+  transform: translateY(-1px);
+}
+
+.cita-row-card.dimmed {
+  opacity: 0.65;
+}
+
+.time-pill {
+  min-width: 56px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.time-pill strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.time-pill span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-light);
+  margin-top: 1px;
+}
+
+.cita-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cita-name {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cita-subline {
+  font-size: 12.5px;
+  color: var(--text-light);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cita-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

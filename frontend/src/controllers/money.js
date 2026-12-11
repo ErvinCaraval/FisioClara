@@ -1,0 +1,351 @@
+import { MONEY_TABS } from "../config/constants.js";
+import { vincularCarousels, vincularTecladoActivation, descargarBlob } from "../core/dom.js";
+import { formatearCOP } from "../core/formatters.js";
+import { obtenerAlmacen } from "../core/store.js";
+import { construirFinanceCSV } from "../domain/reports.js";
+import { crearMoneyModelo } from "../presenters/money.js";
+import { mostrarToast } from "../ui/toast.js";
+import { confirmarDialog } from "../ui/modal.js";
+import { asegurarPeriodoAbierto } from "../core/financial-periods.js";
+import { representarMoneyVista } from "../views/money.js";
+import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
+import {
+  moverPeriodoConfigurado,
+  seleccionarOpcionPeriodo,
+  mismosAjustesPorPeriodo,
+  vincularConfiguracionPeriodo
+} from "../core/period-config.js";
+
+export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modals, onRender: alRepresentar }) {
+  let activoSubPestana = "ingresos";
+  let periodoOrigen = "global";
+  let gastoFrecuencia = "Todos";
+
+  function establecerSubPestana(pestana) {
+    activoSubPestana = MONEY_TABS.includes(pestana) ? pestana : "ingresos";
+  }
+
+  function establecerPeriodoOrigen(origen) {
+    periodoOrigen = origen === "propio" ? "propio" : "global";
+  }
+
+  function vincularPestanaNavegacion(container) {
+    container.querySelectorAll("[data-din-tab]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        establecerSubPestana(boton.getAttribute("data-din-tab"));
+        alRepresentar();
+      });
+    });
+  }
+
+  function vincularPeriodoActions(container, estado, modelo) {
+    const periodoConfiguracion = modelo.config || modelo.info?.config;
+    container.querySelectorAll("[data-period-option]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        seleccionarOpcionPeriodo(periodoConfiguracion, boton.getAttribute("data-period-option"));
+        almacen.saveState({ notify: false });
+        alRepresentar();
+      });
+    });
+    container.querySelectorAll("[data-period-step]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        const paso = boton.getAttribute("data-period-step");
+        moverPeriodoConfigurado(
+          periodoConfiguracion || estado.config.selectorGlobal,
+          estado.config.selectorGlobal,
+          modelo.activeRange,
+          paso,
+          estado.meta.hoyISO
+        );
+        almacen.saveState({ notify: false });
+        alRepresentar();
+      });
+    });
+    if (periodoConfiguracion) {
+      vincularConfiguracionPeriodo(container, periodoConfiguracion, {
+        guardar: () => almacen.saveState({ notify: false }),
+        representar: alRepresentar
+      });
+    }
+    container.querySelector("[data-close-financial-period]")?.addEventListener("click", async () => {
+      const contexto = modelo.periodContext;
+      if (modelo.periodClosed) return;
+      const cobros = (estado.cobros || []).filter((pago) =>
+        pago.periodoId === contexto.id ||
+        (!pago.periodoId && pago.fecha >= contexto.inicio && pago.fecha <= contexto.fin)
+      );
+      const gastos = (estado.otrosGastos || []).filter((gasto) => {
+        const fecha = gasto.estadoPago === "pendiente"
+          ? gasto.fechaOcurrencia || gasto.fecha
+          : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
+        return gasto.periodoId === contexto.id ||
+          (!gasto.periodoId && fecha >= contexto.inicio && fecha <= contexto.fin);
+      });
+      const cobrosPosteriores = cobros.filter((pago) => pago.fecha > estado.meta.hoyISO);
+      const gastosPosteriores = gastos.filter((gasto) => {
+        const fecha = gasto.estadoPago === "pendiente"
+          ? gasto.fechaOcurrencia || gasto.fecha
+          : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
+        return fecha > estado.meta.hoyISO;
+      });
+      const ingresosPosteriores = cobrosPosteriores.reduce(
+        (suma, pago) => suma + Number(pago.monto || 0),
+        0
+      );
+      const gastosPagadosPosteriores = gastosPosteriores
+        .filter((gasto) => gasto.estadoPago !== "pendiente")
+        .reduce((suma, gasto) => suma + Number(gasto.valor || 0), 0);
+      const mensajeRangoFuturo = contexto.fin > estado.meta.hoyISO
+        ? `El rango termina el ${formatearFechaCorto(contexto.fin)}, después de hoy.`
+        : "";
+      const totalMovimientosPosteriores = cobrosPosteriores.length + gastosPosteriores.length;
+      const mensajeMovimientosFuturos = totalMovimientosPosteriores
+        ? `Hay ${cobrosPosteriores.length} ingresos y ${gastosPosteriores.length} gastos fechados después de hoy; se archivarán también. Ingresos netos: ${formatearCOP(ingresosPosteriores)}; gastos pagados: ${formatearCOP(gastosPagadosPosteriores)}.`
+        : "";
+      const aceptado = await confirmarDialog({
+        title: "Cerrar período financiero",
+        message: [
+          `Se guardarán ${cobros.length} ingresos y ${gastos.length} gastos en ${contexto.etiqueta}.`,
+          mensajeRangoFuturo,
+          mensajeMovimientosFuturos,
+          "Después del cierre, los movimientos no se podrán editar ni eliminar. ¿Continuar?"
+        ].filter(Boolean).join(" "),
+        confirmLabel: "Cerrar período",
+        danger: true
+      });
+      if (!aceptado) return;
+      const periodo = asegurarPeriodoAbierto(estado, contexto);
+      if (!periodo) {
+        mostrarToast("Este período ya está cerrado.");
+        alRepresentar();
+        return;
+      }
+      for (const pago of cobros) {
+        if (!pago.periodoId) pago.periodoId = periodo.id;
+      }
+      for (const gasto of gastos) {
+        if (!gasto.periodoId) gasto.periodoId = periodo.id;
+      }
+      for (const apartado of estado.apartados || []) {
+        if (apartado.id === "apa_diezmo") continue;
+        for (const entrega of apartado.entregas || []) {
+          if (entrega.fecha < periodo.inicio || entrega.fecha > periodo.fin) continue;
+          if (!entrega.periodoId) entrega.periodoId = periodo.id;
+          if (!entrega.nombreRegla) entrega.nombreRegla = apartado.nombre;
+        }
+      }
+      periodo.estado = "cerrado";
+      periodo.cerradoEn = new Date().toISOString();
+      almacen.addAudit(
+        "Período financiero cerrado",
+        contexto.etiqueta,
+        "Abierto",
+        `${cobros.length} ingresos · ${gastos.length} gastos`
+      );
+      moverPeriodoConfigurado(
+        periodoConfiguracion || estado.config.selectorGlobal,
+        estado.config.selectorGlobal,
+        modelo.activeRange,
+        "next",
+        estado.meta.hoyISO
+      );
+      almacen.saveState();
+      let diezmoActualizado = false;
+      let falloConciliacion = false;
+      try {
+        diezmoActualizado = typeof almacen.reconcileTithe === "function"
+          ? await almacen.reconcileTithe()
+          : false;
+      } catch (error) {
+        falloConciliacion = true;
+        console.error("No se pudo conciliar el diezmo del período cerrado.", error);
+      }
+      mostrarToast(
+        diezmoActualizado
+          ? "Período archivado; cálculo del diezmo actualizado."
+          : falloConciliacion
+            ? "Período archivado, pero no se pudo calcular el diezmo. Revisa la sincronización."
+            : "Período archivado; el diezmo se actualizará al sincronizar."
+      );
+      alRepresentar();
+    });
+  }
+
+  function vincularIngresoActions(container, modelo) {
+    container.querySelectorAll("[data-cobrar-cita]").forEach((boton) => {
+      boton.addEventListener("click", () =>
+        modals.openIngresoModal(boton.getAttribute("data-cobrar-cita"), null, modelo.periodContext)
+      );
+    });
+    vincularTecladoActivation(container, "[data-open-cita]", (row) =>
+      modals.openCitaModal(row.getAttribute("data-open-cita"))
+    );
+    vincularTecladoActivation(container, "[data-edit-ingreso]", (row) =>
+      modals.openIngresoModal(null, row.getAttribute("data-edit-ingreso"), modelo.periodContext)
+    );
+  }
+
+  function vincularGastoActions(container, estado, modelo) {
+    container.querySelectorAll("[data-period-scope]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        seleccionarOpcionPeriodo(estado.config.selectorGlobal, boton.getAttribute("data-period-scope"));
+        almacen.saveState({ notify: false });
+        alRepresentar();
+      });
+    });
+    container.querySelector("#btnAddOtroGasto")?.addEventListener("click", () => {
+      modals.openRegistrarGastoModal(modelo.periodContext);
+    });
+    container.querySelector("#btnProgramarGasto")?.addEventListener("click", () => {
+      modals.openGastoRecurrenteModal(null);
+    });
+    container.querySelector("#btnGestionarCategorias")?.addEventListener("click", () => {
+      modals.openCategoriasGastosModal();
+    });
+    container.querySelectorAll("[data-edit-gasto-programado]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        modals.openGastoRecurrenteModal(boton.getAttribute("data-edit-gasto-programado"));
+      });
+    });
+    container.querySelectorAll("[data-toggle-gasto-programado]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        const programacion = (estado.gastosRecurrentes || []).find(
+          (elemento) => elemento.id === boton.getAttribute("data-toggle-gasto-programado")
+        );
+        if (!programacion) return;
+        programacion.estado = programacion.estado === "activa" ? "suspendida" : "activa";
+        almacen.addAudit(
+          programacion.estado === "activa" ? "Gasto recurrente reanudado" : "Gasto recurrente suspendido",
+          programacion.nombre,
+          programacion.estado === "activa" ? "Suspendida" : "Activa",
+          programacion.estado === "activa" ? "Activa" : "Suspendida"
+        );
+        almacen.saveState();
+        alRepresentar();
+        mostrarToast(programacion.estado === "activa" ? "Programación reanudada" : "Programación suspendida");
+      });
+    });
+    vincularTecladoActivation(container, "[data-edit-otro-gasto]", (row) =>
+      modals.openOtroGastoModal(row.getAttribute("data-edit-otro-gasto"), modelo.periodContext)
+    );
+    container.querySelectorAll("[data-otro-gasto-frecuencia]").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        gastoFrecuencia = boton.getAttribute("data-otro-gasto-frecuencia");
+        alRepresentar();
+      });
+    });
+  }
+
+  function vincularApartmentActions(container) {
+    container.querySelector("#btnNewApartado")?.addEventListener("click", () => {
+      modals.openApartadoModal(null);
+    });
+    container.querySelectorAll("[data-edit-ap]").forEach((boton) => {
+      boton.addEventListener("click", () => modals.openApartadoModal(boton.getAttribute("data-edit-ap")));
+    });
+    container.querySelectorAll("[data-record-ap]").forEach((boton) => {
+      boton.addEventListener("click", () =>
+        modals.openAporteApartadoModal(boton.getAttribute("data-record-ap"))
+      );
+    });
+  }
+
+  function vincularResumenActions(container, estado, modelo) {
+    container.querySelector("#btnExportFinanceCsv")?.addEventListener("click", () => {
+      const csv = construirFinanceCSV(
+        estado,
+        modelo.range,
+        modelo.config.opcion,
+        modelo.metrics,
+        modelo.periodContext.id
+      );
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      descargarBlob(blob, `fisioclara-informe-${modelo.range.start}-${modelo.range.end}.csv`);
+      mostrarToast("Informe CSV descargado");
+    });
+
+    container.querySelector("#btnPrintFinanceReport")?.addEventListener("click", () => {
+      document.body.classList.add("printing-finance-report");
+      window.addEventListener(
+        "afterprint",
+        () => document.body.classList.remove("printing-finance-report"),
+        { once: true }
+      );
+      window.print();
+    });
+  }
+
+  async function cargarMetricas(inicio, fin, opcion) {
+    if (typeof almacen.fetchMetrics !== "function") return null;
+    try {
+      return await almacen.fetchMetrics(inicio, fin, opcion);
+    } catch (error) {
+      console.error("No se pudieron cargar las métricas financieras:", error);
+      return null;
+    }
+  }
+
+  async function representar(container, estado, esActualRepresentar = () => true) {
+    const obtenerRango = (moduloClave) => {
+      const referenciaFecha = estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO;
+      if (moduloClave) {
+        const moduloConfiguracion = estado.config.periodicidades?.[moduloClave];
+        const globalConfiguracion = estado.config.selectorGlobal;
+        const configuracionDiferente = moduloConfiguracion && (
+          ["opcion", "modoPeriodo", "intervalo", "fechaAncla", "customStart", "customEnd"].some(
+            (clave) => (moduloConfiguracion[clave] ?? null) !== (globalConfiguracion[clave] ?? null)
+          ) ||
+          !mismosAjustesPorPeriodo(moduloConfiguracion.ajustesPorPeriodo, globalConfiguracion.ajustesPorPeriodo)
+        );
+        const usarOwn = periodoOrigen === "propio" && Boolean(configuracionDiferente);
+        const configuracion = usarOwn ? moduloConfiguracion : globalConfiguracion;
+        return { range: resolverPeriodoRango(configuracion, referenciaFecha), option: configuracion.opcion, config: configuracion };
+      }
+      const configuracion = estado.config.selectorGlobal;
+      return { range: resolverPeriodoRango(configuracion, referenciaFecha), option: configuracion.opcion, config: configuracion };
+    };
+    const periodo =
+      activoSubPestana === "ingresos" ? obtenerRango("ingresos")
+        : activoSubPestana === "apartados" ? obtenerRango("apartados")
+          : obtenerRango();
+    const { range: rango, option: opcion, config: configuracionPeriodo } = periodo;
+    const servidorMetricas = await cargarMetricas(
+      rango.start,
+      rango.end,
+      opcion
+    );
+    if (!esActualRepresentar()) return;
+    const estadoActual = almacen.getState();
+    let anteriorMetricas = null;
+    if (activoSubPestana === "resumen") {
+      anteriorMetricas = await cargarMetricas(rango.prevStart, rango.prevEnd, opcion);
+      if (!esActualRepresentar()) return;
+    }
+    const modelo = crearMoneyModelo(estadoActual, {
+      tab: activoSubPestana,
+      periodSource: periodoOrigen,
+      expenseFrequency: gastoFrecuencia,
+      serverMetrics: servidorMetricas,
+      previousMetrics: anteriorMetricas
+    });
+    modelo.metricsUnavailable = !servidorMetricas || (activoSubPestana === "resumen" && !anteriorMetricas);
+
+    container.innerHTML = representarMoneyVista(modelo);
+
+    vincularPestanaNavegacion(container);
+    vincularPeriodoActions(container, estado, modelo);
+    if (activoSubPestana === "ingresos") vincularIngresoActions(container, modelo);
+    if (activoSubPestana === "gastos") vincularGastoActions(container, estado, modelo);
+    if (activoSubPestana === "apartados") vincularApartmentActions(container);
+    if (activoSubPestana === "resumen") vincularResumenActions(container, estado, modelo);
+
+    vincularCarousels(container);
+  }
+
+  return {
+    render: representar,
+    setSubTab: establecerSubPestana,
+    setPeriodSource: establecerPeriodoOrigen,
+    getSubTab: () => activoSubPestana
+  };
+}
