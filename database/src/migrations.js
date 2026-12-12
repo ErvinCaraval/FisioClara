@@ -26,7 +26,9 @@ export const migrationVersions = [
   "20261225_link_auth_sessions_to_user",
   "20261226_enable_multiuser_google_tenants",
   "20261227_add_admin_user_approval",
-  "20261228_add_admin_access_audit"
+  "20261228_add_admin_access_audit",
+  "20261229_admin_bootstrap_and_role_management",
+  "20261230_admin_setup_link_consumer"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,

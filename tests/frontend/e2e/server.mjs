@@ -1,10 +1,6 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { inicioServidor } from "../../../backend/src/server.js";
 
-const directorio = path.dirname(fileURLToPath(import.meta.url));
-const repositoryRoot = path.resolve(directorio, "../../..");
 const aplicacion = await inicioServidor({
   host: "127.0.0.1",
   port: 4174,
@@ -12,8 +8,7 @@ const aplicacion = await inicioServidor({
   dropSchemaOnClose: true,
   authRequired: false,
   httpsKeyFile: "",
-  httpsCertFile: "",
-  staticDir: path.join(repositoryRoot, "frontend", "dist")
+  httpsCertFile: ""
 });
 console.log(`Playwright test server ready at ${aplicacion.url}`);
 

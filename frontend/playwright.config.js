@@ -13,19 +13,29 @@ export default defineConfig({
   reporter: "list",
   outputDir: "./test-results/playwright",
   use: {
-    baseURL: "http://127.0.0.1:4174",
+    baseURL: "http://127.0.0.1:4176",
     browserName: "chromium",
     headless: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     ...(launchOpciones ? { launchOptions: launchOpciones } : {})
   },
-  webServer: {
-    command: "node --env-file-if-exists=../database/.env ../tests/frontend/e2e/server.mjs",
-    url: "http://127.0.0.1:4174/api/health",
-    reuseExistingServer: false,
-    timeout: 30000,
-    stdout: "pipe",
-    stderr: "pipe"
-  }
+  webServer: [
+    {
+      command: "node --env-file-if-exists=../database/.env ../tests/frontend/e2e/server.mjs",
+      url: "http://127.0.0.1:4174/api/health",
+      reuseExistingServer: false,
+      timeout: 30000,
+      stdout: "pipe",
+      stderr: "pipe"
+    },
+    {
+      command: "FISIOCLARA_API_PROXY_TARGET=http://127.0.0.1:4174 npm run dev -- --mode test --port 4176",
+      url: "http://127.0.0.1:4176/",
+      reuseExistingServer: false,
+      timeout: 30000,
+      stdout: "pipe",
+      stderr: "pipe"
+    }
+  ]
 });

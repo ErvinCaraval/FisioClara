@@ -11,11 +11,12 @@ test("admin deletion permanently removes a regular user, sessions, and tenant da
   });
 
   try {
+    const enlaceAdmin = await database.createInitialAdminSetupLink();
     const admin = await database.findOrCreateGoogleUser({
       googleSub: `delete-admin-${randomUUID()}`,
       email: `${randomUUID()}@example.com`,
       name: "Deletion admin",
-      bootstrapAdmin: true
+      adminSetupTokenHash: createHash("sha256").update(enlaceAdmin.token).digest("hex")
     });
     const user = await database.findOrCreateGoogleUser({
       googleSub: `delete-user-${randomUUID()}`,
@@ -25,10 +26,11 @@ test("admin deletion permanently removes a regular user, sessions, and tenant da
     const otherAdmin = await database.findOrCreateGoogleUser({
       googleSub: `delete-admin-${randomUUID()}`,
       email: `${randomUUID()}@example.com`,
-      name: "Other admin",
-      bootstrapAdmin: true
+      name: "Other admin"
     });
     await database.updateGoogleUserAccess(user.id, "activo", admin.id);
+    await database.updateGoogleUserAccess(otherAdmin.id, "activo", admin.id);
+    await database.updateGoogleUserRole(otherAdmin.id, "admin", admin.id);
 
     const session = {
       tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),

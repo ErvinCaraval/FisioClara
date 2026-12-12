@@ -105,6 +105,28 @@ export async function manejarApiSolicitud({
         enviarJson(res, 200, { hasData: true, state: historial });
         return;
       }
+      const rolMatch = pathname.match(/^\/api\/admin\/users\/(\d+)\/role$/);
+      if (rolMatch && req.method === "PATCH") {
+        const userId = Number(rolMatch[1]);
+        const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
+        if (
+          !Number.isSafeInteger(userId) ||
+          !cuerpo ||
+          typeof cuerpo !== "object" ||
+          Array.isArray(cuerpo) ||
+          Object.keys(cuerpo).length !== 1 ||
+          !["admin", "usuario"].includes(cuerpo.role)
+        ) {
+          throw errorSolicitud("El rol solicitado no es válido.");
+        }
+        const user = await db.updateGoogleUserRole(userId, cuerpo.role, sesion.userId);
+        if (!user) {
+          enviarJson(res, 404, { error: "No se encontró el usuario solicitado." });
+          return;
+        }
+        enviarJson(res, 200, { user });
+        return;
+      }
       const usuarioMatch = pathname.match(/^\/api\/admin\/users\/(\d+)$/);
       if (usuarioMatch && req.method === "DELETE") {
         const userId = Number(usuarioMatch[1]);

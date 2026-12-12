@@ -242,12 +242,44 @@ test("Google account bootstrap links the existing owner to one stable Google ide
 test("Google sign-ups remain pending until an administrator activates them, and blocking revokes sessions", async () => {
   const { database, pool: grupoConexiones } = await crearPruebaBaseDatos();
   try {
+    const enlaceAdmin = await database.createInitialAdminSetupLink();
+    const adminSetupTokenHash = createHash("sha256").update(enlaceAdmin.token).digest("hex");
+    assert.equal(await database.validateInitialAdminSetupLink(adminSetupTokenHash), true);
     const admin = await database.findOrCreateGoogleUser({
       googleSub: "bootstrap-admin-sub",
       email: "admin@example.com",
       name: "Admin",
-      bootstrapAdmin: true
+      adminSetupTokenHash
     });
+    const enlaceConsumido = await grupoConexiones.query(
+      `SELECT consumido_en, consumido_por_usuario_id
+       FROM enlaces_configuracion_admin
+       WHERE id = 1`
+    );
+    assert.ok(enlaceConsumido.rows[0].consumido_en);
+    assert.equal(Number(enlaceConsumido.rows[0].consumido_por_usuario_id), admin.id);
+    const relacionConsumidor = await grupoConexiones.query(
+      `SELECT 1 FROM pg_constraint
+       WHERE conname = 'fk_enlaces_configuracion_admin_usuario_consumidor'
+         AND contype = 'f'
+         AND conrelid = 'enlaces_configuracion_admin'::regclass
+         AND confrelid = 'usuarios'::regclass`
+    );
+    assert.equal(relacionConsumidor.rowCount, 1);
+    assert.equal(await database.validateInitialAdminSetupLink(adminSetupTokenHash), false);
+    await assert.rejects(
+      database.createInitialAdminSetupLink(),
+      (error) => error.statusCode === 409
+    );
+    await assert.rejects(
+      database.findOrCreateGoogleUser({
+        googleSub: "replayed-setup-link",
+        email: "replay@example.com",
+        name: "Replay",
+        adminSetupTokenHash
+      }),
+      (error) => error.code === "ADMIN_SETUP_LINK_INVALID"
+    );
     const pending = await database.findOrCreateGoogleUser({
       googleSub: "pending-user-sub",
       email: "pending@example.com",
@@ -265,6 +297,10 @@ test("Google sign-ups remain pending until an administrator activates them, and 
     assert.equal(await database.hasUserState(pending.id), false);
     assert.equal((await database.getGoogleUserById(pending.id)).email, pending.email);
     await assert.rejects(
+      database.updateGoogleUserRole(pending.id, "admin", admin.id),
+      (error) => error.statusCode === 409
+    );
+    await assert.rejects(
       database.createAuthSession({
         tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
         csrfToken: "c".repeat(43),
@@ -279,6 +315,10 @@ test("Google sign-ups remain pending until an administrator activates them, and 
     const activated = await database.updateGoogleUserAccess(pending.id, "activo", admin.id);
     assert.equal(activated.status, "activo");
     assert.equal(await database.hasUserState(pending.id), true);
+    const promoted = await database.updateGoogleUserRole(pending.id, "admin", admin.id);
+    assert.equal(promoted.role, "admin");
+    const demoted = await database.updateGoogleUserRole(pending.id, "usuario", admin.id);
+    assert.equal(demoted.role, "usuario");
     const session = {
       tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
       tabIdHash: createHash("sha256").update(randomUUID()).digest("hex"),
@@ -307,6 +347,12 @@ test("Google sign-ups remain pending until an administrator activates them, and 
     assert.ok(historial.some((registro) => registro.action === "aprobar_usuario"));
     assert.ok(historial.some((registro) => registro.action === "bloquear_usuario"));
     assert.ok(historial.some((registro) => registro.action === "reactivar_usuario"));
+    assert.ok(historial.some((registro) => registro.action === "promover_administrador"));
+    assert.ok(historial.some((registro) => registro.action === "revocar_administrador"));
+    await assert.rejects(
+      database.updateGoogleUserRole(admin.id, "usuario", admin.id),
+      (error) => error.statusCode === 409
+    );
     await assert.rejects(
       database.updateGoogleUserAccess(admin.id, "bloqueado", admin.id),
       (error) => error.statusCode === 409

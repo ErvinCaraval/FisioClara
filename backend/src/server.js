@@ -97,9 +97,8 @@ const esPuntoEntrada =
 if (esPuntoEntrada) {
   inicioServidor()
     .then((aplicacion) => {
-      console.log(`FisioClara listo en ${aplicacion.url}`);
+      console.log(`FisioClara API lista en ${aplicacion.url}`);
       console.log("Base de datos: PostgreSQL");
-      console.log(`Frontend: ${aplicacion.config.staticDir}`);
 
       const shutdown = async () => {
         await aplicacion.close();

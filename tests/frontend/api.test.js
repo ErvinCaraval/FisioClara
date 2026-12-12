@@ -5,6 +5,7 @@ import {
   establecerIdPestana,
   establecerTokenCsrf,
   actualizarEstadoUsuarioAdmin,
+  actualizarRolUsuarioAdmin,
   eliminarUsuarioAdmin,
   obtenerHistorialFinancieroUsuarioAdmin,
   obtenerUsuariosAdmin,
@@ -76,13 +77,18 @@ test("admin user requests include CSRF protection and send only the selected acc
 
   await obtenerUsuariosAdmin();
   await actualizarEstadoUsuarioAdmin(4, "activo");
+  await actualizarRolUsuarioAdmin(4, "admin");
 
-  const [listCall, updateCall] = mockFetch.mock.calls;
+  const [listCall, updateCall, roleCall] = mockFetch.mock.calls;
   assert.equal(new URL(listCall.arguments[0], "http://localhost").pathname, "/api/admin/users");
   assert.equal(new URL(updateCall.arguments[0], "http://localhost").pathname, "/api/admin/users/4");
   assert.equal(updateCall.arguments[1].method, "PATCH");
   assert.deepEqual(JSON.parse(updateCall.arguments[1].body), { status: "activo" });
   assert.equal(updateCall.arguments[1].headers["X-CSRF-Token"], "admin-csrf-token");
+  assert.equal(new URL(roleCall.arguments[0], "http://localhost").pathname, "/api/admin/users/4/role");
+  assert.equal(roleCall.arguments[1].method, "PATCH");
+  assert.deepEqual(JSON.parse(roleCall.arguments[1].body), { role: "admin" });
+  assert.equal(roleCall.arguments[1].headers["X-CSRF-Token"], "admin-csrf-token");
 });
 
 test("admin financial history request loads only the selected account's movement history", async (t) => {

@@ -1,0 +1,32 @@
+{{#isLoading}}
+<p class="admin-muted" role="status">Cargando usuarios…</p>
+{{/isLoading}}
+{{#hasError}}
+<p class="admin-error" role="alert">{{message}}</p>
+{{/hasError}}
+{{#hasUsers}}
+<div class="admin-user-cards">
+  {{#users}}
+  <article class="admin-user-card {{#isSelected}}is-selected{{/isSelected}}">
+    <div class="admin-user-card-heading">
+      <button type="button" class="admin-user-select" data-admin-select="{{id}}" aria-current="{{ariaCurrent}}">
+        <span class="admin-user-name">{{name}}</span>
+        <span class="admin-user-email">{{email}}</span>
+      </button>
+      <span class="admin-status {{statusClass}}">{{statusLabel}}</span>
+    </div>
+    <div class="admin-user-card-footer">
+      <span class="admin-role">{{roleLabel}}</span>
+      <div class="admin-user-actions">{{{actions}}}</div>
+    </div>
+  </article>
+  {{/users}}
+</div>
+{{/hasUsers}}
+{{^hasUsers}}
+  {{^isLoading}}
+    {{^hasError}}
+<p class="admin-muted">{{emptyMessage}}</p>
+    {{/hasError}}
+  {{/isLoading}}
+{{/hasUsers}}

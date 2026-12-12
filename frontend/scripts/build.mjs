@@ -51,6 +51,9 @@ async function collectTemplates() {
     agendaPeriodNavigation: "templates/views/agenda-period-navigation.html",
     periodCarousel: "templates/views/period-carousel.html",
     expenseScopeCarousel: "templates/views/expense-scope-carousel.html",
+    adminUserActions: "templates/views/admin-user-actions.html",
+    adminUserList: "templates/views/admin-user-list.html",
+    adminUserDetail: "templates/views/admin-user-detail.html",
     iconSun: "templates/icons/sun.svg",
     iconMoon: "templates/icons/moon.svg",
     iconChevronLeft: "templates/icons/chevron-left.svg",
@@ -274,7 +277,10 @@ async function main() {
   execFileSync(process.execPath, ["--check", jsDistRuta], { stdio: "pipe" });
 
   const adminJsPaquete = await paqueteJs("src/admin.js", {
-    history: templatesMapear.history
+    history: templatesMapear.history,
+    adminUserActions: templatesMapear.adminUserActions,
+    adminUserList: templatesMapear.adminUserList,
+    adminUserDetail: templatesMapear.adminUserDetail
   });
   const adminJsHash = hashContenido(adminJsPaquete);
   const adminJsRel = `assets/admin.${adminJsHash}.js`;
@@ -285,13 +291,13 @@ async function main() {
   await fs.copyFile(path.join(ROOT, "manifest.webmanifest"), path.join(DIST, "manifest.webmanifest"));
   await fs.copyFile(path.join(ROOT, "assets/icons/icon.svg"), path.join(DIST, "assets/icons/icon.svg"));
 
-  const indiceOrigen = await fs.readFile(path.join(ROOT, "pages/index.html"), "utf8");
+  const indiceOrigen = await fs.readFile(path.join(ROOT, "templates/pages/index.html"), "utf8");
   const distIndice = indiceOrigen
     .replace('href="/assets/css/main.css"', `href="/${cssRel}"`)
     .replace('<script type="module" src="/src/main.js"></script>', `<script defer src="/${jsRel}"></script>`);
   await fs.writeFile(path.join(DIST, "index.html"), distIndice, "utf8");
 
-  const adminIndiceOrigen = await fs.readFile(path.join(ROOT, "pages/admin.html"), "utf8");
+  const adminIndiceOrigen = await fs.readFile(path.join(ROOT, "templates/pages/admin.html"), "utf8");
   const adminIndice = adminIndiceOrigen
     .replace('href="/assets/css/admin.css"', `href="/${adminCssRel}"`)
     .replace('<script type="module" src="/src/admin.js"></script>', `<script defer src="/${adminJsRel}"></script>`);

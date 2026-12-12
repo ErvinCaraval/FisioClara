@@ -1,4 +1,5 @@
 import {
+  actualizarRolUsuarioAdmin,
   actualizarEstadoUsuarioAdmin,
   cerrarSesion,
   eliminarUsuarioAdmin,
@@ -7,7 +8,7 @@ import {
   obtenerHistorialFinancieroUsuarioAdmin,
   obtenerUsuariosAdmin
 } from "./core/api.js";
-import { escapeHtml } from "./core/templates.js";
+import { cargarTemplates, representarPlantilla } from "./core/templates.js";
 import { crearHistorialControlador } from "./controllers/history.js";
 
 const ID_PESTANA_CLAVE = "fisioclara-tab-id";
@@ -49,20 +50,16 @@ function mostrarToast(mensaje) {
 }
 
 export function etiquetasAccion(status, isSelf, userId, role) {
-  const controlAcceso = isSelf
-    ? '<span class="admin-self-label">Tu cuenta</span>'
-    : status === "pendiente"
-      ? `<button type="button" class="btn-sm btn-primary btn-compact" data-admin-status="activo" data-admin-user-id="${userId}">Permitir acceso</button>
-         <button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-status="bloqueado" data-admin-user-id="${userId}">Suspender</button>`
-      : status === "activo"
-        ? `<button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-status="bloqueado" data-admin-user-id="${userId}">Suspender</button>`
-        : status === "bloqueado"
-          ? `<button type="button" class="btn-sm btn-primary btn-compact" data-admin-status="activo" data-admin-user-id="${userId}">Permitir acceso</button>`
-          : "";
-  const controlEliminacion = !isSelf && role === "usuario"
-    ? `<button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-delete data-admin-user-id="${userId}">Eliminar cuenta</button>`
-    : "";
-  return `${controlAcceso}${controlEliminacion}`;
+  return representarPlantilla("adminUserActions", {
+    userId,
+    isSelf,
+    isPending: status === "pendiente",
+    isActive: status === "activo",
+    isBlocked: status === "bloqueado",
+    canPromoteAdmin: !isSelf && status === "activo" && role === "usuario",
+    canRemoveAdmin: !isSelf && role === "admin",
+    canDelete: !isSelf && role === "usuario"
+  });
 }
 
 function representarListaUsuarios(lista, usuarioActualId) {
@@ -77,33 +74,26 @@ function representarListaUsuarios(lista, usuarioActualId) {
   }
   const contenedor = document.getElementById("adminUserList");
   if (!contenedor) return;
-  if (filtrados.length === 0) {
-    contenedor.innerHTML = `<p class="admin-muted">${lista.length ? "No hay coincidencias." : "Aún no hay cuentas registradas."}</p>`;
-    return;
-  }
-  contenedor.innerHTML = `
-    <div class="admin-user-cards">
-      ${filtrados.map((usuario) => `
-        <article class="admin-user-card ${usuario.id === userIdSeleccionado ? "is-selected" : ""}">
-          <div class="admin-user-card-heading">
-            <button type="button" class="admin-user-select" data-admin-select="${usuario.id}" aria-current="${usuario.id === userIdSeleccionado ? "true" : "false"}">
-              <span class="admin-user-name">${escapeHtml(usuario.name)}</span>
-              <span class="admin-user-email">${escapeHtml(usuario.email)}</span>
-            </button>
-            <span class="admin-status admin-status-${escapeHtml(usuario.status)}">${escapeHtml(ETIQUETAS_ESTADO[usuario.status] || "Desconocido")}</span>
-          </div>
-          <div class="admin-user-card-footer">
-            <span class="admin-role">${escapeHtml(ETIQUETAS_ROL[usuario.role] || "Usuario")}</span>
-            <div class="admin-user-actions">${etiquetasAccion(
-              usuario.status,
-              usuario.id === usuarioActualId,
-              usuario.id,
-              usuario.role
-            )}</div>
-          </div>
-        </article>
-      `).join("")}
-    </div>`;
+  const usuariosVista = filtrados.map((usuario) => {
+    const isSelf = usuario.id === usuarioActualId;
+    const isSelected = usuario.id === userIdSeleccionado;
+    return {
+      id: usuario.id,
+      name: usuario.name,
+      email: usuario.email,
+      isSelected,
+      ariaCurrent: isSelected ? "true" : "false",
+      statusClass: `admin-status-${usuario.status}`,
+      statusLabel: ETIQUETAS_ESTADO[usuario.status] || "Desconocido",
+      roleLabel: ETIQUETAS_ROL[usuario.role] || "Usuario",
+      actions: etiquetasAccion(usuario.status, isSelf, usuario.id, usuario.role)
+    };
+  });
+  contenedor.innerHTML = representarPlantilla("adminUserList", {
+    hasUsers: usuariosVista.length > 0,
+    users: usuariosVista,
+    emptyMessage: lista.length ? "No hay coincidencias." : "Aún no hay cuentas registradas."
+  });
 }
 
 async function seleccionarUsuario(userId, usuarioActualId) {
@@ -112,34 +102,42 @@ async function seleccionarUsuario(userId, usuarioActualId) {
   representarListaUsuarios(usuarios, usuarioActualId);
   const detalle = document.getElementById("adminUserDetail");
   if (!detalle) return;
-  detalle.innerHTML = '<p class="admin-muted" role="status">Cargando historial financiero…</p>';
+  detalle.innerHTML = representarPlantilla("adminUserDetail", { isLoading: true });
   try {
     const resultado = await obtenerHistorialFinancieroUsuarioAdmin(userId);
     if (solicitudActual !== solicitudSeleccion) return;
     if (!resultado.hasData) {
-      detalle.innerHTML = '<p class="admin-muted">El historial estará disponible cuando la cuenta tenga acceso activo.</p>';
+      detalle.innerHTML = representarPlantilla("adminUserDetail", { hasNoData: true });
       return;
     }
-    detalle.innerHTML = `
-      <section class="admin-history-section" aria-label="Historial financiero">
-        ${representarHistorialUsuario(resultado.state)}
-      </section>`;
+    detalle.innerHTML = representarPlantilla("adminUserDetail", {
+      hasHistory: true,
+      history: representarHistorialUsuario(resultado.state)
+    });
   } catch (error) {
     if (solicitudActual !== solicitudSeleccion) return;
-    detalle.innerHTML = `<p class="admin-error" role="alert">${escapeHtml(error.message || "No se pudo cargar el historial financiero.")}</p>`;
+    detalle.innerHTML = representarPlantilla("adminUserDetail", {
+      hasError: true,
+      message: error.message || "No se pudo cargar el historial financiero."
+    });
   }
 }
 
 async function cargarUsuarios(usuarioActualId) {
   const contenedor = document.getElementById("adminUserList");
-  if (contenedor) contenedor.innerHTML = '<p class="admin-muted" role="status">Cargando usuarios…</p>';
+  if (contenedor) {
+    contenedor.innerHTML = representarPlantilla("adminUserList", { isLoading: true });
+  }
   try {
     const respuesta = await obtenerUsuariosAdmin();
     usuarios = respuesta.users || [];
     representarListaUsuarios(usuarios, usuarioActualId);
   } catch (error) {
     if (contenedor) {
-      contenedor.innerHTML = `<p class="admin-error" role="alert">${escapeHtml(error.message || "No se pudieron cargar los usuarios.")}</p>`;
+      contenedor.innerHTML = representarPlantilla("adminUserList", {
+        hasError: true,
+        message: error.message || "No se pudieron cargar los usuarios."
+      });
     }
   }
 }
@@ -168,12 +166,7 @@ function enlazarPanel(usuarioActualId) {
           userIdSeleccionado = null;
           const detalle = document.getElementById("adminUserDetail");
           if (detalle) {
-            detalle.innerHTML = `
-              <div class="admin-empty-state">
-                <span class="admin-empty-icon" aria-hidden="true">⌕</span>
-                <h2>Selecciona una cuenta</h2>
-                <p>Podrás revisar únicamente su historial de movimientos.</p>
-              </div>`;
+            detalle.innerHTML = representarPlantilla("adminUserDetail", { isEmpty: true });
           }
         }
         await cargarUsuarios(usuarioActualId);
@@ -181,6 +174,27 @@ function enlazarPanel(usuarioActualId) {
       } catch (error) {
         eliminar.disabled = false;
         mostrarToast(error.message || "No se pudo eliminar la cuenta.");
+      }
+      return;
+    }
+    const roleAction = evento.target.closest("[data-admin-role]");
+    if (roleAction) {
+      const userId = Number(roleAction.dataset.adminUserId);
+      const user = usuarios.find((elemento) => elemento.id === userId);
+      const role = roleAction.dataset.adminRole;
+      if (!Number.isSafeInteger(userId) || !user || !["admin", "usuario"].includes(role)) return;
+      const mensaje = role === "admin"
+        ? `Dar permisos de administrador a ${user.name}? Podrá gestionar todas las cuentas de la clínica y consultar sus historiales financieros.`
+        : `Quitar permisos de administrador a ${user.name}? Su cuenta seguirá activa como usuario.`;
+      if (!window.confirm(mensaje)) return;
+      roleAction.disabled = true;
+      try {
+        await actualizarRolUsuarioAdmin(userId, role);
+        await cargarUsuarios(usuarioActualId);
+        mostrarToast(role === "admin" ? "La cuenta ahora es administradora." : "Se quitaron los permisos de administrador.");
+      } catch (error) {
+        roleAction.disabled = false;
+        mostrarToast(error.message || "No se pudo actualizar el rol.");
       }
       return;
     }
@@ -228,15 +242,26 @@ async function iniciarPortalAdmin() {
   const loginButton = document.getElementById("adminGoogleLogin");
   const logoutButton = document.getElementById("adminLogout");
   const params = new URLSearchParams(window.location.search);
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const adminSetupToken = fragment.get("setup");
   const authMessages = {
     pending: "Tu cuenta está pendiente de aprobación.",
     blocked: "Esta cuenta está bloqueada. Contacta al administrador.",
     denied: "Google no pudo verificar la identidad de la cuenta.",
     cancelled: "Cancelaste el inicio de sesión con Google.",
+    setup_invalid: "El enlace de activación venció o ya fue utilizado. Solicita uno nuevo al instalador.",
     error: "No se pudo completar el inicio de sesión. Inténtalo de nuevo."
   };
   if (loginMessage) loginMessage.textContent = authMessages[params.get("auth")] || "";
-  if (params.has("auth")) window.history.replaceState(null, "", "/admin");
+  if (params.has("auth") || adminSetupToken) window.history.replaceState(null, "", "/admin");
+  if (adminSetupToken) {
+    if (setupMessage) {
+      setupMessage.textContent =
+        "Este enlace de un solo uso activará como administradora la cuenta de Google con la que inicies sesión. Vence en 24 horas.";
+      setupMessage.classList.remove("hidden");
+    }
+    if (loginButton) loginButton.textContent = "Activar administración con Google";
+  }
 
   try {
     const tabId = obtenerIdPestana();
@@ -245,6 +270,30 @@ async function iniciarPortalAdmin() {
     loginUrl.searchParams.set("returnTo", "/admin");
     loginUrl.searchParams.set("tabId", tabId);
     if (loginButton) loginButton.href = `${loginUrl.pathname}${loginUrl.search}`;
+    if (loginButton && adminSetupToken) {
+      loginButton.addEventListener("click", async (evento) => {
+        evento.preventDefault();
+        if (loginButton.getAttribute("aria-disabled") === "true") return;
+        loginButton.setAttribute("aria-disabled", "true");
+        loginButton.textContent = "Preparando activación…";
+        try {
+          const response = await fetch("/api/auth/google", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json", "X-Fisioclara-Tab-ID": tabId },
+            body: JSON.stringify({ tabId, returnTo: "/admin", setupToken: adminSetupToken })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "No se pudo iniciar la activación.");
+          window.location.assign(result.authorizationUrl);
+        } catch (error) {
+          loginButton.removeAttribute("aria-disabled");
+          loginButton.textContent = "Activar administración con Google";
+          if (loginMessage) loginMessage.textContent = error.message || "No se pudo iniciar la activación.";
+        }
+      });
+    }
     const response = await fetch("/api/auth/session", {
       method: "GET",
       credentials: "same-origin",
@@ -262,6 +311,10 @@ async function iniciarPortalAdmin() {
       login?.classList.remove("hidden");
       return;
     }
+    if (adminSetupToken) {
+      login?.classList.remove("hidden");
+      return;
+    }
     if (!session.authenticated) {
       login?.classList.remove("hidden");
       return;
@@ -275,6 +328,7 @@ async function iniciarPortalAdmin() {
     if (!Number.isSafeInteger(session.userId) || session.userId < 1) {
       throw new Error("La sesión no contiene una identidad de usuario válida.");
     }
+    await cargarTemplates();
     dashboard?.classList.remove("hidden");
     if (typeof BroadcastChannel === "function") {
       canalSesion?.close();

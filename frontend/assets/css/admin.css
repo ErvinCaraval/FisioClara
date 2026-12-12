@@ -115,6 +115,10 @@
   font-size: 13px;
 }
 
+.admin-login-setup {
+  color: var(--text-muted);
+}
+
 .admin-page-heading {
   align-items: flex-end;
   margin-bottom: 24px;

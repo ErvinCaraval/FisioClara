@@ -1,0 +1,21 @@
+{{#isLoading}}
+<p class="admin-muted" role="status">Cargando historial financiero…</p>
+{{/isLoading}}
+{{#hasNoData}}
+<p class="admin-muted">El historial estará disponible cuando la cuenta tenga acceso activo.</p>
+{{/hasNoData}}
+{{#hasError}}
+<p class="admin-error" role="alert">{{message}}</p>
+{{/hasError}}
+{{#hasHistory}}
+<section class="admin-history-section" aria-label="Historial financiero">
+  {{{history}}}
+</section>
+{{/hasHistory}}
+{{#isEmpty}}
+<div class="admin-empty-state">
+  <span class="admin-empty-icon" aria-hidden="true">⌕</span>
+  <h2>Selecciona una cuenta</h2>
+  <p>Podrás revisar únicamente su historial de movimientos.</p>
+</div>
+{{/isEmpty}}

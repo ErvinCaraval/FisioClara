@@ -73,7 +73,6 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
     googleClientId: "google-client-id",
     googleClientSecret: "google-client-secret",
     googleRedirectUri: "https://app.example/api/auth/google/callback",
-    adminGoogleEmail: "titular@example.com",
     sessionTtlSeconds: 3600
   }, {
     findOrCreateGoogleUser: async (identity) => {
@@ -122,8 +121,7 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
   assert.deepEqual(calls[0][1], {
     googleSub: "independent-google-account",
     email: "otra@example.com",
-    name: "Otra persona",
-    bootstrapAdmin: false
+    name: "Otra persona"
   });
   assert.equal(calls[1][1], 2);
   assert.equal(calls[2][1].userId, 2);
@@ -163,7 +161,6 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
     googleClientId: "google-client-id",
     googleClientSecret: "google-client-secret",
     googleRedirectUri: "https://app.example/api/auth/google/callback",
-    adminGoogleEmail: "admin@example.com",
     sessionTtlSeconds: 3600
   }, {
     findOrCreateGoogleUser: async (identity) => ({
@@ -180,7 +177,9 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
       this.statusCode = statusCode;
       this.headers = headers;
     },
-    end() {}
+    end(body = "") {
+      this.body = body;
+    }
   });
   const start = response();
   await auth.handleRequest(
@@ -202,9 +201,11 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
   assert.match(callback.headers["Set-Cookie"][0], /^fisioclara-session=;/);
 });
 
-test("Google OAuth can return to the standalone admin portal", async () => {
+test("the one-time admin setup link is validated before OAuth and consumed after verified sign-in", async () => {
   const tabId = "r".repeat(32);
+  const setupToken = "s".repeat(43);
   let oauthOptions;
+  const calls = [];
   const oauth = {
     async generateCodeVerifierAsync() {
       return { codeVerifier: "verifier", codeChallenge: "challenge" };
@@ -235,31 +236,48 @@ test("Google OAuth can return to the standalone admin portal", async () => {
     googleClientId: "google-client-id",
     googleClientSecret: "google-client-secret",
     googleRedirectUri: "https://app.example/api/auth/google/callback",
-    adminGoogleEmail: "admin@example.com",
-    sessionTtlSeconds: 3600
+    sessionTtlSeconds: 3600,
+    maxBodyBytes: 4096
   }, {
-    findOrCreateGoogleUser: async ({ bootstrapAdmin }) => ({
-      id: 1,
-      email: "admin@example.com",
-      name: "Admin",
-      status: bootstrapAdmin ? "activo" : "pendiente"
-    }),
-    ensureUserState: async () => {},
-    createAuthSession: async () => {}
+    validateInitialAdminSetupLink: async (tokenHash) => {
+      calls.push(["validate", tokenHash]);
+      return tokenHash === hash(setupToken);
+    },
+    findOrCreateGoogleUser: async (identity) => {
+      calls.push(["user", identity]);
+      return { id: 1, email: "admin@example.com", name: "Admin", status: "activo", role: "admin" };
+    },
+    ensureUserState: async (userId) => calls.push(["tenant", userId]),
+    createAuthSession: async (session) => calls.push(["session", session])
   }, oauth);
   const response = () => ({
     writeHead(statusCode, headers) {
       this.statusCode = statusCode;
       this.headers = headers;
     },
-    end() {}
+    end(body = "") {
+      this.body = body;
+    }
   });
   const start = response();
   await auth.handleRequest(
-    { method: "GET", headers: {} },
+    {
+      method: "POST",
+      headers: { origin: "https://app.example" },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({
+          tabId,
+          returnTo: "/admin",
+          setupToken
+        }));
+      }
+    },
     start,
-    new URL(`https://app.example/api/auth/google?tabId=${tabId}&returnTo=%2Fadmin`)
+    new URL("https://app.example/api/auth/google")
   );
+  assert.equal(start.statusCode, 200);
+  assert.equal(calls[0][0], "validate");
+  assert.equal(JSON.stringify(start.body).includes(setupToken), false);
   const state = oauthOptions.state;
   const callback = response();
   await auth.handleRequest(
@@ -268,7 +286,53 @@ test("Google OAuth can return to the standalone admin portal", async () => {
     new URL(`https://app.example/api/auth/google/callback?state=${state}&code=authorization-code`)
   );
 
+  assert.deepEqual(calls[1], ["user", {
+    googleSub: "admin-google-sub",
+    email: "admin@example.com",
+    name: "Admin",
+    adminSetupTokenHash: hash(setupToken)
+  }]);
   assert.equal(callback.headers.Location, "/admin");
+  assert.deepEqual(calls.map(([type]) => type), ["validate", "user", "tenant", "session"]);
+});
+
+test("admin setup initiation rejects requests from another origin", async () => {
+  const auth = crearAutenticacionGoogle({
+    authRequired: true,
+    secureCookies: true,
+    googleClientId: "google-client-id",
+    googleClientSecret: "google-client-secret",
+    googleRedirectUri: "https://app.example/api/auth/google/callback",
+    maxBodyBytes: 4096
+  }, {
+    validateInitialAdminSetupLink: async () => assert.fail("cross-origin requests must be rejected first")
+  }, {});
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body = "") {
+      this.body = body;
+    }
+  };
+  await auth.handleRequest(
+    {
+      method: "POST",
+      headers: { origin: "https://attacker.example" },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({
+          tabId: "t".repeat(32),
+          returnTo: "/admin",
+          setupToken: "s".repeat(43)
+        }));
+      }
+    },
+    res,
+    new URL("https://app.example/api/auth/google")
+  );
+
+  assert.equal(res.statusCode, 403);
 });
 
 test("Google sign-in does not register identities with an unverified email", async () => {

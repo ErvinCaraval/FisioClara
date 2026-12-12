@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
 import { cargarEsquemaSql } from "./schema-loader.js";
@@ -573,7 +573,74 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
-  async function buscarOCrearUsuarioGoogle({ googleSub, email, name, bootstrapAdmin = false }) {
+  function errorEnlaceAdminInicial() {
+    const error = new Error("El enlace de activación ya venció, fue usado o dejó de ser válido.");
+    error.statusCode = 409;
+    error.code = "ADMIN_SETUP_LINK_INVALID";
+    return error;
+  }
+
+  async function crearEnlaceAdminInicial() {
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_admin_setup"]);
+      const administradorActivo = await cliente.query(
+        "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+      );
+      if (administradorActivo.rowCount) {
+        const error = new Error("Ya existe un administrador activo; no se necesita un enlace inicial.");
+        error.statusCode = 409;
+        throw error;
+      }
+      await cliente.query(
+        `INSERT INTO enlaces_configuracion_admin (id, token_hash, expira_en, consumido_en)
+         VALUES (1, $1, $2, NULL)
+         ON CONFLICT (id) DO UPDATE
+         SET token_hash = EXCLUDED.token_hash,
+             expira_en = EXCLUDED.expira_en,
+             consumido_en = NULL,
+             consumido_por_usuario_id = NULL`,
+        [tokenHash, expiresAt]
+      );
+      await cliente.query("COMMIT");
+      return { token, expiresAt };
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function validarEnlaceAdminInicial(tokenHash) {
+    if (typeof tokenHash !== "string" || !/^[a-f0-9]{64}$/.test(tokenHash)) return false;
+    const resultado = await grupoConexiones.query(
+      `SELECT 1 FROM enlaces_configuracion_admin
+      WHERE id = 1 AND token_hash = $1 AND expira_en > NOW()
+        AND consumido_en IS NULL AND consumido_por_usuario_id IS NULL`,
+      [tokenHash]
+    );
+    return Boolean(resultado.rowCount);
+  }
+
+  async function consumirEnlaceAdminInicial(cliente, tokenHash, usuarioIdConsumidor) {
+    const resultado = await cliente.query(
+      `UPDATE enlaces_configuracion_admin
+       SET consumido_en = NOW(),
+           consumido_por_usuario_id = $2
+      WHERE id = 1 AND token_hash = $1 AND expira_en > NOW()
+        AND consumido_en IS NULL AND consumido_por_usuario_id IS NULL
+       RETURNING id`,
+      [tokenHash, usuarioIdConsumidor]
+    );
+    if (!resultado.rowCount) throw errorEnlaceAdminInicial();
+  }
+
+  async function buscarOCrearUsuarioGoogle({ googleSub, email, name, adminSetupTokenHash = null }) {
     if (typeof googleSub !== "string" || !googleSub.trim()) {
       throw new Error("Google no devolvió un identificador de cuenta válido.");
     }
@@ -589,6 +656,26 @@ export async function crearBaseDatos(baseDatosUrl, {
       const locks = [`fisioclara_google_sub:${googleSub}`, `fisioclara_google_email:${correo}`].sort();
       for (const lock of locks) {
         await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lock]);
+      }
+      let activarAdminInicial = false;
+      if (adminSetupTokenHash !== null) {
+        if (typeof adminSetupTokenHash !== "string" || !/^[a-f0-9]{64}$/.test(adminSetupTokenHash)) {
+          throw errorEnlaceAdminInicial();
+        }
+        await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_admin_setup"]);
+        const enlace = await cliente.query(
+          `SELECT 1 FROM enlaces_configuracion_admin
+           WHERE id = 1 AND token_hash = $1 AND expira_en > NOW()
+             AND consumido_en IS NULL AND consumido_por_usuario_id IS NULL
+           FOR UPDATE`,
+          [adminSetupTokenHash]
+        );
+        if (!enlace.rowCount) throw errorEnlaceAdminInicial();
+        const administradorActivo = await cliente.query(
+          "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+        );
+        if (administradorActivo.rowCount) throw errorEnlaceAdminInicial();
+        activarAdminInicial = true;
       }
       const existentePorIdentidad = await cliente.query(
         `SELECT id, correo_google AS email, nombre AS name, google_sub AS "googleSub"
@@ -608,8 +695,11 @@ export async function crearBaseDatos(baseDatosUrl, {
            WHERE id = $1
            RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
                      rol AS role, estado_acceso AS status`,
-          [existentePorIdentidad.rows[0].id, correo, nombre, bootstrapAdmin]
+          [existentePorIdentidad.rows[0].id, correo, nombre, activarAdminInicial]
         );
+        if (activarAdminInicial) {
+          await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+        }
         await cliente.query("COMMIT");
         return usuario.rows[0];
       }
@@ -639,8 +729,11 @@ export async function crearBaseDatos(baseDatosUrl, {
            WHERE id = $1
            RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
                      rol AS role, estado_acceso AS status`,
-          [usuarioExistente.id, googleSub, correo, nombre, bootstrapAdmin]
+          [usuarioExistente.id, googleSub, correo, nombre, activarAdminInicial]
         );
+        if (activarAdminInicial) {
+          await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+        }
         await cliente.query("COMMIT");
         return usuario.rows[0];
       }
@@ -650,8 +743,11 @@ export async function crearBaseDatos(baseDatosUrl, {
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
                    rol AS role, estado_acceso AS status`,
-        [correo, nombre, googleSub, bootstrapAdmin ? "admin" : "usuario", bootstrapAdmin ? "activo" : "pendiente"]
+        [correo, nombre, googleSub, activarAdminInicial ? "admin" : "usuario", activarAdminInicial ? "activo" : "pendiente"]
       );
+      if (activarAdminInicial) {
+        await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+      }
       await cliente.query("COMMIT");
       return usuario.rows[0];
     } catch (error) {
@@ -836,6 +932,94 @@ export async function crearBaseDatos(baseDatosUrl, {
       if (status === "bloqueado") {
         await cliente.query("DELETE FROM sesiones_autenticacion WHERE usuario_id = $1", [userId]);
       }
+      await cliente.query("COMMIT");
+      return actualizado.rows[0];
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function actualizarRolUsuarioGoogle(userId, role, actorId) {
+    if (!Number.isSafeInteger(userId) || userId < 1 || !Number.isSafeInteger(actorId) || actorId < 1) {
+      const error = new Error("El usuario indicado no es válido.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (!["admin", "usuario"].includes(role)) {
+      const error = new Error("El rol solicitado no es válido.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (userId === actorId) {
+      const error = new Error("No puedes cambiar tu propio rol.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1))",
+        ["fisioclara_admin_user_access"]
+      );
+      const actor = await cliente.query(
+        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        [actorId]
+      );
+      if (!actor.rowCount) {
+        const error = new Error("Se requiere una cuenta de administrador activa.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      const usuario = await cliente.query(
+        `SELECT id, correo_google AS email, nombre AS name,
+                rol AS role, estado_acceso AS status
+         FROM usuarios WHERE id = $1 FOR UPDATE`,
+        [userId]
+      );
+      if (!usuario.rowCount) {
+        await cliente.query("COMMIT");
+        return null;
+      }
+      const actual = usuario.rows[0];
+      if (actual.role === role) {
+        await cliente.query("COMMIT");
+        return actual;
+      }
+      if (role === "admin" && actual.status !== "activo") {
+        const error = new Error("Activa la cuenta antes de otorgarle permisos de administrador.");
+        error.statusCode = 409;
+        throw error;
+      }
+      if (actual.role === "admin" && role === "usuario" && actual.status === "activo") {
+        const administradoresActivos = await cliente.query(
+          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' AND id <> $1",
+          [userId]
+        );
+        if (administradoresActivos.rows[0].cantidad < 1) {
+          const error = new Error("No se puede quitar el rol al último administrador activo.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+
+      const actualizado = await cliente.query(
+        `UPDATE usuarios SET rol = $2, actualizado_en = NOW()
+         WHERE id = $1
+         RETURNING id, correo_google AS email, nombre AS name,
+                   rol AS role, estado_acceso AS status`,
+        [userId, role]
+      );
+      await cliente.query(
+        `INSERT INTO auditoria_accesos_admin (admin_usuario_id, usuario_objetivo_id, accion)
+         VALUES ($1, $2, $3)`,
+        [actorId, userId, role === "admin" ? "promover_administrador" : "revocar_administrador"]
+      );
       await cliente.query("COMMIT");
       return actualizado.rows[0];
     } catch (error) {
@@ -1042,12 +1226,15 @@ export async function crearBaseDatos(baseDatosUrl, {
     ensureAuthorizedGoogleUser: asegurarUsuarioGoogleAutorizado,
     getAuthorizedGoogleUser: obtenerUsuarioGoogleAutorizado,
     findOrCreateGoogleUser: buscarOCrearUsuarioGoogle,
+    createInitialAdminSetupLink: crearEnlaceAdminInicial,
+    validateInitialAdminSetupLink: validarEnlaceAdminInicial,
     listGoogleUsers: listarUsuariosGoogle,
     getGoogleUserById: obtenerUsuarioGooglePorId,
     hasUserState: tieneEstadoUsuario,
     logAdminAccess: registrarAccesoAdmin,
     listAdminAccessHistory: listarAccesosAdminUsuario,
     updateGoogleUserAccess: actualizarEstadoUsuarioGoogle,
+    updateGoogleUserRole: actualizarRolUsuarioGoogle,
     deleteGoogleUser: eliminarUsuarioGoogle,
     ensureUserState: asegurarEstadoUsuario,
     forUser: paraUsuario,

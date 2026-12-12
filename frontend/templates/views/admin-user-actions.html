@@ -1,0 +1,24 @@
+{{#isSelf}}
+<span class="admin-self-label">Tu cuenta</span>
+{{/isSelf}}
+{{^isSelf}}
+  {{#isPending}}
+  <button type="button" class="btn-sm btn-primary btn-compact" data-admin-status="activo" data-admin-user-id="{{userId}}">Permitir acceso</button>
+  <button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-status="bloqueado" data-admin-user-id="{{userId}}">Suspender</button>
+  {{/isPending}}
+  {{#isActive}}
+  <button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-status="bloqueado" data-admin-user-id="{{userId}}">Suspender</button>
+  {{/isActive}}
+  {{#isBlocked}}
+  <button type="button" class="btn-sm btn-primary btn-compact" data-admin-status="activo" data-admin-user-id="{{userId}}">Permitir acceso</button>
+  {{/isBlocked}}
+{{/isSelf}}
+{{#canPromoteAdmin}}
+<button type="button" class="btn-sm btn-primary btn-compact" data-admin-role="admin" data-admin-user-id="{{userId}}">Hacer administrador</button>
+{{/canPromoteAdmin}}
+{{#canRemoveAdmin}}
+<button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-role="usuario" data-admin-user-id="{{userId}}">Quitar administrador</button>
+{{/canRemoveAdmin}}
+{{#canDelete}}
+<button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-delete data-admin-user-id="{{userId}}">Eliminar cuenta</button>
+{{/canDelete}}

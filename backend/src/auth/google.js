@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
+import { leerJsonCuerpo } from "../http/request-body.js";
 import { enviarJson } from "../http/response.js";
 
 const SCOPES = ["openid", "email", "profile"];
@@ -7,6 +8,7 @@ const MAX_PENDING_LOGINS = 500;
 const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
 const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
+const PATRON_ENLACE_ADMIN = /^[A-Za-z0-9_-]{43}$/;
 const RUTAS_RETORNO_PERMITIDAS = new Set(["/", "/resumen", "/agenda", "/dinero", "/historial", "/admin"]);
 
 function hashToken(token) {
@@ -34,9 +36,20 @@ function normalizarRutaRetorno(ruta) {
   return RUTAS_RETORNO_PERMITIDAS.has(ruta) ? ruta : "/";
 }
 
-function redirigir(res, estado, stateCookieName, secureCookies, rutaRetorno = "/", sessionCookieName = null) {
+function redirigir(
+  res,
+  estado,
+  stateCookieName,
+  secureCookies,
+  rutaRetorno = "/",
+  sessionCookieName = null,
+  adminSetupToken = null
+) {
+  const fragmentoConfiguracion = adminSetupToken
+    ? `#setup=${encodeURIComponent(adminSetupToken)}`
+    : "";
   res.writeHead(303, {
-    Location: `${rutaRetorno}?auth=${estado}`,
+    Location: `${rutaRetorno}?auth=${estado}${fragmentoConfiguracion}`,
     "Set-Cookie": [
       ...(sessionCookieName ? [cookieSesion(sessionCookieName, "", { secure: secureCookies, maxAge: 0 })] : []),
       cookieSesion(stateCookieName, "", { secure: secureCookies, maxAge: 0 })
@@ -95,7 +108,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
     }
   }
 
-  async function prepararLogin({ tabId, rutaRetorno }) {
+  async function prepararLogin({ tabId, rutaRetorno, adminSetupToken = null }) {
     limpiarLoginsPendientes();
     const estado = randomBytes(32).toString("base64url");
     const nonce = randomBytes(32).toString("base64url");
@@ -106,6 +119,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
       codeVerifier,
       tabIdHash,
       rutaRetorno: normalizarRutaRetorno(rutaRetorno),
+      adminSetupToken,
       expira: Date.now() + LOGIN_STATE_TTL_MS
     });
     const authorizationUrl = oauthClient.generateAuthUrl({
@@ -151,20 +165,78 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
       return true;
     }
 
-    if (ruta === "/api/auth/google" && req.method === "GET") {
+    if (ruta === "/api/auth/google" && ["GET", "POST"].includes(req.method)) {
       if (!oauthClient) {
         enviarJson(res, 503, { error: "El inicio de sesión con Google aún no está configurado." });
         return true;
       }
-      const idPestana = url.searchParams.get("tabId") || "";
+      let idPestana;
+      let rutaRetorno;
+      let adminSetupToken = null;
+      if (req.method === "POST") {
+        let body;
+        try {
+          body = await leerJsonCuerpo(req, configuracion.maxBodyBytes || 4096);
+        } catch (error) {
+          enviarJson(res, error.statusCode || 400, { error: error.message });
+          return true;
+        }
+        if (
+          !body ||
+          typeof body !== "object" ||
+          Array.isArray(body) ||
+          Object.keys(body).some((key) => !["tabId", "returnTo", "setupToken"].includes(key)) ||
+          typeof body.setupToken !== "string" ||
+          !PATRON_ENLACE_ADMIN.test(body.setupToken) ||
+          body.returnTo !== "/admin"
+        ) {
+          enviarJson(res, 400, { error: "El enlace de activación no es válido." });
+          return true;
+        }
+        let expectedOrigin = "";
+        try {
+          expectedOrigin = new URL(configuracion.googleRedirectUri).origin;
+        } catch {
+          expectedOrigin = "";
+        }
+        if (!expectedOrigin || req.headers.origin !== expectedOrigin) {
+          enviarJson(res, 403, { error: "La solicitud de activación debe provenir de FisioClara." });
+          return true;
+        }
+        adminSetupToken = body.setupToken;
+        const tokenValido = await db.validateInitialAdminSetupLink(hashToken(adminSetupToken));
+        if (!tokenValido) {
+          enviarJson(res, 410, { error: "El enlace venció o ya fue utilizado. Solicita uno nuevo al instalador." });
+          return true;
+        }
+        idPestana = body.tabId;
+        rutaRetorno = body.returnTo;
+      } else {
+        idPestana = url.searchParams.get("tabId") || "";
+        rutaRetorno = url.searchParams.get("returnTo");
+      }
       if (!PATRON_ID_PESTANA.test(idPestana)) {
         enviarJson(res, 400, { error: "No se pudo identificar esta pestaña. Recarga la aplicación e inténtalo de nuevo." });
         return true;
       }
       const { estado, authorizationUrl } = await prepararLogin({
         tabId: idPestana,
-        rutaRetorno: url.searchParams.get("returnTo")
+        rutaRetorno,
+        adminSetupToken
       });
+      if (req.method === "POST") {
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": cookieSesion(stateCookieName, estado, {
+            secure: configuracion.secureCookies,
+            maxAge: LOGIN_STATE_TTL_MS / 1000
+          }),
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer"
+        });
+        res.end(JSON.stringify({ authorizationUrl }));
+        return true;
+      }
       res.writeHead(302, {
         Location: authorizationUrl,
         "Set-Cookie": cookieSesion(stateCookieName, estado, {
@@ -191,7 +263,15 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         return true;
       }
       if (url.searchParams.has("error")) {
-        redirigir(res, "cancelled", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
+        redirigir(
+          res,
+          "cancelled",
+          stateCookieName,
+          configuracion.secureCookies,
+          login.rutaRetorno,
+          null,
+          login.adminSetupToken
+        );
         return true;
       }
 
@@ -218,16 +298,28 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
           identidad.nonce !== login.nonce ||
           !PATRON_CORREO.test(correo)
         ) {
-          redirigir(res, "denied", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
+          redirigir(
+            res,
+            "denied",
+            stateCookieName,
+            configuracion.secureCookies,
+            login.rutaRetorno,
+            null,
+            login.adminSetupToken
+          );
           return true;
         }
 
-        const usuario = await db.findOrCreateGoogleUser({
+        const datosIdentidad = {
           googleSub: identidad.sub,
           email: correo,
-          name: identidad.name || correo,
-          bootstrapAdmin: correo === configuracion.adminGoogleEmail
-        });
+          name: identidad.name || correo
+        };
+        if (login.adminSetupToken) {
+          datosIdentidad.adminSetupTokenHash = hashToken(login.adminSetupToken);
+        }
+        const usuario = await db.findOrCreateGoogleUser(datosIdentidad);
+        login.adminSetupToken = null;
         if (usuario.status !== "activo") {
           const estadoAcceso = usuario.status === "bloqueado" ? "blocked" : "pending";
           redirigir(
@@ -271,7 +363,16 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         res.end();
       } catch (error) {
         console.error("Falló la autenticación de Google:", error.name || "Error");
-        redirigir(res, "error", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
+        const enlaceInvalido = error.code === "ADMIN_SETUP_LINK_INVALID";
+        redirigir(
+          res,
+          enlaceInvalido ? "setup_invalid" : "error",
+          stateCookieName,
+          configuracion.secureCookies,
+          login.rutaRetorno,
+          null,
+          enlaceInvalido ? null : login.adminSetupToken
+        );
       }
       return true;
     }

@@ -1,6 +1,6 @@
 import { expect, prueba as base } from "./playwright-api.js";
 
-const APLICACION_ORIGEN = "http://127.0.0.1:4174";
+const APLICACION_ORIGEN = "http://127.0.0.1:4176";
 
 export const prueba = base.extend({
   appFailures: [

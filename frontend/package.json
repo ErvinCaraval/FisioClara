@@ -5,13 +5,16 @@
   "description": "PWA modular para agenda, cobros y control financiero de fisioterapia independiente.",
   "type": "module",
   "scripts": {
+    "dev": "vite --config vite.config.js",
+    "preview": "vite preview --config vite.config.js",
     "test": "node --test ../tests/frontend/*.test.js",
     "build": "node scripts/build.mjs",
     "test:e2e": "playwright test",
     "test:all": "npm test && npm run test:e2e"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "vite": "^8.4.2"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registrarPrecompilado } from "../../frontend/src/core/templates.js";
+import { registrarPrecompilado, representarPlantilla } from "../../frontend/src/core/templates.js";
 import { etiquetasAccion, representarHistorialUsuario } from "../../frontend/src/admin.js";
 
 registrarPrecompilado({
-  history: readFileSync(new URL("../../frontend/templates/views/history.html", import.meta.url), "utf8")
+  history: readFileSync(new URL("../../frontend/templates/views/history.html", import.meta.url), "utf8"),
+  adminUserActions: readFileSync(new URL("../../frontend/templates/views/admin-user-actions.html", import.meta.url), "utf8"),
+  adminUserList: readFileSync(new URL("../../frontend/templates/views/admin-user-list.html", import.meta.url), "utf8")
 });
 
 test("admin access controls are visible and distinguish permission from suspension", () => {
@@ -18,11 +20,37 @@ test("admin access controls are visible and distinguish permission from suspensi
   assert.match(pendingActions, /Permitir acceso/);
   assert.match(pendingActions, /Suspender/);
   assert.match(pendingActions, /Eliminar cuenta/);
+  assert.doesNotMatch(pendingActions, /Hacer administrador/);
   assert.match(activeActions, /Suspender/);
+  assert.match(activeActions, /Hacer administrador/);
   assert.match(suspendedActions, /Permitir acceso/);
   assert.match(ownActions, /Tu cuenta/);
   assert.doesNotMatch(ownActions, /data-admin-status/);
+  assert.doesNotMatch(ownActions, /data-admin-role/);
+  assert.match(administratorActions, /Quitar administrador/);
   assert.doesNotMatch(administratorActions, /data-admin-delete/);
+});
+
+test("admin user list escapes account data while rendering access actions", () => {
+  const list = representarPlantilla("adminUserList", {
+    hasUsers: true,
+    users: [{
+      id: 8,
+      name: "<script>alert(1)</script>",
+      email: "private@example.com",
+      isSelected: true,
+      ariaCurrent: "true",
+      statusClass: "admin-status-activo",
+      statusLabel: "Activo",
+      roleLabel: "Usuario",
+      actions: etiquetasAccion("activo", false, 8, "usuario")
+    }]
+  });
+
+  assert.match(list, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(list, /data-admin-status="bloqueado"/);
+  assert.match(list, /data-admin-delete/);
+  assert.doesNotMatch(list, /<script>/);
 });
 
 test("admin renders only the selected account's read-only movement history", () => {

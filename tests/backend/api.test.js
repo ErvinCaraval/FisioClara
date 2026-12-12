@@ -61,6 +61,7 @@ test("authenticated API requests resolve the database from the verified session 
 
 test("admin user endpoints enforce the administrator role and CSRF before changing access", async () => {
   const llamadas = [];
+  const cambiosRol = [];
   const auth = {
     handleRequest: async () => false,
     getSession: async () => ({ userId: 7, role: "admin" }),
@@ -71,6 +72,10 @@ test("admin user endpoints enforce the administrator role and CSRF before changi
     updateGoogleUserAccess: async (...argumentos) => {
       llamadas.push(argumentos);
       return { id: argumentos[0], status: argumentos[1] };
+    },
+    updateGoogleUserRole: async (...argumentos) => {
+      cambiosRol.push(argumentos);
+      return { id: argumentos[0], role: argumentos[1], status: "activo" };
     }
   };
   const invoke = async ({ method = "GET", path = "/api/admin/users", body = "", session = { userId: 7, role: "admin" }, valid = true } = {}) => {
@@ -128,6 +133,24 @@ test("admin user endpoints enforce the administrator role and CSRF before changi
   });
   assert.equal(approved.statusCode, 200);
   assert.deepEqual(llamadas, [[8, "activo", 7]]);
+
+  const roleWithoutCsrf = await invoke({
+    method: "PATCH",
+    path: "/api/admin/users/8/role",
+    body: JSON.stringify({ role: "admin" }),
+    valid: false
+  });
+  assert.equal(roleWithoutCsrf.statusCode, 403);
+  assert.equal(cambiosRol.length, 0);
+
+  const promoted = await invoke({
+    method: "PATCH",
+    path: "/api/admin/users/8/role",
+    body: JSON.stringify({ role: "admin" })
+  });
+  assert.equal(promoted.statusCode, 200);
+  assert.deepEqual(JSON.parse(promoted.body).user, { id: 8, role: "admin", status: "activo" });
+  assert.deepEqual(cambiosRol, [[8, "admin", 7]]);
 });
 
 test("admin financial history reads only movement data from the selected tenant", async () => {
@@ -777,11 +800,12 @@ test("authenticated Google users read and write only their own PostgreSQL tenant
   const hash = (value) => createHash("sha256").update(value).digest("hex");
 
   try {
+    const enlaceAdmin = await aplicacion.db.createInitialAdminSetupLink();
     const usuarioA = await aplicacion.db.findOrCreateGoogleUser({
       googleSub: "google-sub-user-a",
       email: "usuario-a@example.com",
       name: "Usuario A",
-      bootstrapAdmin: true
+      adminSetupTokenHash: hash(enlaceAdmin.token)
     });
     const usuarioB = await aplicacion.db.findOrCreateGoogleUser({
       googleSub: "google-sub-user-b",
@@ -852,8 +876,7 @@ test("Google login uses one-time state, PKCE, and only identity scopes", async (
     googleClientId: "test-client-id.apps.googleusercontent.com",
     googleClientSecret: "test-client-secret",
     googleRedirectUri: "http://localhost:4175/api/auth/google/callback",
-    allowedGoogleEmail: "",
-    adminGoogleEmail: "admin@example.com"
+    allowedGoogleEmail: ""
   }));
 
   try {
@@ -1149,7 +1172,7 @@ test("PostgreSQL stores ordinary pending expenses without projected obligations"
   }
 });
 
-test("backend enforces access key when configured and serves frontend assets safely", async () => {
+test("backend enforces access keys and only serves API routes", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones({
     accessKey: "secreto-123"
   }));
@@ -1163,22 +1186,11 @@ test("backend enforces access key when configured and serves frontend assets saf
     });
     assert.equal(autenticacion.status, 200);
 
-    const htmlRes = await fetch(`${aplicacion.url}/`);
-    assert.equal(htmlRes.status, 200);
-    assert.match(await htmlRes.text(), /FisioClara/);
-
-    for (const ruta of ["/resumen", "/agenda", "/dinero"]) {
+    for (const ruta of ["/", "/resumen", "/agenda", "/dinero", "/admin", "/assets/app.css"]) {
       const rutaRes = await fetch(`${aplicacion.url}${ruta}`);
-      assert.equal(rutaRes.status, 200);
-      assert.match(rutaRes.headers.get("content-type"), /text\/html/);
-      assert.match(await rutaRes.text(), /FisioClara/);
+      assert.equal(rutaRes.status, 404);
+      assert.deepEqual(await rutaRes.json(), { error: "Ruta no encontrada." });
     }
-
-    const assetNoEncontrado = await fetch(`${aplicacion.url}/assets/no-encontrado.js`);
-    assert.equal(assetNoEncontrado.status, 404);
-
-    const recorrido = await fetch(`${aplicacion.url}/../backend/src/server.js`);
-    assert.ok(recorrido.status === 403 || recorrido.status === 404);
   } finally {
     await aplicacion.close();
   }
@@ -1222,7 +1234,7 @@ test("API covers backup restore, malformed requests, unsupported routes and metr
     const desconocidoEndpoint = await fetch(`${aplicacion.url}/api/not-found`);
     assert.equal(desconocidoEndpoint.status, 404);
     const noAdmitidoMetodo = await fetch(`${aplicacion.url}/`, { method: "PUT" });
-    assert.equal(noAdmitidoMetodo.status, 405);
+    assert.equal(noAdmitidoMetodo.status, 404);
 
     const invalidoFecha = await fetch(`${aplicacion.url}/api/metrics?start=not-a-date&end=2026-12-31`);
     assert.equal(invalidoFecha.status, 400);

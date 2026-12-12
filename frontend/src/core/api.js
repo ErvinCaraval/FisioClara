@@ -116,6 +116,13 @@ export function actualizarEstadoUsuarioAdmin(userId, status) {
   });
 }
 
+export function actualizarRolUsuarioAdmin(userId, role) {
+  return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: "PATCH",
+    body: JSON.stringify({ role })
+  });
+}
+
 export function eliminarUsuarioAdmin(userId) {
   return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}`, {
     method: "DELETE"

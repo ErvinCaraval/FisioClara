@@ -27,12 +27,12 @@
       <section id="adminLogin" class="admin-login-card hidden" aria-labelledby="adminLoginTitle">
         <span class="admin-eyebrow">ACCESO RESTRINGIDO</span>
         <h1 id="adminLoginTitle">Administración de cuentas</h1>
-        <p>Inicia sesión con la cuenta administrativa configurada para revisar los espacios de FisioClara.</p>
+        <p>Inicia sesión con tu cuenta de Google. Para activar la primera cuenta administradora, abre el enlace de activación que te entregó quien instaló FisioClara.</p>
         <a id="adminGoogleLogin" class="login-google-button" href="/api/auth/google">
           <span>Continuar con Google</span>
         </a>
         <p id="adminAuthMessage" class="admin-message" role="status" aria-live="polite"></p>
-        <p id="adminLoginSetup" class="admin-error hidden" role="alert"></p>
+        <p id="adminLoginSetup" class="admin-message admin-login-setup hidden" role="status" aria-live="polite"></p>
       </section>
 
       <section id="adminDenied" class="admin-login-card hidden" aria-labelledby="adminDeniedTitle">
@@ -47,7 +47,7 @@
           <div>
             <span class="admin-eyebrow">PANEL PRIVADO</span>
             <h1 id="adminTitle">Usuarios y espacios</h1>
-            <p>Gestiona accesos y consulta, en modo de solo lectura, el historial de movimientos de cada espacio.</p>
+            <p>Gestiona accesos y permisos de administración. También puedes consultar, en modo de solo lectura, el historial de movimientos de cada cuenta.</p>
           </div>
           <span class="admin-privacy-note">Las consultas al historial quedan registradas.</span>
         </div>

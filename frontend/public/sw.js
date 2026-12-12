@@ -1,4 +1,4 @@
-const CACHE_NOMBRE = "fisioclara-dev-v1";
+const CACHE_NOMBRE = "fisioclara-dev-v2";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
