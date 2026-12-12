@@ -1,4 +1,4 @@
-import { obtenerHoyISO } from "./defaults.js";
+import { ESTADO_ESQUEMA_VERSION, obtenerHoyISO } from "./defaults.js";
 import { esEstadoEfectivamenteVacio, isoFecha } from "./mapping.js";
 import { mapearCitaEstado } from "./read/appointments.js";
 import { mapearAuditoriaEstado } from "./read/audit.js";
@@ -13,11 +13,18 @@ export async function leerEstadoInstantanea(cliente) {
   );
   const ajustesResultado = await cliente.query("SELECT * FROM application_settings WHERE id = 1");
   const periodicidadResultado = await cliente.query("SELECT * FROM periodicidades ORDER BY module_key");
+  const selectorPeriodosResultado = await cliente.query("SELECT * FROM selector_period_configurations ORDER BY period_option");
+  const periodicidadPeriodosResultado = await cliente.query(
+    "SELECT * FROM periodicidad_period_configurations ORDER BY module_key, period_option"
+  );
+  const periodosFinancierosResultado = await cliente.query(
+    "SELECT * FROM periodos_financieros ORDER BY fecha_inicio DESC, id"
+  );
   const ajustes = ajustesResultado.rows[0];
   const metaRow = metaResultado.rows[0];
   const meta = {
     demoDataVersion: metaRow ? Number(metaRow.demo_data_version) : 6,
-    schemaVersion: metaRow ? Number(metaRow.state_schema_version) : 6,
+    schemaVersion: metaRow ? Number(metaRow.state_schema_version) : ESTADO_ESQUEMA_VERSION,
     hoyISO: obtenerHoyISO()
   };
   const periodicidades = Object.fromEntries(periodicidadResultado.rows.map((row) => [
@@ -26,7 +33,35 @@ export async function leerEstadoInstantanea(cliente) {
       nombre: row.nombre,
       opcion: row.opcion,
       estado: row.estado,
-      ...(row.es_legal_mixta ? { esLegalMixta: true } : {})
+      ...(row.es_legal_mixta ? { esLegalMixta: true } : {}),
+      modoPeriodo: row.period_mode || "calendario",
+      intervalo: Number(row.period_interval) || 1,
+      ajustesPorPeriodo: {},
+      ...(row.period_anchor_date ? { fechaAncla: isoFecha(row.period_anchor_date) } : {}),
+      ...(row.period_custom_start ? { customStart: isoFecha(row.period_custom_start) } : {}),
+      ...(row.period_custom_end ? { customEnd: isoFecha(row.period_custom_end) } : {})
+    }
+  ]));
+  for (const row of periodicidadPeriodosResultado.rows) {
+    const periodicidad = periodicidades[row.module_key];
+    if (!periodicidad) continue;
+    periodicidad.ajustesPorPeriodo ||= {};
+    periodicidad.ajustesPorPeriodo[row.period_option] = {
+      modoPeriodo: row.period_mode,
+      intervalo: Number(row.period_interval),
+      fechaAncla: row.period_anchor_date ? isoFecha(row.period_anchor_date) : null,
+      customStart: row.period_custom_start ? isoFecha(row.period_custom_start) : null,
+      customEnd: row.period_custom_end ? isoFecha(row.period_custom_end) : null
+    };
+  }
+  const ajustesSelectorPorPeriodo = Object.fromEntries(selectorPeriodosResultado.rows.map((row) => [
+    row.period_option,
+    {
+      modoPeriodo: row.period_mode,
+      intervalo: Number(row.period_interval),
+      fechaAncla: row.period_anchor_date ? isoFecha(row.period_anchor_date) : null,
+      customStart: row.period_custom_start ? isoFecha(row.period_custom_start) : null,
+      customEnd: row.period_custom_end ? isoFecha(row.period_custom_end) : null
     }
   ]));
   const configuracion = {
@@ -36,7 +71,13 @@ export async function leerEstadoInstantanea(cliente) {
       opcion: ajustes?.selector_opcion || "1m",
       fechaReferencia: ajustes?.selector_fecha_referencia
         ? isoFecha(ajustes.selector_fecha_referencia)
-        : meta.hoyISO
+        : meta.hoyISO,
+      modoPeriodo: ajustes?.period_mode || "calendario",
+      intervalo: Number(ajustes?.period_interval) || 1,
+      ...(ajustes?.period_anchor_date ? { fechaAncla: isoFecha(ajustes.period_anchor_date) } : {}),
+      ...(ajustes?.period_custom_start ? { customStart: isoFecha(ajustes.period_custom_start) } : {}),
+      ...(ajustes?.period_custom_end ? { customEnd: isoFecha(ajustes.period_custom_end) } : {}),
+      ajustesPorPeriodo: ajustesSelectorPorPeriodo
     },
     periodicidades
   };
@@ -55,14 +96,14 @@ export async function leerEstadoInstantanea(cliente) {
   const pagos = await cliente.query("SELECT * FROM cobros ORDER BY sort_order");
   const asignaciones = await cliente.query("SELECT * FROM asignaciones_cobro ORDER BY cobro_id, sort_order");
   const categorias = await cliente.query("SELECT * FROM categorias_gastos ORDER BY sort_order");
-  const recurrenteGastos = await cliente.query(
-    "SELECT gr.*, cg.nombre AS categoria_nombre, cg.tipo AS categoria_tipo FROM gastos_recurrentes gr JOIN categorias_gastos cg ON cg.id = gr.categoria_id ORDER BY gr.sort_order"
-  );
-  const recurrenteHistorial = await cliente.query(
-    "SELECT * FROM historial_gastos_recurrentes ORDER BY gasto_recurrente_id, sort_order"
-  );
   const otroGastos = await cliente.query(
     "SELECT og.*, cg.nombre AS categoria_nombre, cg.tipo AS categoria_tipo FROM otros_gastos og JOIN categorias_gastos cg ON cg.id = og.categoria_id ORDER BY og.sort_order"
+  );
+  const gastosRecurrentes = await cliente.query(
+    "SELECT gr.*, cg.nombre AS categoria_nombre FROM gastos_recurrentes gr JOIN categorias_gastos cg ON cg.id = gr.categoria_id ORDER BY gr.sort_order"
+  );
+  const ocurrenciasRecurrentes = await cliente.query(
+    "SELECT gasto_recurrente_id, fecha, gasto_id, omitida FROM gastos_recurrentes_ocurrencias ORDER BY gasto_recurrente_id, fecha"
   );
   const apartados = await cliente.query("SELECT * FROM apartados ORDER BY sort_order");
   const apartadoConfigs = await cliente.query("SELECT * FROM configuraciones_apartado ORDER BY apartado_id, sort_order");
@@ -83,7 +124,6 @@ export async function leerEstadoInstantanea(cliente) {
   const diasSemanaPorSeries = grupoPor(citaSeriesDias.rows, "serie_id");
   const serviciosPorCita = grupoPor(citaServicios.rows, "cita_id");
   const asignacionesPorPago = grupoPor(asignaciones.rows, "cobro_id");
-  const historialPorRecurrente = grupoPor(recurrenteHistorial.rows, "gasto_recurrente_id");
   const configsPorApartado = grupoPor(apartadoConfigs.rows, "apartado_id");
   const deduccionesPorApartado = grupoPor(deducciones.rows, "apartado_id");
   const deliveriesPorApartado = grupoPor(deliveries.rows, "apartado_id");
@@ -94,9 +134,21 @@ export async function leerEstadoInstantanea(cliente) {
     config: configuracion,
     ...mapearCitaEstado({ appointmentSeries: citaSeries, weekdaysBySeries: diasSemanaPorSeries, appointments: citas, servicesByAppointment: serviciosPorCita }),
     ...mapearPagoEstado({ payments: pagos, allocationsByPayment: asignacionesPorPago }),
-    ...mapearGastoEstado({ otherExpenses: otroGastos, recurringExpenses: recurrenteGastos, historyByRecurring: historialPorRecurrente }),
+    ...mapearGastoEstado({
+      otherExpenses: otroGastos,
+      recurringExpenses: gastosRecurrentes,
+      recurringOccurrences: ocurrenciasRecurrentes
+    }),
+    periodosFinancieros: periodosFinancierosResultado.rows.map((row) => ({
+      id: row.id,
+      opcion: row.opcion,
+      etiqueta: row.etiqueta,
+      inicio: isoFecha(row.fecha_inicio),
+      fin: isoFecha(row.fecha_fin),
+      estado: row.estado,
+      cerradoEn: row.cerrado_en ? row.cerrado_en.toISOString() : null
+    })),
     ...mapearAhorrosEstado({ apartados, configsByApartado: configsPorApartado, deductionsByApartado: deduccionesPorApartado, deliveriesByApartado: deliveriesPorApartado }),
-    obligaciones: [],
     ...mapearAuditoriaEstado(audits)
   };
 

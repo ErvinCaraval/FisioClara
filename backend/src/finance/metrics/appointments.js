@@ -2,14 +2,6 @@ import { enRango } from "../calendar.js";
 
 function obtenerMontoRecibidoForCita(cobros, citaIdentificador) {
   return (cobros || []).reduce((total, pago) => {
-    if (Array.isArray(pago.asignaciones)) {
-      return (
-        total +
-        pago.asignaciones
-          .filter((asignacion) => asignacion.citaId === citaIdentificador)
-          .reduce((allocated, asignacion) => allocated + (Number(asignacion.monto) || 0), 0)
-      );
-    }
     return total + (pago.citaId === citaIdentificador ? Number(pago.monto) || 0 : 0);
   }, 0);
 }

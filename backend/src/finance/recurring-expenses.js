@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto";
+import { obtenerHoyISO } from "../../../database/src/state/defaults.js";
+import { siguienteRecurrenteOcurrencia } from "./calendar.js";
+
+const MAX_CATCH_UP_OCCURRENCES = 366;
+
+function siguienteFecha(gasto, fecha) {
+  return siguienteRecurrenteOcurrencia(
+    gasto.frecuencia,
+    fecha,
+    gasto.fechaInicio,
+    null,
+    "anclado",
+    gasto.intervalo
+  );
+}
+
+export function materializarGastosRecurrentes(estado, fechaHoy) {
+  let creados = 0;
+  let changed = false;
+  for (const programacion of estado.gastosRecurrentes || []) {
+    const ocurrencias = programacion.ocurrencias || (programacion.ocurrencias = []);
+    const fechasProcesadas = new Set(ocurrencias.map((ocurrencia) => ocurrencia.fecha));
+    const ultimaFechaProcesada = [...fechasProcesadas].sort().at(-1);
+    let fecha = ultimaFechaProcesada
+      ? siguienteFecha(programacion, ultimaFechaProcesada)
+      : programacion.fechaInicio;
+    let visitas = 0;
+
+    while (
+      fecha &&
+      fecha <= fechaHoy &&
+      (!programacion.fechaFin || fecha <= programacion.fechaFin)
+    ) {
+      if (++visitas > MAX_CATCH_UP_OCCURRENCES) break;
+
+      if (!fechasProcesadas.has(fecha)) {
+        if (programacion.estado === "activa") {
+          const categoria = (estado.categoriasGastos || []).find(
+            (elemento) => elemento.nombre === programacion.categoria
+          );
+          if (!categoria) {
+            throw new Error(`No existe la categoría de la programación ${programacion.nombre}.`);
+          }
+          const gastoId = `gasto_programado_${randomUUID()}`;
+          estado.otrosGastos.push({
+            id: gastoId,
+            frecuencia: categoria.frecuencia,
+            categoria: categoria.nombre,
+            tipo: categoria.tipo,
+            fecha,
+            fechaOcurrencia: fecha,
+            fechaPago: null,
+            estadoPago: "pendiente",
+            valor: programacion.valor,
+            nota: programacion.descripcion || `Programado: ${programacion.nombre}`,
+            recurrenteId: programacion.id,
+            fechaProgramada: fecha
+          });
+          ocurrencias.push({ fecha, gastoId, omitida: false });
+          creados += 1;
+          changed = true;
+        } else {
+          ocurrencias.push({ fecha, gastoId: null, omitida: true });
+          changed = true;
+        }
+        fechasProcesadas.add(fecha);
+      }
+
+      fecha = siguienteFecha(programacion, fecha);
+    }
+  }
+  return { changed, createdCount: creados };
+}
+
+export function crearProcesadorGastosRecurrentes(db, { fechaHoy = obtenerHoyISO } = {}) {
+  const enCursoPorUsuario = new Map();
+
+  return async function procesarGastosRecurrentes(userId = null) {
+    const clave = userId ?? "predeterminado";
+    if (enCursoPorUsuario.has(clave)) return enCursoPorUsuario.get(clave);
+    const proceso = (async () => {
+      const baseDatosUsuario = userId === null ? db : db.forUser(userId);
+      for (let intento = 0; intento < 3; intento += 1) {
+        const instantanea = await baseDatosUsuario.readState();
+        const resultado = materializarGastosRecurrentes(instantanea.state, fechaHoy());
+        if (!resultado.changed) return instantanea;
+        try {
+          await baseDatosUsuario.writeState(instantanea.state, { expectedRevision: instantanea.revision });
+          return await baseDatosUsuario.readState();
+        } catch (error) {
+          if (error.statusCode !== 409 || intento === 2) throw error;
+        }
+      }
+      throw new Error("No se pudieron guardar los gastos recurrentes después de varios conflictos.");
+    })();
+    enCursoPorUsuario.set(clave, proceso);
+
+    try {
+      return await proceso;
+    } finally {
+      enCursoPorUsuario.delete(clave);
+    }
+  };
+}

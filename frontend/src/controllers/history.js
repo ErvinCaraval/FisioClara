@@ -18,7 +18,8 @@ function obtenerFechaEfectivaGasto(gasto) {
 export function crearHistorialControlador({
   store = obtenerAlmacen(),
   confirm = confirmarDialog,
-  notify = mostrarToast
+  notify = mostrarToast,
+  readOnly = false
 } = {}) {
   function representar(container, estado) {
     const diezmo = (estado.apartados || []).find(
@@ -289,8 +290,11 @@ export function crearHistorialControlador({
       netTotal: formatearCOP(resumen.saldo),
       netAfterTitheTotal: formatearCOP(resumen.saldoDespuesDiezmo),
       ruleContributionTotal: formatearCOP(resumen.aportesReglas),
-      tithePendingTotal: formatearCOP(resumen.diezmoPendiente)
+      tithePendingTotal: formatearCOP(resumen.diezmoPendiente),
+      adminReadOnly: readOnly
     });
+
+    if (readOnly) return;
 
     async function confirmarEliminacion(ids) {
       const seleccionados = periodos.filter((periodo) => ids.includes(periodo.id));

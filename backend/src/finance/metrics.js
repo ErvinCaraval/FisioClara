@@ -1,6 +1,5 @@
 import { esValidoISOFecha } from "../validation/primitives.js";
 import { PERIODO_FRECUENCIA_POR_OPCION } from "./calendar.js";
-import { generarServidorRecurrenteObligaciones } from "./obligations.js";
 import { calcularCitaMetricas } from "./metrics/appointments.js";
 import { calcularGastoMetricas } from "./metrics/expenses.js";
 import { calcularIngresoMetricas } from "./metrics/income.js";
@@ -20,23 +19,24 @@ export function calcularServidorMetricas(estado, inicioISO, finISO, periodoOpcio
   }
 
   const activoFrecuencia = periodoOpcion ? PERIODO_FRECUENCIA_POR_OPCION[periodoOpcion] || null : null;
-  const ingresoMetricas = calcularIngresoMetricas(estado, inicioISO, finISO);
-  const gastoMetricas = calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio);
+  const periodoId = (estado.periodosFinancieros || []).find(
+    (periodo) => periodo.inicio === inicioISO && periodo.fin === finISO
+  )?.id || null;
+  const ingresoMetricas = calcularIngresoMetricas(estado, inicioISO, finISO, periodoId);
+  const gastoMetricas = calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio, periodoId);
   const diezmoMetricas = calcularDiezmoMetricas(
     estado,
     inicioISO,
     finISO,
     fechaCriterio,
     ingresoMetricas.ingresos,
-    gastoMetricas.totalGastos
+    gastoMetricas.totalGastos,
+    periodoId
   );
   const citaMetricas = calcularCitaMetricas(estado, inicioISO, finISO);
-  const obligaciones = generarServidorRecurrenteObligaciones(estado, inicioISO, finISO);
-  const totalObligacionesProgramadas = obligaciones.reduce((suma, elemento) => suma + elemento.montoProgramado, 0);
-  const totalObligaciones = obligaciones.reduce((suma, elemento) => suma + elemento.saldoPendiente, 0);
   const ingresosProyectados = ingresoMetricas.ingresos + citaMetricas.pendienteCobro;
   const gastosProyectados =
-    gastoMetricas.totalGastos + totalObligaciones + gastoMetricas.totalGastosOcasionalesPendientes;
+    gastoMetricas.totalGastos + gastoMetricas.totalGastosPendientes;
   const ahorrosMetricas = calcularAhorrosMetricas(
     estado,
     inicioISO,
@@ -68,10 +68,7 @@ export function calcularServidorMetricas(estado, inicioISO, finISO, periodoOpcio
     citasCount: citaMetricas.citasCount,
     citasRealizadasCount: citaMetricas.citasRealizadasCount,
     cobrosCount: ingresoMetricas.cobrosPeriodo.length,
-    obligacionesProgramadas: obligaciones,
-    totalObligacionesProgramadas,
-    totalObligaciones,
-    totalGastosOcasionalesPendientes: gastoMetricas.totalGastosOcasionalesPendientes,
+    totalGastosPendientes: gastoMetricas.totalGastosPendientes,
     ingresosProyectados,
     gastosProyectados,
     gastosReales: gastoMetricas.totalGastos,

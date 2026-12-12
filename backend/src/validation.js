@@ -12,13 +12,12 @@ export function validarEstadoPayload(payload) {
   validarPayloadStructure(payload);
   const servicioIds = new Set(payload.servicios.map((servicio) => servicio.id));
   const pacienteIds = new Set(payload.pacientes.map((paciente) => paciente.id));
-  const recurrenteGastoIds = new Set((payload.gastosRecurrentes || []).map((gasto) => gasto.id));
   const citaSeriesIds = new Set((payload.seriesCitas || []).map((series) => series.id));
 
   validarPersonas(payload, servicioIds);
   validarCitas(payload, pacienteIds, citaSeriesIds);
   validarPagos(payload);
-  validarGastos(payload, recurrenteGastoIds);
+  validarGastos(payload);
   validarAhorros(payload);
   validarAuditoria(payload);
   return payload;

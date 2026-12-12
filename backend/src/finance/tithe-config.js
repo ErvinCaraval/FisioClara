@@ -41,3 +41,12 @@ export function obtenerDiezmoConfiguracion(diezmo, fechaISO) {
     .sort((a, b) => (a.fechaEfectiva || "").localeCompare(b.fechaEfectiva || ""))
     .at(-1) || diezmo;
 }
+
+export function calcularMontoDiezmo(base, tipo, valor) {
+  const valorConfigurado = Number(valor);
+  if (!Number.isFinite(valorConfigurado) || valorConfigurado <= 0) return 0;
+  if (tipo === "porcentaje") {
+    return Math.round((Math.max(0, Number(base) || 0) * valorConfigurado) / 100);
+  }
+  return tipo === "fijo" ? Math.round(valorConfigurado) : 0;
+}

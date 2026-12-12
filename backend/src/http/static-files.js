@@ -32,8 +32,11 @@ export async function servirStatic(res, staticDir, pathname) {
       archivoRuta = path.join(archivoRuta, "index.html");
     }
   } catch {
-    enviarJson(res, 404, { error: "Archivo no encontrado." });
-    return;
+    if (path.extname(decodificado)) {
+      enviarJson(res, 404, { error: "Archivo no encontrado." });
+      return;
+    }
+    archivoRuta = path.join(rootResolved, "index.html");
   }
 
   try {

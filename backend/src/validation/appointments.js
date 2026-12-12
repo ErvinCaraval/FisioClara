@@ -1,4 +1,31 @@
-import { verificar, verificarSoloKeys, esValidoISOFecha, horaAMinutos } from "./primitives.js";
+import {
+  verificar,
+  verificarSoloKeys,
+  verificarTexto,
+  verificarImporte,
+  esValidoISOFecha,
+  horaAMinutos
+} from "./primitives.js";
+
+function fechaPerteneceASerie(series, fechaISO) {
+  if (fechaISO < series.fechaInicio || (series.fin.tipo === "fecha" && fechaISO > series.fin.fecha)) return false;
+  const [ano, mes, dia] = series.fechaInicio.split("-").map(Number);
+  const [anoFecha, mesFecha, diaFecha] = fechaISO.split("-").map(Number);
+  const inicio = new Date(0);
+  inicio.setUTCFullYear(ano, mes - 1, dia);
+  inicio.setUTCHours(0, 0, 0, 0);
+  const fecha = new Date(0);
+  fecha.setUTCFullYear(anoFecha, mesFecha - 1, diaFecha);
+  fecha.setUTCHours(0, 0, 0, 0);
+  const desplazamiento = Math.round((fecha.getTime() - inicio.getTime()) / 86400000);
+  if (desplazamiento < 0 || desplazamiento > 365 * series.frecuenciaSemanas * 7) return false;
+  if (desplazamiento === 0) return true;
+  const semanaDesdeInicio = Math.floor(((inicio.getUTCDay() + 6) % 7 + desplazamiento) / 7);
+  return (
+    semanaDesdeInicio % series.frecuenciaSemanas === 0 &&
+    series.diasSemana.includes(fecha.getUTCDay())
+  );
+}
 
 export function validarCitas(payload, pacienteIds, citaSeriesIds) {
   const citaSeries = payload.seriesCitas || [];
@@ -13,8 +40,9 @@ for (const cita of payload.citas) {
     ]),
     "citas"
   );
-  verificar(typeof cita.id === "string" && cita.id.trim(), "Toda cita debe tener id.");
-  verificar(pacienteIds.has(cita.pacienteId), `Paciente inexistente en cita ${cita.id}: ${cita.pacienteId || ""}.`);
+  verificarTexto(cita.id, "El id de la cita", { requerido: true });
+  verificarTexto(cita.pacienteId, `El paciente de la cita ${cita.id}`, { requerido: true });
+  verificar(pacienteIds.has(cita.pacienteId), `Paciente inexistente en cita ${cita.id}: ${cita.pacienteId}.`);
   if (cita.serieId !== undefined && cita.serieId !== null) {
     verificar(
       typeof cita.serieId === "string" && citaSeriesIds.has(cita.serieId),
@@ -36,10 +64,20 @@ for (const cita of payload.citas) {
   const inicioMinimo = horaAMinutos(cita.inicio);
   verificar(inicioMinimo !== null, `Hora de inicio inválida en cita ${cita.id}.`);
   const finMinimo = horaAMinutos(cita.fin);
+  verificar(
+    cita.fin === undefined || cita.fin === null || cita.fin === "" || finMinimo !== null,
+    `Hora final inválida en cita ${cita.id}.`
+  );
   if (finMinimo !== null) {
     verificar(finMinimo > inicioMinimo, `La hora final debe ser mayor a la inicial en cita ${cita.id}.`);
   }
-  verificar(Number(cita.valor) >= 0, `Valor inválido en cita ${cita.id}.`);
+  verificarImporte(cita.valor, `Valor de cita ${cita.id}`, { minimo: 0 });
+  verificar(
+    ["programada", "confirmada", "realizada", "cancelada", "no_asistio"].includes(cita.estado),
+    `Estado inválido en cita ${cita.id}.`
+  );
+  if (cita.lugar !== undefined) verificarTexto(cita.lugar, `Lugar de cita ${cita.id}`);
+  if (cita.nota !== undefined) verificarTexto(cita.nota, `Nota de cita ${cita.id}`);
 
   if (cita.estado !== "cancelada" && cita.estado !== "no_asistio") {
     const intervaloFin = finMinimo !== null && finMinimo > inicioMinimo ? finMinimo : inicioMinimo + 60;
@@ -63,7 +101,7 @@ for (const series of citaSeries) {
   );
   verificar(series.fin && typeof series.fin === "object" && !Array.isArray(series.fin), `La finalización de la serie ${series.id} no es válida.`);
   verificarSoloKeys(series.fin, new Set(["tipo", "cantidad", "fecha"]), `finalización de serie ${series.id}`);
-  verificar(typeof series.id === "string" && series.id.trim(), "Toda serie de citas debe tener id.");
+  verificarTexto(series.id, "El id de la serie de citas", { requerido: true });
   verificar(esValidoISOFecha(series.fechaInicio), `Fecha inicial inválida en serie ${series.id}.`);
   verificar(
     Number.isInteger(series.frecuenciaSemanas) &&
@@ -102,14 +140,14 @@ for (const cita of payload.citas) {
 for (const series of citaSeries) {
   const citas = seriesCitas.get(series.id) || [];
   verificar(citas.length >= 2, `La serie ${series.id} debe tener por lo menos dos citas.`);
+  verificar(citas.length <= 365, `La serie ${series.id} no puede exceder 365 citas.`);
   if (series.fin.tipo === "cantidad") {
     verificar(citas.length === series.fin.cantidad, `La cantidad de citas no coincide con la serie ${series.id}.`);
-  } else {
-    verificar(
-      citas.every((cita) => cita.fecha <= series.fin.fecha),
-      `Hay citas posteriores a la fecha final de la serie ${series.id}.`
-    );
   }
+  verificar(
+    citas.every((cita) => fechaPerteneceASerie(series, cita.fecha)),
+    `Hay citas en fechas que no corresponden a la serie ${series.id}.`
+  );
 }
 
 }

@@ -54,6 +54,13 @@ function crearPanelMock(values = {}) {
 function crearSampleEstado() {
   return {
     meta: { hoyISO: "2026-12-06" },
+    config: {
+      selectorGlobal: {
+        opcion: "1m",
+        fechaReferencia: "2026-12-06",
+        modoPeriodo: "calendario"
+      }
+    },
     servicios: [
       { id: "srv_masaje", nombre: "Masaje terapéutico", duracionMin: 45, valor: 70000, lugar: "Consultorio" }
     ],
@@ -69,6 +76,7 @@ function crearSampleEstado() {
     citas: [],
     seriesCitas: [],
     cobros: [],
+    periodosFinancieros: [],
     auditoria: []
   };
 }
@@ -162,6 +170,7 @@ test("saveAppointment schedules a paid appointment and registers payment", async
   assert.deepEqual(estado.cobros[0], {
     id: "cob_200",
     citaId: "cit_200_1",
+    periodoId: "period_2026-12-01_2026-12-31",
     fecha: "2026-12-06",
     monto: 70000,
     medio: "Nequi",

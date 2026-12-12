@@ -13,29 +13,31 @@ export function enRango(fechaISO, inicioISO, finISO) {
 }
 
 export function agregarDiasISO(iso, delta) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const fecha = new Date(Date.UTC(y, m - 1, d + delta));
-  return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, "0")}-${String(fecha.getUTCDate()).padStart(2, "0")}`;
+  const [year, month, day] = iso.split("-").map(Number);
+  const fecha = new Date(0);
+  fecha.setUTCHours(0, 0, 0, 0);
+  fecha.setUTCFullYear(year, month - 1, day + delta);
+  return `${String(fecha.getUTCFullYear()).padStart(4, "0")}-${String(fecha.getUTCMonth() + 1).padStart(2, "0")}-${String(fecha.getUTCDate()).padStart(2, "0")}`;
 }
 
 export function agregarMesesClamped(iso, meses) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const total = y * 12 + (m - 1) + meses;
-  const destinoY = Math.floor(total / 12);
-  const destinoM = (total % 12) + 1;
-  const maxDia = new Date(Date.UTC(destinoY, destinoM, 0)).getUTCDate();
-  return `${destinoY}-${String(destinoM).padStart(2, "0")}-${String(Math.min(d, maxDia)).padStart(2, "0")}`;
+  const [year, month, day] = iso.split("-").map(Number);
+  return fechaEnMes(year, month + meses, day);
 }
 
 export function fechaEnMes(ano, mes, dia) {
   const totalMeses = ano * 12 + mes - 1;
   const destinoAno = Math.floor(totalMeses / 12);
   const destinoMes = ((totalMeses % 12) + 12) % 12 + 1;
-  const maxDia = new Date(Date.UTC(destinoAno, destinoMes, 0)).getUTCDate();
-  return `${destinoAno}-${String(destinoMes).padStart(2, "0")}-${String(Math.min(dia, maxDia)).padStart(2, "0")}`;
+  const fechaFinMes = new Date(0);
+  fechaFinMes.setUTCHours(0, 0, 0, 0);
+  fechaFinMes.setUTCFullYear(destinoAno, destinoMes, 0);
+  const maxDia = fechaFinMes.getUTCDate();
+  return `${String(destinoAno).padStart(4, "0")}-${String(destinoMes).padStart(2, "0")}-${String(Math.min(dia, maxDia)).padStart(2, "0")}`;
 }
 
-export function primeroRecurrenteOcurrencia(frecuencia, inicioISO, vencimientoDia) {
+export function primeroRecurrenteOcurrencia(frecuencia, inicioISO, vencimientoDia, modoIntervalo = "calendario") {
+  if (modoIntervalo === "anclado") return inicioISO;
   if (frecuencia === "Quincenal") {
     const [ano, mes, dia] = inicioISO.split("-").map(Number);
     if (dia <= 1) return `${ano}-${String(mes).padStart(2, "0")}-01`;
@@ -52,7 +54,35 @@ export function primeroRecurrenteOcurrencia(frecuencia, inicioISO, vencimientoDi
   return ocurrencia < inicioISO ? fechaEnMes(ano, mes + intervalo, vencimientoDia) : ocurrencia;
 }
 
-export function siguienteRecurrenteOcurrencia(frecuencia, fechaISO, anclaISO, vencimientoDia = null) {
+export function siguienteRecurrenteOcurrencia(
+  frecuencia,
+  fechaISO,
+  anclaISO,
+  vencimientoDia = null,
+  modoIntervalo = "calendario",
+  intervalo = 1
+) {
+  if (modoIntervalo === "anclado") {
+    if (!Number.isInteger(intervalo) || intervalo < 1) return null;
+    if (frecuencia === "Diario") return agregarDiasISO(fechaISO, intervalo);
+    if (frecuencia === "Semanal") return agregarDiasISO(fechaISO, intervalo * 7);
+    if (frecuencia === "Quincenal") return agregarDiasISO(fechaISO, intervalo * 15);
+
+    const mesesBase = { Mensual: 1, Trimestral: 3, Semestral: 6, Anual: 12 }[frecuencia];
+    if (!mesesBase) return null;
+    const [anchorYear, anchorMonth, anchorDay] = anclaISO.split("-").map(Number);
+    const [year, month] = fechaISO.split("-").map(Number);
+    const monthsElapsed = (year - anchorYear) * 12 + month - anchorMonth;
+    const monthsPerOccurrence = mesesBase * intervalo;
+    let cycle = Math.max(0, Math.floor(monthsElapsed / monthsPerOccurrence) + 1);
+    let next = fechaEnMes(anchorYear, anchorMonth + cycle * monthsPerOccurrence, anchorDay);
+    while (next <= fechaISO) {
+      cycle += 1;
+      next = fechaEnMes(anchorYear, anchorMonth + cycle * monthsPerOccurrence, anchorDay);
+    }
+    return next;
+  }
+
   if (frecuencia === "Diario") return agregarDiasISO(fechaISO, 1);
   if (frecuencia === "Semanal") return agregarDiasISO(fechaISO, 7);
   if (frecuencia === "Quincenal") {
@@ -62,15 +92,15 @@ export function siguienteRecurrenteOcurrencia(frecuencia, fechaISO, anclaISO, ve
     return siguiente.slice(0, 8) + "01";
   }
   const mesesPorFrecuencia = { Mensual: 1, Trimestral: 3, Semestral: 6, Anual: 12 };
-  const intervalo = mesesPorFrecuencia[frecuencia];
-  if (intervalo) {
+  const mesesFrecuencia = mesesPorFrecuencia[frecuencia];
+  if (mesesFrecuencia) {
     const [anclaAno, anclaMes] = anclaISO.split("-").map(Number);
     const [ano, mes] = fechaISO.split("-").map(Number);
     const transcurridoMeses = (ano - anclaAno) * 12 + mes - anclaMes;
     if (Number.isInteger(vencimientoDia) && vencimientoDia >= 1 && vencimientoDia <= 31) {
-      return fechaEnMes(anclaAno, anclaMes + transcurridoMeses + intervalo, vencimientoDia);
+      return fechaEnMes(anclaAno, anclaMes + transcurridoMeses + mesesFrecuencia, vencimientoDia);
     }
-    return agregarMesesClamped(anclaISO, transcurridoMeses + intervalo);
+    return agregarMesesClamped(anclaISO, transcurridoMeses + mesesFrecuencia);
   }
   return null;
 }

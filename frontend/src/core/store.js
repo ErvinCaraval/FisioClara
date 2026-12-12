@@ -13,8 +13,12 @@ export function crearAlmacen({
   storage: almacenamiento = obtenerNavegadorAlmacenamiento(),
   api = predeterminadoApi,
   onError: alError = null,
-  nowProvider: ahoraProvider = obtenerHoyISO
+  nowProvider: ahoraProvider = obtenerHoyISO,
+  userId = null
 } = {}) {
+  const claveAlmacenamiento = Number.isSafeInteger(userId) && userId > 1
+    ? `${ALMACENAMIENTO_CLAVE}:usuario:${userId}`
+    : ALMACENAMIENTO_CLAVE;
   let persistenciaError = null;
   let ilegibleAlmacenamiento = false;
   let servidorEnabled = false;
@@ -54,7 +58,7 @@ export function crearAlmacen({
     }
 
     try {
-      almacenamiento.setItem(ALMACENAMIENTO_CLAVE, JSON.stringify(siguienteEstado));
+      almacenamiento.setItem(claveAlmacenamiento, JSON.stringify(siguienteEstado));
       persistenciaError = null;
       ilegibleAlmacenamiento = false;
       return true;
@@ -69,7 +73,7 @@ export function crearAlmacen({
     const hoyISO = ahoraProvider();
     let crudo;
     try {
-      crudo = almacenamiento.getItem(ALMACENAMIENTO_CLAVE);
+      crudo = almacenamiento.getItem(claveAlmacenamiento);
     } catch (error) {
       ilegibleAlmacenamiento = true;
       informarPersistenciaError(

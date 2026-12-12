@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calcularServidorMetricas,
-  generarServidorRecurrenteObligaciones,
   conciliarDiezmoDeducciones
 } from "../../backend/src/finance.js";
+import { materializarGastosRecurrentes } from "../../backend/src/finance/recurring-expenses.js";
 import { validarEstadoPayload } from "../../backend/src/validation.js";
 import { construirLimpioEstado } from "../../database/src/postgres.js";
 
@@ -14,7 +14,6 @@ function estadoConDefaults(overrides = {}) {
     cobros: [],
     otrosGastos: [],
     categoriasGastos: [],
-    gastosRecurrentes: [],
     apartados: [],
     ...overrides
   };
@@ -55,6 +54,84 @@ test("backend calculates the net income and configured tithe after ordinary expe
   assert.equal(metricas.gananciaAntesDiezmo, 3950000);
   assert.equal(metricas.diezmoMonto, 395000);
   assert.equal(metricas.saldoDisponible, 3555000);
+});
+
+test("recurring expense processing creates only due occurrences and is idempotent", () => {
+  const estado = {
+    categoriasGastos: [{ nombre: "Servicios", frecuencia: "Mensual", tipo: "Trabajo" }],
+    otrosGastos: [],
+    gastosRecurrentes: [
+      {
+        id: "rec_daily",
+        nombre: "Insumos",
+        descripcion: "",
+        categoria: "Servicios",
+        frecuencia: "Diario",
+        intervalo: 1,
+        valor: 12000,
+        tipoImporte: "fijo",
+        fechaInicio: "2026-12-08",
+        fechaFin: "2026-12-11",
+        estado: "activa",
+        ocurrencias: []
+      },
+      {
+        id: "rec_paused",
+        nombre: "Arriendo pausado",
+        descripcion: "",
+        categoria: "Servicios",
+        frecuencia: "Mensual",
+        intervalo: 1,
+        valor: 200000,
+        tipoImporte: "fijo",
+        fechaInicio: "2026-12-09",
+        fechaFin: null,
+        estado: "suspendida",
+        ocurrencias: []
+      }
+    ]
+  };
+
+  const resultado = materializarGastosRecurrentes(estado, "2026-12-10");
+  assert.deepEqual(resultado, { changed: true, createdCount: 3 });
+  assert.deepEqual(
+    estado.otrosGastos.map((gasto) => gasto.fechaProgramada).sort(),
+    ["2026-12-08", "2026-12-09", "2026-12-10"]
+  );
+  assert.ok(estado.otrosGastos.every((gasto) => gasto.estadoPago === "pendiente"));
+  assert.equal(estado.gastosRecurrentes[1].ocurrencias[0].omitida, true);
+
+  const repetido = materializarGastosRecurrentes(estado, "2026-12-10");
+  assert.deepEqual(repetido, { changed: false, createdCount: 0 });
+  assert.equal(estado.otrosGastos.length, 3);
+});
+
+test("monthly recurring expenses preserve their anchored day and interval", () => {
+  const estado = {
+    categoriasGastos: [{ nombre: "Servicios", frecuencia: "Mensual", tipo: "Trabajo" }],
+    otrosGastos: [],
+    gastosRecurrentes: [{
+      id: "rec_bimonthly",
+      nombre: "Servicio bimestral",
+      descripcion: "",
+      categoria: "Servicios",
+      frecuencia: "Mensual",
+      intervalo: 2,
+      valor: 50000,
+      tipoImporte: "fijo",
+      fechaInicio: "2026-01-31",
+      fechaFin: null,
+      estado: "activa",
+      ocurrencias: []
+    }]
+  };
+
+  const resultado = materializarGastosRecurrentes(estado, "2026-05-31");
+  assert.equal(resultado.createdCount, 3);
+  assert.deepEqual(
+    estado.otrosGastos.map((gasto) => gasto.fechaProgramada),
+    ["2026-01-31", "2026-03-31", "2026-05-31"]
+  );
 });
 
 test("backend uses the configured percentage and does not apply tithe to a loss", () => {
@@ -129,12 +206,162 @@ test("open recurring tithe intervals are estimates and are not deducted as defin
   assert.equal(enero.saldoEstimado, 900000);
   assert.equal(enero.apartadosDetalle[0].baseMonto, 900000);
   assert.equal(enero.apartadosDetalle[0].debia, 90000);
-  assert.equal(february.diezmoProvisional, 300000);
+  assert.equal(february.diezmoProvisional, 200000);
   assert.equal(february.diezmoMonto, 0);
-  assert.equal(february.saldoEstimado, 1700000);
-  assert.equal(february.apartadosDetalle[0].baseMonto, 1700000);
-  assert.equal(february.apartadosDetalle[0].debia, 170000);
-  assert.equal(february.saldoTrasApartados, 1530000);
+  assert.equal(february.saldoEstimado, 1800000);
+  assert.equal(february.apartadosDetalle[0].baseMonto, 1800000);
+  assert.equal(february.apartadosDetalle[0].debia, 180000);
+  assert.equal(february.saldoTrasApartados, 1620000);
+});
+
+test("open tithe estimate uses only the selected range and the effective rule type", () => {
+  const porcentaje = estadoConDefaults({
+    meta: { hoyISO: "2025-02-15" },
+    cobros: [
+      { fecha: "2025-02-01", monto: 100000 },
+      { fecha: "2025-02-10", monto: 60000 }
+    ],
+    otrosGastos: [
+      { fecha: "2025-02-01", categoria: "Gasto previo", valor: 10000 },
+      { fecha: "2025-02-10", categoria: "Gasto del rango", valor: 10000 }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2025-02-01",
+      primeraAplicacion: "2025-02-01",
+      estado: "activa"
+    }]
+  });
+  const fijoConfigurado = structuredClone(porcentaje);
+  fijoConfigurado.apartados[0].configuraciones = [{
+    id: "tithe-fixed",
+    fechaEfectiva: "2025-02-01",
+    tipo: "fijo",
+    valor: 7000,
+    frecuencia: "Mensual",
+    fechaInicio: "2025-02-01",
+    primeraAplicacion: "2025-02-01",
+    estado: "activa"
+  }];
+
+  const estimacionPorcentual = calcularServidorMetricas(porcentaje, "2025-02-10", "2025-02-20", "1m");
+  const estimacionFija = calcularServidorMetricas(fijoConfigurado, "2025-02-10", "2025-02-20", "1m");
+
+  assert.equal(estimacionPorcentual.diezmoProvisionalBaseMonto, 50000);
+  assert.equal(estimacionPorcentual.diezmoProvisional, 5000);
+  assert.equal(estimacionPorcentual.diezmoProvisionalInicio, "2025-02-10");
+  assert.equal(estimacionPorcentual.diezmoProvisionalFin, "2025-02-20");
+  assert.equal(estimacionPorcentual.saldoEstimado, 45000);
+  assert.equal(estimacionFija.diezmoTipo, "fijo");
+  assert.equal(estimacionFija.diezmoProvisional, 7000);
+});
+
+test("the December-to-January example estimates 10% of the open December profit interval", () => {
+  const periodoId = "period_2026-12-10_2027-01-10";
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2026-12-10" },
+    periodosFinancieros: [{
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "10 dic 2026 al 10 ene 2027",
+      inicio: "2026-12-10",
+      fin: "2027-01-10",
+      estado: "abierto",
+      cerradoEn: null
+    }],
+    cobros: [
+      { fecha: "2026-12-10", monto: 60000 },
+      { fecha: "2026-12-10", monto: -10000 },
+      { fecha: "2026-12-12", monto: 100000 },
+      { fecha: "2026-12-14", monto: 50000 },
+      { fecha: "2026-12-18", monto: 50000 },
+      { fecha: "2026-12-20", monto: 50000 },
+      { fecha: "2026-12-22", monto: 100000 },
+      { fecha: "2026-12-24", monto: 20000 },
+      { fecha: "2027-01-04", monto: 20000 },
+      { fecha: "2027-01-10", monto: 20000 }
+    ],
+    otrosGastos: [
+      ...Array.from({ length: 22 }, (_, index) => ({
+        fecha: `2026-12-${String(index + 10).padStart(2, "0")}`,
+        categoria: "Insumos diarios",
+        valor: 1000
+      })),
+      { fecha: "2026-12-10", categoria: "Arriendo mensual", valor: 143000 },
+      { fecha: "2026-12-15", categoria: "Transporte quincenal", valor: 20000 },
+      ...Array.from({ length: 10 }, (_, index) => ({
+        fecha: `2027-01-${String(index + 1).padStart(2, "0")}`,
+        categoria: "Insumos diarios",
+        valor: 1000
+      })),
+      { fecha: "2027-01-01", categoria: "Transporte quincenal", valor: 20000 },
+      { fecha: "2027-01-10", categoria: "Arriendo mensual", valor: 143000 }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2026-12-10",
+      primeraAplicacion: "2026-12-10",
+      estado: "activa"
+    }]
+  });
+  for (const movimiento of [...estado.cobros, ...estado.otrosGastos]) {
+    movimiento.periodoId = periodoId;
+  }
+
+  const metricas = calcularServidorMetricas(estado, "2026-12-10", "2027-01-10", "1m");
+
+  assert.equal(metricas.ingresos, 460000);
+  assert.equal(metricas.totalGastos, 358000);
+  assert.equal(metricas.gananciaAntesDiezmo, 102000);
+  assert.equal(metricas.diezmoMonto, 0);
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 235000);
+  assert.equal(metricas.diezmoProvisional, 23500);
+  assert.equal(metricas.diezmoProvisionalInicio, "2026-12-10");
+  assert.equal(metricas.diezmoProvisionalFin, "2026-12-31");
+  assert.equal(metricas.saldoEstimado, 78500);
+});
+
+test("tithe reconciliation uses transaction dates for movements assigned to a longer period", () => {
+  const periodoId = "period_2026-12-10_2027-01-10";
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2027-01-01" },
+    cobros: [
+      { fecha: "2026-12-10", monto: 100000, periodoId },
+      { fecha: "2027-01-04", monto: 500000, periodoId }
+    ],
+    otrosGastos: [
+      { fecha: "2026-12-10", fechaPago: "2026-12-10", valor: 20000, periodoId },
+      { fecha: "2027-01-04", fechaPago: "2027-01-04", valor: 10000, periodoId }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2026-12-10",
+      primeraAplicacion: "2026-12-10",
+      estado: "activa"
+    }]
+  });
+
+  const resultado = conciliarDiezmoDeducciones(estado, "2027-01-01");
+
+  assert.equal(resultado.added, 1);
+  assert.deepEqual(
+    resultado.deductions.map(({ inicio, fin, ingresos, gastos, monto }) => ({
+      inicio, fin, ingresos, gastos, monto
+    })),
+    [{ inicio: "2026-12-10", fin: "2026-12-31", ingresos: 100000, gastos: 20000, monto: 8000 }]
+  );
 });
 
 test("tithe reconciliation uses the historical frequency and amount after rule changes", () => {
@@ -188,164 +415,150 @@ test("tithe reconciliation uses the historical frequency and amount after rule c
   assert.equal(februaryIngresoSemana.configuracionId, "tithe-weekly");
 });
 
-test("recurring obligations are projected separately and count only unpaid balances", () => {
+test("a closed future monthly period gets a definitive tithe and calculates savings after it", () => {
+  const periodoId = "period_2027-03-03_2027-04-02";
   const estado = estadoConDefaults({
-    cobros: [{ fecha: "2025-01-15", monto: 100000 }],
-    otrosGastos: [{
-      id: "paid-part",
-      fecha: "2025-01-31",
-      valor: 50000,
-      categoria: "EPS",
-      obligacionId: "obg_rec_eps_2025-01-31"
+    meta: { hoyISO: "2026-12-11" },
+    periodosFinancieros: [{
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "Personalizado · 3 mar al 2 abr 2027",
+      inicio: "2027-03-03",
+      fin: "2027-04-02",
+      estado: "cerrado",
+      cerradoEn: "2026-12-11T12:00:00.000Z"
     }],
-    gastosRecurrentes: [{
-      id: "rec_eps",
-      nombre: "EPS",
-      categoria: "Salud",
-      frecuencia: "Mensual",
-      valor: 200000,
-      fechaInicio: "2025-01-31",
-      estado: "activa"
-    }]
+    cobros: [
+      { fecha: "2027-03-05", monto: 80000, periodoId },
+      { fecha: "2027-03-12", monto: 80000, periodoId },
+      { fecha: "2027-03-19", monto: 80000, periodoId }
+    ],
+    otrosGastos: [
+      { fecha: "2027-03-05", fechaPago: "2027-03-05", estadoPago: "pagado", valor: 35000, periodoId },
+      { fecha: "2027-03-12", fechaPago: "2027-03-12", estadoPago: "pagado", valor: 30000, periodoId },
+      { fecha: "2027-03-19", fechaPago: "2027-03-19", estadoPago: "pagado", valor: 25000, periodoId }
+    ],
+    apartados: [
+      {
+        id: "apa_diezmo",
+        nombre: "Diezmo",
+        tipo: "porcentaje",
+        valor: 10,
+        frecuencia: "Mensual",
+        fechaInicio: "2026-12-11",
+        primeraAplicacion: "2026-12-11",
+        estado: "activa"
+      },
+      {
+        id: "apa_ahorro",
+        nombre: "Ahorro para equipo de terapia",
+        tipo: "porcentaje",
+        valor: 20,
+        base: "d",
+        destino: "Cuenta de ahorro para equipos",
+        entregas: []
+      }
+    ]
   });
 
-  const metricas = calcularServidorMetricas(estado, "2025-01-01", "2025-01-31", "1m");
-  assert.equal(metricas.gastosReales, 50000);
-  assert.equal(metricas.resultadoReal, 50000);
-  assert.equal(metricas.totalObligacionesProgramadas, 200000);
-  assert.equal(metricas.totalObligaciones, 150000);
-  assert.equal(metricas.resultadoProyectado, -100000);
+  const conciliacion = conciliarDiezmoDeducciones(estado, estado.meta.hoyISO);
+  const deduccion = estado.apartados[0].deducciones.find(
+    (elemento) => elemento.inicio === "2027-03-03" && elemento.fin === "2027-04-02"
+  );
+  const metricas = calcularServidorMetricas(
+    estado,
+    "2027-03-03",
+    "2027-04-02",
+    "1m"
+  );
+
+  assert.equal(conciliacion.added, 1);
+  assert.equal(deduccion.monto, 15000);
+  assert.equal(deduccion.gananciaNeta, 150000);
+  assert.equal(metricas.diezmoMonto, 15000);
+  assert.equal(metricas.saldoEstimado, 135000);
+  assert.equal(metricas.apartadosDetalle[0].baseMonto, 135000);
+  assert.equal(metricas.apartadosDetalle[0].debia, 27000);
+
+  const periodoAbierto = structuredClone(estado);
+  periodoAbierto.periodosFinancieros[0].estado = "abierto";
+  periodoAbierto.apartados[0].deducciones = [];
+  assert.equal(conciliarDiezmoDeducciones(periodoAbierto, estado.meta.hoyISO).added, 0);
+
+  const repeated = conciliarDiezmoDeducciones(estado, "2027-05-01");
+  assert.equal(
+    repeated.deductions.filter(
+      (elemento) => elemento.inicio <= "2027-04-02" && elemento.fin >= "2027-03-03"
+    ).length,
+    1
+  );
 });
 
-test("quincenal obligations use calendar half-month boundaries", () => {
+test("tithe reconciliation stops on the configured end date", () => {
   const estado = estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec_quincenal",
-      nombre: "Ahorro",
-      categoria: "Finanzas",
-      frecuencia: "Quincenal",
-      valor: 50000,
+    meta: { hoyISO: "2025-03-01" },
+    cobros: [
+      { fecha: "2025-01-10", monto: 100000 },
+      { fecha: "2025-01-20", monto: 200000 },
+      { fecha: "2025-02-10", monto: 400000 }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
       fechaInicio: "2025-01-01",
+      primeraAplicacion: "2025-01-01",
+      fechaFin: "2025-01-15",
       estado: "activa"
     }]
   });
-  const obligaciones = generarServidorRecurrenteObligaciones(estado, "2025-01-01", "2025-01-31");
-  assert.deepEqual(obligaciones.map((elemento) => elemento.fechaOcurrencia), ["2025-01-01", "2025-01-16"]);
+
+  const resultado = conciliarDiezmoDeducciones(estado, estado.meta.hoyISO);
+
+  assert.equal(resultado.added, 1);
+  assert.deepEqual(
+    estado.apartados[0].deducciones.map(({ inicio, fin, monto }) => ({ inicio, fin, monto })),
+    [{ inicio: "2025-01-01", fin: "2025-01-15", monto: 10000 }]
+  );
 });
 
-test("monthly recurring obligations preserve their anchor day and historical amount", () => {
+test("provisional tithe only includes dates through the configured end date", () => {
   const estado = estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec_rent",
-      nombre: "Arriendo actualizado",
-      categoria: "Vivienda actualizada",
+    meta: { hoyISO: "2025-02-15" },
+    cobros: [
+      { fecha: "2025-02-05", monto: 100000 },
+      { fecha: "2025-02-25", monto: 200000 }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
       frecuencia: "Mensual",
-      valor: 1500000,
       fechaInicio: "2025-02-01",
-      estado: "activa",
-      historial: [{
-        fechaEfectiva: "2025-02-01",
-        nombreAnterior: "Arriendo",
-        categoriaAnterior: "Vivienda",
-        fechaInicioAnterior: "2025-01-31",
-        valorAnterior: 1200000,
-        frecuenciaAnterior: "Mensual",
-        estadoAnterior: "activa"
-      }]
-    }]
-  });
-
-  const obligaciones = generarServidorRecurrenteObligaciones(estado, "2025-01-01", "2025-03-31");
-  assert.deepEqual(
-    obligaciones.map(({ fechaOcurrencia, montoProgramado, nombre, categoria }) => [
-      fechaOcurrencia,
-      montoProgramado,
-      nombre,
-      categoria
-    ]),
-    [
-      ["2025-01-31", 1200000, "Arriendo", "Vivienda"],
-      ["2025-02-01", 1500000, "Arriendo actualizado", "Vivienda actualizada"],
-      ["2025-03-01", 1500000, "Arriendo actualizado", "Vivienda actualizada"]
-    ]
-  );
-
-  const mesFin = generarServidorRecurrenteObligaciones(estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec_month_end",
-      frecuencia: "Mensual",
-      valor: 1,
-      fechaInicio: "2025-01-31",
-      estado: "activa"
-    }]
-  }), "2025-01-01", "2025-03-31");
-  assert.deepEqual(
-    mesFin.map((elemento) => elemento.fechaOcurrencia),
-    ["2025-01-31", "2025-02-28", "2025-03-31"]
-  );
-});
-
-test("quincenal obligations align to calendar halves after a non-boundary start date", () => {
-  const estado = estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec_half-month",
-      frecuencia: "Quincenal",
-      valor: 50000,
-      fechaInicio: "2025-01-05",
+      primeraAplicacion: "2025-02-01",
+      fechaFin: "2025-02-20",
       estado: "activa"
     }]
   });
 
-  assert.deepEqual(
-    generarServidorRecurrenteObligaciones(estado, "2025-01-01", "2025-02-28").map((elemento) => elemento.fechaOcurrencia),
-    ["2025-01-16", "2025-02-01", "2025-02-16"]
-  );
+  const metricas = calcularServidorMetricas(estado, "2025-02-01", "2025-02-28", "1m");
+
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 100000);
+  assert.equal(metricas.diezmoProvisional, 10000);
+  assert.equal(metricas.diezmoProvisionalInicio, "2025-02-01");
+  assert.equal(metricas.diezmoProvisionalFin, "2025-02-20");
+
+  const expirado = structuredClone(estado);
+  expirado.meta.hoyISO = "2025-02-28";
+  const metricasExpiradas = calcularServidorMetricas(expirado, "2025-02-01", "2025-02-28", "1m");
+  assert.equal(metricasExpiradas.diezmoActiva, false);
+  assert.equal(metricasExpiradas.diezmoProvisional, 0);
 });
 
-test("monthly due days clamp to month end and remain attached to variable estimates", () => {
-  const estado = estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec-variable-month-end",
-      frecuencia: "Mensual",
-      valor: 80000,
-      tipoImporte: "variable",
-      fechaInicio: "2025-01-01",
-      diaVencimiento: 31,
-      estado: "activa"
-    }]
-  });
-
-  const obligaciones = generarServidorRecurrenteObligaciones(estado, "2025-01-01", "2025-03-31");
-  assert.deepEqual(
-    obligaciones.map(({ fechaOcurrencia, fechaVencimiento, tipoImporte }) => [
-      fechaOcurrencia,
-      fechaVencimiento,
-      tipoImporte
-    ]),
-    [
-      ["2025-01-31", "2025-01-31", "variable"],
-      ["2025-02-28", "2025-02-28", "variable"],
-      ["2025-03-31", "2025-03-31", "variable"]
-    ]
-  );
-
-  const anoFin = generarServidorRecurrenteObligaciones(estadoConDefaults({
-    gastosRecurrentes: [{
-      id: "rec-year-boundary",
-      frecuencia: "Mensual",
-      valor: 1,
-      fechaInicio: "2025-11-01",
-      diaVencimiento: 31,
-      estado: "activa"
-    }]
-  }), "2025-11-01", "2026-02-28");
-  assert.deepEqual(
-    anoFin.map((elemento) => elemento.fechaOcurrencia),
-    ["2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28"]
-  );
-});
-
-test("actual metrics use payment dates while projections keep unpaid occasional expenses separate", () => {
+test("metrics use payment dates while only recorded unpaid expenses remain pending", () => {
   const estado = estadoConDefaults({
     otrosGastos: [
       {
@@ -364,24 +577,8 @@ test("actual metrics use payment dates while projections keep unpaid occasional 
         estadoPago: "pendiente",
         valor: 50000,
         categoria: "Reparación"
-      },
-      {
-        id: "pending-obligation-payment",
-        fecha: "2025-01-01",
-        fechaOcurrencia: "2025-01-01",
-        estadoPago: "pendiente",
-        obligacionId: "obg_rec_monthly_2025-01-01",
-        valor: 30000,
-        categoria: "EPS"
       }
-    ],
-    gastosRecurrentes: [{
-      id: "rec_monthly",
-      frecuencia: "Mensual",
-      valor: 100000,
-      fechaInicio: "2025-01-01",
-      estado: "activa"
-    }]
+    ]
   });
 
   const enero = calcularServidorMetricas(estado, "2025-01-01", "2025-01-31");
@@ -389,12 +586,48 @@ test("actual metrics use payment dates while projections keep unpaid occasional 
   const february = calcularServidorMetricas(estado, "2025-02-01", "2025-02-28");
 
   assert.equal(enero.totalGastos, 0);
-  assert.equal(enero.totalObligaciones, 100000);
-  assert.equal(enero.totalGastosOcasionalesPendientes, 50000);
-  assert.equal(enero.gastosProyectados, 150000);
-  assert.equal(enero.resultadoProyectado, -150000);
+  assert.equal(enero.totalGastosPendientes, 50000);
   assert.equal(eneroPorOcurrencia.totalGastos, 40000);
   assert.equal(february.totalGastos, 40000);
+});
+
+test("period assignment overrides movement dates only for the exact period range", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2025-02-15" },
+    periodosFinancieros: [{
+      id: "period_2025-01-01_2025-01-31",
+      inicio: "2025-01-01",
+      fin: "2025-01-31",
+      estado: "abierto"
+    }],
+    cobros: [{
+      id: "payment_assigned_to_january",
+      fecha: "2025-02-02",
+      monto: 100000,
+      periodoId: "period_2025-01-01_2025-01-31"
+    }],
+    otrosGastos: [{
+      id: "expense_assigned_to_january",
+      fecha: "2025-02-02",
+      fechaOcurrencia: "2025-02-02",
+      fechaPago: "2025-02-02",
+      estadoPago: "pagado",
+      valor: 25000,
+      categoria: "Reparación",
+      periodoId: "period_2025-01-01_2025-01-31"
+    }]
+  });
+
+  const enero = calcularServidorMetricas(estado, "2025-01-01", "2025-01-31");
+  const febrero = calcularServidorMetricas(estado, "2025-02-01", "2025-02-28");
+  const eneroParcial = calcularServidorMetricas(estado, "2025-01-10", "2025-01-20");
+
+  assert.equal(enero.ingresos, 100000);
+  assert.equal(enero.totalGastos, 25000);
+  assert.equal(febrero.ingresos, 100000);
+  assert.equal(febrero.totalGastos, 25000);
+  assert.equal(eneroParcial.ingresos, 0);
+  assert.equal(eneroParcial.totalGastos, 0);
 });
 
 test("backend validation bounds historical tithe percentages and rejects duplicate deductions", () => {
@@ -425,6 +658,16 @@ test("backend validation bounds historical tithe percentages and rejects duplica
     { id: "duplicate", inicio: "2025-01-01", fin: "2025-01-31", monto: 100 }
   ];
   assert.throws(() => validarEstadoPayload(duplicateDeducciones), /deducciones duplicadas/);
+
+  const configuracionAjena = construirLimpioEstado("2025-01-01");
+  configuracionAjena.apartados[0].deducciones.push({
+    id: "orphan-deduction",
+    inicio: "2025-01-01",
+    fin: "2025-01-31",
+    monto: 100,
+    configuracionId: "missing-version"
+  });
+  assert.throws(() => validarEstadoPayload(configuracionAjena), /configuración ajena o inexistente/);
 });
 
 test("tithe deductions remain separate from ordinary savings rules", () => {

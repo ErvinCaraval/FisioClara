@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registrarPrecompilado } from "../../frontend/src/core/templates.js";
+import { etiquetasAccion, representarHistorialUsuario } from "../../frontend/src/admin.js";
+
+registrarPrecompilado({
+  history: readFileSync(new URL("../../frontend/templates/views/history.html", import.meta.url), "utf8")
+});
+
+test("admin access controls are visible and distinguish permission from suspension", () => {
+  const pendingActions = etiquetasAccion("pendiente", false, 8, "usuario");
+  const activeActions = etiquetasAccion("activo", false, 8, "usuario");
+  const suspendedActions = etiquetasAccion("bloqueado", false, 8, "usuario");
+  const ownActions = etiquetasAccion("activo", true, 7, "admin");
+  const administratorActions = etiquetasAccion("activo", false, 9, "admin");
+
+  assert.match(pendingActions, /Permitir acceso/);
+  assert.match(pendingActions, /Suspender/);
+  assert.match(pendingActions, /Eliminar cuenta/);
+  assert.match(activeActions, /Suspender/);
+  assert.match(suspendedActions, /Permitir acceso/);
+  assert.match(ownActions, /Tu cuenta/);
+  assert.doesNotMatch(ownActions, /data-admin-status/);
+  assert.doesNotMatch(administratorActions, /data-admin-delete/);
+});
+
+test("admin renders only the selected account's read-only movement history", () => {
+  const historial = representarHistorialUsuario({
+    meta: { correo: "private@example.com" },
+    pacientes: [{ nombre: "No mostrar" }],
+    auditoria: [{ accion: "No mostrar" }],
+    periodosFinancieros: [{
+      id: "period_2026-01-01_2026-01-31",
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    }],
+    cobros: [{
+      id: "payment-1",
+      periodoId: "period_2026-01-01_2026-01-31",
+      fecha: "2026-01-12",
+      monto: 250000,
+      pagador: "<script>alert(1)</script>"
+    }],
+    otrosGastos: [],
+    apartados: []
+  });
+
+  assert.match(historial, /Historial de movimientos/);
+  assert.match(historial, /Enero 2026/);
+  assert.match(historial, /Comparación financiera/);
+  assert.match(historial, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(historial, /Información general|Actividad del espacio|Consultas de administración/);
+  assert.doesNotMatch(historial, /private@example\.com|No mostrar/);
+  assert.doesNotMatch(historial, /data-history-(?:print|export-xlsx|delete)/);
+});

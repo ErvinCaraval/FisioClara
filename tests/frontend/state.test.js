@@ -2,6 +2,50 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ALMACENAMIENTO_CLAVE } from "../../frontend/src/config/constants.js";
 import { crearAlmacen } from "../../frontend/src/core/store.js";
+import { normalizarEstado } from "../../frontend/src/core/migrations.js";
+
+test("legacy active period customization migrates into its frequency-specific setting", () => {
+  const { state: estado } = normalizarEstado(
+    {
+      config: {
+        selectorGlobal: {
+          opcion: "1m",
+          modoPeriodo: "rango",
+          intervalo: 1,
+          fechaAncla: null,
+          customStart: "2026-12-10",
+          customEnd: "2027-01-10"
+        }
+      }
+    },
+    "2026-12-10"
+  );
+  assert.deepEqual(estado.config.selectorGlobal.ajustesPorPeriodo["1m"], {
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: null,
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10"
+  });
+});
+
+test("authenticated users keep browser state under separate local storage keys", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value)
+  };
+
+  const propietario = crearAlmacen({ userId: 1, storage });
+  const otraCuenta = crearAlmacen({ userId: 2, storage });
+  propietario.getState().servicios[0].nombre = "Solo propietario";
+  propietario.saveState();
+
+  assert.ok(values.has(ALMACENAMIENTO_CLAVE));
+  assert.ok(values.has(`${ALMACENAMIENTO_CLAVE}:usuario:2`));
+  assert.equal(JSON.parse(values.get(ALMACENAMIENTO_CLAVE)).servicios[0].nombre, "Solo propietario");
+  assert.notEqual(otraCuenta.getState().servicios[0].nombre, "Solo propietario");
+});
 
 test("state migration preserves user records, keeps the tithe configurable, and never resets on demo version changes", () => {
   const guardado = {
@@ -307,4 +351,270 @@ test("remote state writes from saves and metric requests are serialized", async 
   assert.equal(maximoConcurrentWrites, 1);
   assert.equal(conflicts, 0);
   assert.equal(almacen.getSyncInfo().status, "synced");
+});
+
+test("remote sync adopts expense type snapshots before saving a closed period again", async () => {
+  let revision = 1;
+  let remoto = null;
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-11",
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({ revision, isEmpty: true, state: {} }),
+      pushRemoteState: async (estado, revisionEsperada) => {
+        assert.equal(revisionEsperada, revision);
+        if (remoto) {
+          const periodosCerrados = new Set(
+            remoto.periodosFinancieros
+              .filter((periodo) => periodo.estado === "cerrado")
+              .map((periodo) => periodo.id)
+          );
+          for (const gastoRemoto of remoto.otrosGastos.filter((gasto) =>
+            periodosCerrados.has(gasto.periodoId)
+          )) {
+            const gastoEnviado = estado.otrosGastos.find((gasto) => gasto.id === gastoRemoto.id);
+            if (gastoEnviado?.tipo !== gastoRemoto.tipo) {
+              const error = new Error("Un movimiento perteneciente a un período cerrado no se puede modificar ni eliminar.");
+              error.status = 409;
+              error.data = { currentRevision: revision };
+              throw error;
+            }
+          }
+        }
+
+        remoto = structuredClone(estado);
+        remoto.otrosGastos = remoto.otrosGastos.map((gasto) => ({
+          ...gasto,
+          tipo: gasto.tipo || "Trabajo"
+        }));
+        revision += 1;
+        return { revision, state: remoto };
+      }
+    }
+  });
+
+  await almacen.initRemoteSync();
+  almacen.update((estado) => {
+    const periodoId = "period_2027-03-03_2027-04-02";
+    estado.periodosFinancieros.push({
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "Personalizado · Marzo 2027",
+      inicio: "2027-03-03",
+      fin: "2027-04-02",
+      estado: "cerrado",
+      cerradoEn: "2026-12-11T00:00:00.000Z"
+    });
+    estado.otrosGastos.push({
+      id: "gasto_materializado",
+      periodoId,
+      frecuencia: "Ocasional",
+      categoria: "Insumos",
+      fecha: "2027-03-05",
+      fechaOcurrencia: "2027-03-05",
+      fechaPago: "2027-03-05",
+      estadoPago: "pagado",
+      valor: 35000
+    });
+  });
+  assert.equal(await almacen.retrySync(), true);
+  assert.equal(almacen.getState().otrosGastos[0].tipo, "Trabajo");
+
+  almacen.update((estado) => {
+    estado.meta.hoyISO = "2026-12-12";
+  });
+  assert.equal(await almacen.retrySync(), true);
+  assert.equal(almacen.getSyncInfo().status, "synced");
+});
+
+test("closed-period deletion persists the confirmed server state locally", async () => {
+  let revision = 1;
+  let remoto = null;
+  let serializado = null;
+  const periodId = "period_2026-01-01_2026-01-31";
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-02-01",
+    storage: {
+      getItem: () => serializado,
+      setItem: (_, valor) => {
+        serializado = valor;
+      }
+    },
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({ revision, isEmpty: true, state: {} }),
+      pushRemoteState: async (estado) => {
+        remoto = structuredClone(estado);
+        revision += 1;
+        return { revision, state: remoto };
+      },
+      deleteRemoteClosedPeriods: async (ids, expectedRevision) => {
+        assert.equal(expectedRevision, revision);
+        remoto.periodosFinancieros = remoto.periodosFinancieros.filter(
+          (periodo) => !ids.includes(periodo.id)
+        );
+        remoto.cobros = remoto.cobros.filter((pago) => !ids.includes(pago.periodoId));
+        remoto.otrosGastos = remoto.otrosGastos.filter((gasto) => !ids.includes(gasto.periodoId));
+        revision += 1;
+        return { revision, state: structuredClone(remoto), deletedPeriodIds: ids };
+      }
+    }
+  });
+
+  await almacen.initRemoteSync();
+  almacen.update((estado) => {
+    estado.periodosFinancieros.push({
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    });
+    estado.cobros.push({ id: "cob-1", periodoId: periodId, fecha: "2026-01-05", monto: 1000 });
+    estado.otrosGastos.push({
+      id: "gasto-1",
+      periodoId: periodId,
+      frecuencia: "Ocasional",
+      categoria: "Prueba",
+      fecha: "2026-01-06",
+      valor: 100
+    });
+  });
+  await almacen.retrySync();
+  const resultado = await almacen.deleteClosedPeriods([periodId]);
+
+  assert.deepEqual(resultado.deletedPeriodIds, [periodId]);
+  assert.deepEqual(almacen.getState().periodosFinancieros, []);
+  assert.deepEqual(almacen.getState().cobros, []);
+  assert.deepEqual(almacen.getState().otrosGastos, []);
+  assert.deepEqual(JSON.parse(serializado).periodosFinancieros, []);
+  assert.equal(almacen.getSyncInfo().revision, revision);
+});
+
+test("closing a period waits for state sync before reconciling tithe and adopts the deduction", async () => {
+  let revision = 0;
+  let remoto = null;
+  const eventos = [];
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-11",
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({ revision, isEmpty: true, state: {} }),
+      pushRemoteState: async (estado, revisionEsperada) => {
+        assert.equal(revisionEsperada, revision);
+        eventos.push("guardar");
+        remoto = structuredClone(estado);
+        revision += 1;
+        return { revision, state: remoto };
+      },
+      reconcileRemoteTithe: async () => {
+        eventos.push("conciliar");
+        if (!remoto) return { revision, state: {} };
+        const diezmo = remoto.apartados.find((apartado) => apartado.id === "apa_diezmo");
+        diezmo.deducciones.push({
+          id: "die_apa_diezmo_2027-03-03_2027-04-02",
+          inicio: "2027-03-03",
+          fin: "2027-04-02",
+          monto: 15000
+        });
+        revision += 1;
+        return { revision, state: remoto };
+      }
+    }
+  });
+
+  await almacen.initRemoteSync();
+  eventos.length = 0;
+  almacen.update((estado) => {
+    estado.periodosFinancieros.push({
+      id: "period_2027-03-03_2027-04-02",
+      opcion: "1m",
+      inicio: "2027-03-03",
+      fin: "2027-04-02",
+      estado: "cerrado",
+      cerradoEn: "2026-12-11T12:00:00.000Z"
+    });
+  });
+  const conciliado = await almacen.reconcileTithe();
+
+  assert.equal(conciliado, true);
+  assert.deepEqual(eventos.slice(-2), ["guardar", "conciliar"]);
+  assert.equal(
+    almacen.getState().apartados.find((apartado) => apartado.id === "apa_diezmo")
+      .deducciones.some((deduccion) => deduccion.monto === 15000),
+    true
+  );
+});
+
+test("remote sync adopts server-materialized recurring expenses", async () => {
+  let revision = 0;
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-05",
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({ revision, isEmpty: true, state: {} }),
+      pushRemoteState: async (state) => {
+        revision += 1;
+        if (!state.gastosRecurrentes.length) return { revision, state };
+
+        const confirmado = structuredClone(state);
+        const programacion = confirmado.gastosRecurrentes[0];
+        const gasto = {
+          id: "gasto_programado_test",
+          frecuencia: "Diaria",
+          categoria: programacion.categoria,
+          tipo: "Trabajo",
+          fecha: "2026-12-05",
+          fechaOcurrencia: "2026-12-05",
+          estadoPago: "pendiente",
+          valor: 65000,
+          recurrenteId: programacion.id,
+          fechaProgramada: "2026-12-05"
+        };
+        confirmado.otrosGastos.push(gasto);
+        programacion.ocurrencias.push({
+          fecha: "2026-12-05",
+          gastoId: gasto.id,
+          omitida: false
+        });
+        return { revision, state: confirmado };
+      }
+    }
+  });
+
+  await almacen.initRemoteSync();
+  almacen.update((state) => {
+    state.categoriasGastos.push({
+      id: "cat_gas_servicios",
+      nombre: "Servicios",
+      frecuencia: "Mensual",
+      tipo: "Trabajo",
+      estado: "activa"
+    });
+    state.gastosRecurrentes.push({
+      id: "gasto_rec_test",
+      nombre: "Internet",
+      descripcion: "",
+      categoria: "Servicios",
+      frecuencia: "Diaria",
+      intervalo: 1,
+      valor: 65000,
+      tipoImporte: "fijo",
+      fechaInicio: "2026-12-05",
+      fechaFin: null,
+      estado: "activa",
+      ocurrencias: []
+    });
+  });
+
+  for (let intento = 0; intento < 20 && !almacen.getState().otrosGastos.length; intento += 1) {
+    await new Promise((resolver) => setTimeout(resolver, 5));
+  }
+
+  assert.equal(almacen.getState().otrosGastos[0]?.id, "gasto_programado_test");
+  assert.deepEqual(almacen.getState().gastosRecurrentes[0].ocurrencias, [
+    { fecha: "2026-12-05", gastoId: "gasto_programado_test", omitida: false }
+  ]);
 });

@@ -1,8 +1,8 @@
-import { primeroDiezmoIntervalo, obtenerDiezmoConfiguracion } from "../tithe-config.js";
+import { calcularMontoDiezmo, primeroDiezmoIntervalo, obtenerDiezmoConfiguracion } from "../tithe-config.js";
 import { obtenerGastoFecha } from "./common.js";
 import { enRango } from "../calendar.js";
 
-export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio, ingresos, totalGastos) {
+export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio, ingresos, totalGastos, periodoId = null) {
   const gananciaAntesDiezmo = ingresos - totalGastos;
   const diezmoObj = (estado.apartados || []).find(
     (elemento) => elemento.id === "apa_diezmo" || (elemento.nombre || "").trim().toLocaleLowerCase() === "diezmo"
@@ -12,7 +12,10 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
   const comoDeISO = finISO < hoyISO ? finISO : hoyISO;
   const activoDiezmoConfiguracion = diezmoObj ? obtenerDiezmoConfiguracion(diezmoObj, comoDeISO) : null;
   const diezmoFrecuencia = activoDiezmoConfiguracion?.frecuencia || diezmoObj?.frecuencia || null;
-  const diezmoActiva = !diezmoObj || activoDiezmoConfiguracion?.estado === undefined || activoDiezmoConfiguracion.estado === "activa";
+  const fechaFinRegla = activoDiezmoConfiguracion?.fechaFin || diezmoObj?.fechaFin;
+  const diezmoActiva = !diezmoObj ||
+    (activoDiezmoConfiguracion?.estado === undefined || activoDiezmoConfiguracion.estado === "activa") &&
+    (!fechaFinRegla || comoDeISO <= fechaFinRegla);
   const diezmoCorresponde = Boolean(diezmoObj && diezmoActiva);
   const diezmoDeducciones = Array.isArray(diezmoObj?.deducciones) ? diezmoObj.deducciones : [];
   const deduccionesSolapadas = diezmoDeducciones.filter(
@@ -26,21 +29,25 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
     0
   );
   let diezmoProvisional = 0;
+  let diezmoProvisionalBaseMonto = null;
+  let diezmoProvisionalInicio = null;
+  let diezmoProvisionalFin = null;
   if (diezmoObj && diezmoActiva && comoDeISO >= inicioISO) {
     const intervalo = primeroDiezmoIntervalo(diezmoFrecuencia || "Mensual", comoDeISO);
     const intervaloEsAbrir = intervalo.end >= hoyISO;
     const configuradoInicio = activoDiezmoConfiguracion?.fechaInicio || diezmoObj.fechaInicio;
-    const intervaloInicio = !configuradoInicio || configuradoInicio <= intervalo.start
-      ? intervalo.start
-      : configuradoInicio;
-    const estimarFin = [finISO, intervalo.end].sort()[0];
-    const coveredPorConsulta = intervalo.start <= finISO && intervalo.end >= inicioISO;
+    const intervaloInicio = [intervalo.start, configuradoInicio || intervalo.start, inicioISO].sort().at(-1);
+    const finIntervalo = fechaFinRegla && fechaFinRegla < intervalo.end
+      ? fechaFinRegla
+      : intervalo.end;
+    const estimarFin = [finISO, finIntervalo].sort()[0];
+    const coveredPorConsulta = intervaloInicio <= estimarFin;
     const yaCerrado = deduccionesSolapadas.some(
-      (deduccion) => deduccion.inicio === intervaloInicio && deduccion.fin === intervalo.end
+      (deduccion) => deduccion.inicio === intervaloInicio && deduccion.fin === finIntervalo
     );
     if (intervaloEsAbrir && coveredPorConsulta && !yaCerrado && intervaloInicio <= estimarFin) {
       const intervaloIngreso = (estado.cobros || [])
-        .filter((pago) => enRango(pago.fecha, intervaloInicio, estimarFin))
+        .filter((pago) => pago.fecha && enRango(pago.fecha, intervaloInicio, estimarFin))
         .reduce((suma, pago) => suma + Math.round(Number(pago.monto) || 0), 0);
       const intervaloGastos = (estado.otrosGastos || [])
         .filter((gasto) => {
@@ -50,12 +57,12 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
         .reduce((suma, gasto) => suma + Math.round(Number(gasto.valor) || 0), 0);
       const intervaloNeto = intervaloIngreso - intervaloGastos;
       const configuracion = activoDiezmoConfiguracion || diezmoObj;
-      const configuradoValor = Number(configuracion.valor ?? diezmoObj.valor) || 0;
-      diezmoProvisional = intervaloNeto <= 0
-        ? 0
-        : configuracion.tipo === "porcentaje" || diezmoObj.tipo === "porcentaje"
-          ? Math.round((intervaloNeto * configuradoValor) / 100)
-          : Math.round(configuradoValor);
+      const tipo = configuracion.tipo ?? diezmoObj.tipo;
+      const valor = configuracion.valor ?? diezmoObj.valor;
+      diezmoProvisional = calcularMontoDiezmo(intervaloNeto, tipo, valor);
+      diezmoProvisionalBaseMonto = tipo === "porcentaje" ? Math.max(0, intervaloNeto) : null;
+      diezmoProvisionalInicio = intervaloInicio;
+      diezmoProvisionalFin = estimarFin;
     }
   }
   return {
@@ -68,6 +75,9 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
     diezmoBaseMonto: diezmoBase,
     diezmoMonto: diezmoDefinitivo,
     diezmoProvisional,
+    diezmoProvisionalBaseMonto,
+    diezmoProvisionalInicio,
+    diezmoProvisionalFin,
     diezmoDefinitivo,
     deduccionesTithe: deduccionesSolapadas,
     diezmoFrecuencia,

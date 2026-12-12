@@ -1,59 +1,75 @@
-import { verificar, verificarSoloKeys, esSeguroMoneyMonto, esValidoISOFecha } from "./primitives.js";
+import {
+  verificar,
+  verificarSoloKeys,
+  verificarTexto,
+  verificarImporte,
+  esValidoISOFecha
+} from "./primitives.js";
 
-export function validarPagos(payload) {
-// Validar cobros y devoluciones
-const pagosPorIdentificador = new Map(payload.cobros.map((c) => [c.id, c]));
-const reembolsadoTotals = new Map();
-
-for (const pago of payload.cobros) {
-  verificarSoloKeys(
-    pago,
-    new Set([
-      "id", "citaId", "cobroOrigenId", "asignaciones", "fecha", "monto",
-      "medio", "pagador", "nota", "esDevolucion"
-    ]),
-    "cobros"
-  );
-  verificar(typeof pago.id === "string" && pago.id.trim(), "Todo cobro debe tener id.");
-  verificar(esValidoISOFecha(pago.fecha), `Fecha inválida en cobro ${pago.id}.`);
-  const monto = Math.round(Number(pago.monto));
-  verificar(esSeguroMoneyMonto(pago.monto) && Number.isFinite(monto) && monto !== 0, `Monto inválido en cobro ${pago.id}.`);
-  if (pago.asignaciones !== undefined) {
-    verificar(
-      Array.isArray(pago.asignaciones) &&
-        pago.asignaciones.length > 0 &&
-        pago.asignaciones.every((asignacion) => asignacion && typeof asignacion === "object" && !Array.isArray(asignacion)),
-      `Asignaciones inválidas en cobro ${pago.id}.`
-    );
-    verificar(
-      !pago.citaId || pago.citaId === pago.asignaciones[0]?.citaId,
-      `La cita principal de un cobro agrupado debe coincidir con su primera asignación (${pago.id}).`
-    );
-    for (const asignacion of pago.asignaciones) {
-      verificarSoloKeys(asignacion, new Set(["citaId", "monto"]), `asignación del cobro ${pago.id}`);
-      verificar(
-        typeof asignacion.citaId === "string" && asignacion.citaId.trim(),
-        `Cita inválida en asignación del cobro ${pago.id}.`
-      );
-      verificar(
-        esSeguroMoneyMonto(asignacion.monto) && Number(asignacion.monto) !== 0,
-        `Monto inválido en asignación del cobro ${pago.id}.`
-      );
-    }
-  }
-
-  if (pago.esDevolucion) {
-    verificar(monto < 0, `La devolución ${pago.id} debe tener monto negativo.`);
-    if (pago.cobroOrigenId) {
-      const origen = pagosPorIdentificador.get(pago.cobroOrigenId);
-      verificar(origen && !origen.esDevolucion, `Cobro origen inválido en devolución ${pago.id}.`);
-      const siguienteTotal = (reembolsadoTotals.get(origen.id) || 0) + Math.abs(monto);
-      verificar(siguienteTotal <= Math.round(Number(origen.monto)), `Las devoluciones superan el cobro ${origen.id}.`);
-      reembolsadoTotals.set(origen.id, siguienteTotal);
-    }
-  } else {
-    verificar(monto > 0, `El cobro ${pago.id} debe ser positivo.`);
-  }
+function obtenerOrigenLegadoDevolucion(pago) {
+  const prefijo = "Devolución de ";
+  return typeof pago.nota === "string" && pago.nota.startsWith(prefijo)
+    ? pago.nota.slice(prefijo.length)
+    : null;
 }
 
+export function validarPagos(payload) {
+  const pagosPorIdentificador = new Map(payload.cobros.map((cobro) => [cobro.id, cobro]));
+  const reembolsadoTotals = new Map();
+
+  for (const pago of payload.cobros) {
+    verificarSoloKeys(
+      pago,
+      new Set([
+        "id", "citaId", "cobroOrigenId", "fecha", "monto",
+        "medio", "pagador", "nota", "esDevolucion", "periodoId"
+      ]),
+      "cobros"
+    );
+    verificarTexto(pago.id, "El id del cobro", { requerido: true });
+    if (pago.periodoId !== undefined && pago.periodoId !== null) {
+      verificarTexto(pago.periodoId, `El período del cobro ${pago.id}`, { requerido: true });
+    }
+    verificar(esValidoISOFecha(pago.fecha), `Fecha inválida en cobro ${pago.id}.`);
+    verificarImporte(pago.monto, `Monto del cobro ${pago.id}`);
+    verificar(pago.monto !== 0, `Monto inválido en cobro ${pago.id}.`);
+    if (pago.citaId !== undefined && pago.citaId !== null) {
+      verificarTexto(pago.citaId, `Cita del cobro ${pago.id}`);
+    }
+    if (pago.cobroOrigenId !== undefined && pago.cobroOrigenId !== null) {
+      verificarTexto(pago.cobroOrigenId, `Cobro origen de ${pago.id}`, { requerido: true });
+    }
+    for (const clave of ["medio", "pagador", "nota"]) {
+      if (pago[clave] !== undefined) verificarTexto(pago[clave], `${clave} en cobro ${pago.id}`);
+    }
+    if (pago.esDevolucion !== undefined) {
+      verificar(typeof pago.esDevolucion === "boolean", `El indicador de devolución en ${pago.id} debe ser booleano.`);
+    }
+
+    if (pago.esDevolucion) {
+      verificar(pago.monto < 0, `La devolución ${pago.id} debe tener monto negativo.`);
+      const origenId = pago.cobroOrigenId ?? obtenerOrigenLegadoDevolucion(pago);
+      verificar(
+        typeof origenId === "string" && origenId.trim().length > 0,
+        `La devolución ${pago.id} requiere un cobro de origen válido.`
+      );
+      verificarTexto(origenId, `El cobro de origen de la devolución ${pago.id}`, { requerido: true });
+      const origen = pagosPorIdentificador.get(origenId);
+      verificar(origen && !origen.esDevolucion, `Cobro origen inválido en devolución ${pago.id}.`);
+      verificar(
+        !origen.citaId || pago.citaId === origen.citaId,
+        `La devolución ${pago.id} debe conservar la cita de su cobro original.`
+      );
+      const siguienteTotal = (reembolsadoTotals.get(origen.id) || 0) + Math.abs(pago.monto);
+      verificar(Number.isSafeInteger(siguienteTotal), `Las devoluciones exceden el rango seguro del cobro ${origen.id}.`);
+      verificar(siguienteTotal <= origen.monto, `Las devoluciones superan el cobro ${origen.id}.`);
+      reembolsadoTotals.set(origen.id, siguienteTotal);
+    } else {
+      verificar(
+        pago.cobroOrigenId === undefined || pago.cobroOrigenId === null,
+        `Solo una devolución puede tener cobro de origen (${pago.id}).`
+      );
+      verificar(pago.monto > 0, `El cobro ${pago.id} debe ser positivo.`);
+    }
+  }
 }

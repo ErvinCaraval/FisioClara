@@ -1,64 +1,51 @@
-import { alternativoIdentificador, optionalFecha, separarObligacionIdentificador } from "../mapping.js";
+import { alternativoIdentificador, optionalFecha } from "../mapping.js";
 
-export async function escribirGastos(cliente, estado, categoriaIdentificadorFor) {
-  for (const [indice, recurrente] of (estado.gastosRecurrentes || []).entries()) {
-    const recurrenteIdentificador = alternativoIdentificador(recurrente, "recurrente", indice);
-    const categoriaIdentificador = await categoriaIdentificadorFor(recurrente.categoria, recurrente.tipo);
+export async function escribirGastosRecurrentes(cliente, estado, categoriaIdentificadorFor) {
+  for (const [indice, gasto] of (estado.gastosRecurrentes || []).entries()) {
+    const categoriaIdentificador = await categoriaIdentificadorFor(gasto.categoria);
     await cliente.query(
       `INSERT INTO gastos_recurrentes
-         (id, sort_order, nombre, descripcion, categoria_id, frecuencia, valor_establecido,
-          tipo_importe, fecha_inicio, primera_ocurrencia, fecha_fin, dia_vencimiento, estado)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+         (id, sort_order, nombre, descripcion, categoria_id, frecuencia, intervalo,
+          valor_establecido, tipo_importe, fecha_inicio, fecha_fin, estado)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
-        recurrenteIdentificador, indice, recurrente.nombre || recurrente.categoria || "Gasto recurrente",
-        recurrente.descripcion || "", categoriaIdentificador, recurrente.frecuencia || "Mensual",
-        Math.round(Number(recurrente.valor) || Number(recurrente.valorEstablecido) || 0),
-        recurrente.tipoImporte || "fijo", recurrente.fechaInicio,
-        recurrente.primeraOcurrencia || recurrente.fechaInicio,
-        optionalFecha(recurrente.fechaFin),
-        recurrente.diaVencimiento === undefined ? null : Math.round(Number(recurrente.diaVencimiento) || 0),
-        recurrente.estado || "activa"
+        gasto.id, indice, gasto.nombre, gasto.descripcion || "", categoriaIdentificador,
+        gasto.frecuencia, gasto.intervalo, Math.round(Number(gasto.valor)),
+        gasto.tipoImporte || "fijo", gasto.fechaInicio, optionalFecha(gasto.fechaFin), gasto.estado
       ]
     );
-    for (const [historialOrden, entrada] of (recurrente.historial || []).entries()) {
-      await cliente.query(
-        `INSERT INTO historial_gastos_recurrentes
-           (gasto_recurrente_id, sort_order, fecha_efectiva, fecha_inicio_anterior,
-            primera_ocurrencia_anterior, fecha_fin_anterior, valor_anterior,
-            frecuencia_anterior, estado_anterior, dia_vencimiento_anterior,
-            nombre_anterior, categoria_anterior, descripcion_anterior, tipo_importe_anterior)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-        [
-          recurrenteIdentificador, historialOrden, entrada.fechaEfectiva,
-          optionalFecha(entrada.fechaInicioAnterior), optionalFecha(entrada.primeraOcurrenciaAnterior),
-          optionalFecha(entrada.fechaFinAnterior), entrada.valorAnterior ?? null,
-          entrada.frecuenciaAnterior ?? null, entrada.estadoAnterior ?? null,
-          entrada.diaVencimientoAnterior ?? null, entrada.nombreAnterior ?? null,
-          entrada.categoriaAnterior ?? null, entrada.descripcionAnterior ?? null,
-          entrada.tipoImporteAnterior ?? null
-        ]
-      );
-    }
   }
+}
 
+export async function escribirGastos(cliente, estado, categoriaIdentificadorFor) {
   for (const [indice, gasto] of (estado.otrosGastos || []).entries()) {
     const categoriaIdentificador = await categoriaIdentificadorFor(gasto.categoria, gasto.tipo);
     const pagadoEstado = gasto.estadoPago || "pagado";
-    const obligacion = separarObligacionIdentificador(gasto.obligacionId);
     await cliente.query(
       `INSERT INTO otros_gastos
-         (id, sort_order, categoria_id, frecuencia, fecha, fecha_ocurrencia, fecha_pago,
-          estado_pago, valor, gasto_recurrente_id, obligacion_fecha, nota)
+         (id, sort_order, periodo_id, categoria_id, frecuencia, fecha_ocurrencia, fecha_pago,
+          estado_pago, valor, nota, gasto_recurrente_id, fecha_programada)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
-        alternativoIdentificador(gasto, "otro_gasto", indice), indice, categoriaIdentificador,
-        gasto.frecuencia || "Ocasional", gasto.fecha,
-        optionalFecha(gasto.fechaOcurrencia || gasto.fecha),
+        alternativoIdentificador(gasto, "otro_gasto", indice), indice, gasto.periodoId || null, categoriaIdentificador,
+        gasto.frecuencia || "Ocasional", optionalFecha(gasto.fechaOcurrencia || gasto.fecha),
         pagadoEstado === "pendiente" ? null : optionalFecha(gasto.fechaPago || gasto.fecha),
-        pagadoEstado, Math.round(Number(gasto.valor) || 0), obligacion.recurringId,
-        optionalFecha(obligacion.occurrenceDate),
-        gasto.nota || ""
+        pagadoEstado, Math.round(Number(gasto.valor) || 0), gasto.nota || "",
+        gasto.recurrenteId || null, optionalFecha(gasto.fechaProgramada)
       ]
     );
+  }
+}
+
+export async function escribirOcurrenciasGastosRecurrentes(cliente, estado) {
+  for (const gasto of estado.gastosRecurrentes || []) {
+    for (const ocurrencia of gasto.ocurrencias || []) {
+      await cliente.query(
+        `INSERT INTO gastos_recurrentes_ocurrencias
+           (gasto_recurrente_id, fecha, gasto_id, omitida)
+         VALUES ($1, $2, $3, $4)`,
+        [gasto.id, ocurrencia.fecha, ocurrencia.gastoId || null, Boolean(ocurrencia.omitida)]
+      );
+    }
   }
 }

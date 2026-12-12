@@ -1,4 +1,106 @@
-import { verificar, verificarSoloKeys, verificarUnicoIds } from "./primitives.js";
+import {
+  verificar,
+  verificarSoloKeys,
+  verificarUnicoIds,
+  verificarTexto,
+  verificarBooleano,
+  esValidoISOFecha
+} from "./primitives.js";
+
+const OPCIONES_PERIODO = new Set(["1d", "7d", "15d", "1m", "3m", "6m", "1y"]);
+const MODOS_PERIODO = new Set(["calendario", "anclado", "rango"]);
+const CLAVES_AJUSTE_PERIODO = new Set([
+  "modoPeriodo", "intervalo", "fechaAncla", "customStart", "customEnd"
+]);
+const CLAVES_PERIODO = new Set([
+  "opcion", "modoPeriodo", "intervalo", "fechaAncla", "customStart", "customEnd"
+]);
+
+function validarAjustesPorPeriodo(ajustes, etiqueta) {
+  verificar(ajustes && typeof ajustes === "object" && !Array.isArray(ajustes), `Ajustes por período inválidos: ${etiqueta}.`);
+  for (const [opcion, configuracion] of Object.entries(ajustes)) {
+    verificar(OPCIONES_PERIODO.has(opcion), `Opción de ajuste inválida: ${etiqueta}/${opcion}.`);
+    verificar(
+      configuracion && typeof configuracion === "object" && !Array.isArray(configuracion),
+      `Configuración de ajuste inválida: ${etiqueta}/${opcion}.`
+    );
+    verificarSoloKeys(configuracion, CLAVES_AJUSTE_PERIODO, `ajuste ${etiqueta}/${opcion}`);
+    validarConfiguracionPeriodo(configuracion, `ajuste ${etiqueta}/${opcion}`);
+  }
+}
+
+function validarPeriodoActivo(configuracion, etiqueta) {
+  const ajusteActivo = configuracion.ajustesPorPeriodo?.[configuracion.opcion];
+  if (!ajusteActivo) return;
+  for (const clave of CLAVES_AJUSTE_PERIODO) {
+    const valorActivo = configuracion[clave] ?? (clave === "modoPeriodo" ? "calendario" : clave === "intervalo" ? 1 : null);
+    const valorGuardado =
+      ajusteActivo[clave] ?? (clave === "modoPeriodo" ? "calendario" : clave === "intervalo" ? 1 : null);
+    verificar(
+      valorActivo === valorGuardado,
+      `El ajuste activo de ${etiqueta} no coincide con su configuración por frecuencia.`
+    );
+  }
+}
+
+export function validarConfiguracionPeriodo(configuracion, etiqueta = "período") {
+  verificar(
+    configuracion && typeof configuracion === "object" && !Array.isArray(configuracion),
+    `Configuración de ${etiqueta} inválida.`
+  );
+  verificarSoloKeys(configuracion, CLAVES_PERIODO, etiqueta);
+  if (configuracion.opcion !== undefined) {
+    verificar(OPCIONES_PERIODO.has(configuracion.opcion), `Opción de ${etiqueta} inválida.`);
+  }
+  if (configuracion.modoPeriodo !== undefined) {
+    verificar(MODOS_PERIODO.has(configuracion.modoPeriodo), `Modo de ${etiqueta} inválido.`);
+  }
+  if (configuracion.intervalo !== undefined) {
+    verificar(
+      Number.isInteger(configuracion.intervalo) && configuracion.intervalo >= 1 && configuracion.intervalo <= 32767,
+      `El intervalo de ${etiqueta} debe ser un entero entre 1 y 32767.`
+    );
+  }
+  if (configuracion.fechaAncla !== undefined && configuracion.fechaAncla !== null) {
+    verificar(esValidoISOFecha(configuracion.fechaAncla), `La fecha ancla de ${etiqueta} no es válida.`);
+  }
+  for (const clave of ["customStart", "customEnd"]) {
+    if (configuracion[clave] !== undefined && configuracion[clave] !== null) {
+      verificar(esValidoISOFecha(configuracion[clave]), `La fecha ${clave} de ${etiqueta} no es válida.`);
+    }
+  }
+  const modo = configuracion.modoPeriodo || "calendario";
+  if (modo === "calendario") {
+    verificar(
+      (configuracion.fechaAncla === undefined || configuracion.fechaAncla === null) &&
+        (configuracion.customStart === undefined || configuracion.customStart === null) &&
+        (configuracion.customEnd === undefined || configuracion.customEnd === null),
+      `La configuración de calendario de ${etiqueta} no admite fechas personalizadas.`
+    );
+  }
+  if (modo === "anclado") {
+    verificar(esValidoISOFecha(configuracion.fechaAncla), `El período anclado de ${etiqueta} requiere una fecha ancla válida.`);
+    verificar(
+      (configuracion.customStart === undefined || configuracion.customStart === null) &&
+        (configuracion.customEnd === undefined || configuracion.customEnd === null),
+      `El período anclado de ${etiqueta} no admite un rango exacto.`
+    );
+    verificar(
+      Number.isInteger(configuracion.intervalo) && configuracion.intervalo >= 1 && configuracion.intervalo <= 32767,
+      `El período anclado de ${etiqueta} requiere un intervalo entre 1 y 32767.`
+    );
+  }
+  if (modo === "rango") {
+    verificar(
+      (configuracion.fechaAncla === undefined || configuracion.fechaAncla === null) &&
+        esValidoISOFecha(configuracion.customStart) &&
+        esValidoISOFecha(configuracion.customEnd) &&
+        configuracion.customStart <= configuracion.customEnd,
+      `El rango personalizado de ${etiqueta} requiere fechas válidas y un inicio no posterior al fin.`
+    );
+  }
+  return configuracion;
+}
 
 export function validarPayloadStructure(payload) {
 verificar(payload && typeof payload === "object" && !Array.isArray(payload), "El estado debe ser un objeto JSON.");
@@ -6,8 +108,7 @@ verificarSoloKeys(
   payload,
   new Set([
     "categoriasGastos", "meta", "config", "servicios", "pacientes", "citas",
-    "seriesCitas", "cobros", "otrosGastos", "gastosRecurrentes", "apartados",
-    "obligaciones", "auditoria"
+    "seriesCitas", "cobros", "otrosGastos", "periodosFinancieros", "gastosRecurrentes", "apartados", "auditoria"
   ]),
   "estado"
 );
@@ -18,9 +119,9 @@ const requeridoArrays = [
   "citas",
   "cobros",
   "otrosGastos",
+  "gastosRecurrentes",
   "categoriasGastos",
   "apartados",
-  "obligaciones",
   "auditoria"
 ];
 for (const clave of requeridoArrays) {
@@ -30,16 +131,15 @@ for (const clave of requeridoArrays) {
     `Lista inválida en ${clave}.`
   );
 }
-verificar(
-  payload.obligaciones.length === 0,
-  "La lista heredada de obligaciones debe estar vacía; las obligaciones se calculan desde los gastos recurrentes."
-);
 if (payload.meta !== undefined) {
   verificar(payload.meta && typeof payload.meta === "object" && !Array.isArray(payload.meta), "Metadatos inválidos.");
   verificarSoloKeys(payload.meta, new Set(["hoyISO", "demoDataVersion", "schemaVersion"]), "metadatos");
   for (const clave of ["demoDataVersion", "schemaVersion"]) {
     if (payload.meta[clave] !== undefined) {
       verificar(Number.isInteger(payload.meta[clave]) && payload.meta[clave] > 0, `Valor inválido en metadatos: ${clave}.`);
+    }
+    if (payload.meta.hoyISO !== undefined) {
+      verificar(esValidoISOFecha(payload.meta.hoyISO), "La fecha actual de los metadatos no es válida.");
     }
   }
 }
@@ -64,9 +164,26 @@ if (payload.config !== undefined) {
     );
     verificarSoloKeys(
       payload.config.selectorGlobal,
-      new Set(["opcion", "fechaReferencia"]),
+      new Set(["opcion", "fechaReferencia", "ajustesPorPeriodo", ...CLAVES_PERIODO]),
       "selector global"
     );
+    validarConfiguracionPeriodo(
+      Object.fromEntries([...CLAVES_PERIODO].filter((clave) => payload.config.selectorGlobal[clave] !== undefined).map((clave) => [
+        clave,
+        payload.config.selectorGlobal[clave]
+      ])),
+      "selector global"
+    );
+    if (payload.config.selectorGlobal.opcion !== undefined) {
+      verificar(OPCIONES_PERIODO.has(payload.config.selectorGlobal.opcion), "Opción de período global inválida.");
+    }
+    if (payload.config.selectorGlobal.fechaReferencia !== undefined) {
+      verificar(esValidoISOFecha(payload.config.selectorGlobal.fechaReferencia), "Fecha de referencia global inválida.");
+    }
+    if (payload.config.selectorGlobal.ajustesPorPeriodo !== undefined) {
+      validarAjustesPorPeriodo(payload.config.selectorGlobal.ajustesPorPeriodo, "selector global");
+      validarPeriodoActivo(payload.config.selectorGlobal, "selector global");
+    }
   }
   if (payload.config.periodicidades !== undefined) {
     verificar(
@@ -75,12 +192,41 @@ if (payload.config !== undefined) {
         !Array.isArray(payload.config.periodicidades),
       "Periodicidades inválidas."
     );
-    const modules = new Set(["ingresos", "gastos", "apartados", "resumen", "obligaciones"]);
+    const modules = new Set(["ingresos", "gastos", "apartados", "resumen"]);
     for (const [modulo, ajustes] of Object.entries(payload.config.periodicidades)) {
       verificar(modules.has(modulo), `Módulo de periodicidad no soportado: ${modulo}.`);
       verificar(ajustes && typeof ajustes === "object" && !Array.isArray(ajustes), `Periodicidad inválida: ${modulo}.`);
-      verificarSoloKeys(ajustes, new Set(["nombre", "opcion", "estado", "esLegalMixta"]), `periodicidad ${modulo}`);
+      verificarSoloKeys(
+        ajustes,
+        new Set(["nombre", "opcion", "estado", "ajustesPorPeriodo", ...CLAVES_PERIODO]),
+        `periodicidad ${modulo}`
+      );
+      validarConfiguracionPeriodo(
+        Object.fromEntries([...CLAVES_PERIODO].filter((clave) => ajustes[clave] !== undefined).map((clave) => [
+          clave,
+          ajustes[clave]
+        ])),
+        `periodicidad ${modulo}`
+      );
+      if (ajustes.nombre !== undefined) verificarTexto(ajustes.nombre, `Nombre de periodicidad ${modulo}`, { requerido: true });
+      if (ajustes.opcion !== undefined) {
+        verificar(["1d", "7d", "15d", "1m", "3m", "6m", "1y"].includes(ajustes.opcion), `Opción de periodicidad inválida: ${modulo}.`);
+      }
+      if (ajustes.estado !== undefined) {
+        verificar(["activa", "suspendida", "finalizada"].includes(ajustes.estado), `Estado de periodicidad inválido: ${modulo}.`);
+      }
+      if (ajustes.esLegalMixta !== undefined) verificarBooleano(ajustes.esLegalMixta, `Indicador legal de periodicidad ${modulo}`);
+      if (ajustes.ajustesPorPeriodo !== undefined) {
+        validarAjustesPorPeriodo(ajustes.ajustesPorPeriodo, `periodicidad ${modulo}`);
+        validarPeriodoActivo(ajustes, `periodicidad ${modulo}`);
+      }
     }
+  }
+  if (payload.config.tipoEmpresa !== undefined) {
+    verificar(
+      ["PN", "PJ"].includes(payload.config.tipoEmpresa),
+      "Tipo de empresa inválido."
+    );
   }
 }
 verificar(
@@ -89,6 +235,41 @@ verificar(
       payload.seriesCitas.every((elemento) => elemento && typeof elemento === "object" && !Array.isArray(elemento))),
   "Lista inválida en seriesCitas."
 );
+const periodosFinancieros = payload.periodosFinancieros ?? [];
+verificar(
+  Array.isArray(periodosFinancieros) &&
+    periodosFinancieros.every((periodo) => periodo && typeof periodo === "object" && !Array.isArray(periodo)),
+  "Lista inválida en periodosFinancieros."
+);
+const periodosPorId = new Map();
+for (const periodo of periodosFinancieros) {
+  verificarSoloKeys(
+    periodo,
+    new Set(["id", "opcion", "etiqueta", "inicio", "fin", "estado", "cerradoEn"]),
+    "períodos financieros"
+  );
+  verificar(esValidoISOFecha(periodo.inicio), `Fecha inicial inválida en período ${periodo.id || ""}.`);
+  verificar(esValidoISOFecha(periodo.fin), `Fecha final inválida en período ${periodo.id || ""}.`);
+  verificar(periodo.inicio <= periodo.fin, `El rango del período ${periodo.id || ""} es inválido.`);
+  verificar(OPCIONES_PERIODO.has(periodo.opcion), `Opción inválida en período ${periodo.id || ""}.`);
+  verificarTexto(periodo.etiqueta, `Etiqueta del período ${periodo.id || ""}`, { requerido: true });
+  verificar(
+    ["abierto", "cerrado"].includes(periodo.estado),
+    `Estado inválido en período ${periodo.id || ""}.`
+  );
+  verificar(
+    (periodo.estado === "abierto" && (periodo.cerradoEn === null || periodo.cerradoEn === undefined)) ||
+      (periodo.estado === "cerrado" &&
+        typeof periodo.cerradoEn === "string" &&
+        Number.isFinite(Date.parse(periodo.cerradoEn))),
+    `La fecha de cierre de ${periodo.id || "período"} no coincide con su estado.`
+  );
+  verificar(
+    periodo.id === `period_${periodo.inicio}_${periodo.fin}`,
+    `El identificador del período ${periodo.id || ""} no coincide con su rango.`
+  );
+  periodosPorId.set(periodo.id, periodo);
+}
 for (const [clave, items] of Object.entries({
   servicios: payload.servicios,
   pacientes: payload.pacientes,
@@ -96,11 +277,35 @@ for (const [clave, items] of Object.entries({
   seriesCitas: payload.seriesCitas || [],
   cobros: payload.cobros,
   categoriasGastos: payload.categoriasGastos,
-  gastosRecurrentes: payload.gastosRecurrentes || [],
   otrosGastos: payload.otrosGastos,
-  apartados: payload.apartados
+  periodosFinancieros,
+  gastosRecurrentes: payload.gastosRecurrentes,
+  apartados: payload.apartados,
+  auditoria: payload.auditoria
 })) {
   verificarUnicoIds(items, clave);
+}
+for (const movimiento of [...payload.cobros, ...payload.otrosGastos]) {
+  if (movimiento.periodoId === undefined || movimiento.periodoId === null) continue;
+  verificarTexto(movimiento.periodoId, `El período del movimiento ${movimiento.id || ""}`, { requerido: true });
+  verificar(
+    periodosPorId.has(movimiento.periodoId),
+    `El movimiento ${movimiento.id || ""} referencia un período inexistente.`
+  );
+}
+for (const apartado of payload.apartados) {
+  for (const entrega of apartado.entregas || []) {
+    if (entrega.periodoId === undefined || entrega.periodoId === null) continue;
+    const periodo = periodosPorId.get(entrega.periodoId);
+    verificar(
+      periodo?.estado === "cerrado",
+      `El aporte ${entrega.id} debe referenciar un período cerrado existente.`
+    );
+    verificar(
+      entrega.fecha >= periodo.inicio && entrega.fecha <= periodo.fin,
+      `La fecha del aporte ${entrega.id} no pertenece al período asignado.`
+    );
+  }
 }
 
 }

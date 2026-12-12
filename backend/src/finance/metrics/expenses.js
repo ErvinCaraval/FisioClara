@@ -1,15 +1,19 @@
-import { obtenerGastoFrecuencia, obtenerGastoMetricasEnRango } from "./common.js";
-import { enRango } from "../calendar.js";
+import { obtenerGastoFrecuencia, obtenerGastoMetricasEnRango, movimientoPerteneceAlRango } from "./common.js";
 
-export function calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio) {
-  const otrosGastosPeriodo = obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio);
-  const gastosOcasionalesPendientes = (estado.otrosGastos || []).filter(
+export function calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio, periodoId = null) {
+  const otrosGastosPeriodo = obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio, periodoId);
+  const gastosPendientes = (estado.otrosGastos || []).filter(
     (gasto) =>
       gasto.estadoPago === "pendiente" &&
-      !gasto.obligacionId &&
-      enRango(gasto.fechaOcurrencia || gasto.fecha, inicioISO, finISO)
+      movimientoPerteneceAlRango(
+        gasto,
+        gasto.fechaOcurrencia || gasto.fecha,
+        inicioISO,
+        finISO,
+        periodoId
+      )
   );
-  const totalGastosOcasionalesPendientes = gastosOcasionalesPendientes.reduce(
+  const totalGastosPendientes = gastosPendientes.reduce(
     (suma, gasto) => suma + Math.round(Number(gasto.valor) || 0),
     0
   );
@@ -55,7 +59,7 @@ export function calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio) 
   const totalGastos = totalOtrosGastos;
   return {
     otrosGastosPeriodo,
-    totalGastosOcasionalesPendientes,
+    totalGastosPendientes,
     totalOtrosGastos,
     totalGastos,
     gastosPorTipo,

@@ -1,7 +1,9 @@
-import { enRango } from "../calendar.js";
+import { movimientoPerteneceAlRango } from "./common.js";
 
-export function calcularIngresoMetricas(estado, inicioISO, finISO) {
-  const cobrosPeriodo = (estado.cobros || []).filter((pago) => enRango(pago.fecha, inicioISO, finISO));
+export function calcularIngresoMetricas(estado, inicioISO, finISO, periodoId = null) {
+  const cobrosPeriodo = (estado.cobros || []).filter((pago) =>
+    movimientoPerteneceAlRango(pago, pago.fecha, inicioISO, finISO, periodoId)
+  );
   const ingresos = cobrosPeriodo.reduce((suma, pago) => suma + Math.round(pago.monto || 0), 0);
   const pagoMetodoMapear = new Map();
   for (const pago of cobrosPeriodo) {

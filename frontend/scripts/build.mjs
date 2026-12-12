@@ -34,6 +34,12 @@ async function paqueteCss() {
   return minifyCss(parts.join("\n"));
 }
 
+async function paqueteAdminCss() {
+  const cssBase = await paqueteCss();
+  const cssAdmin = await fs.readFile(path.join(ROOT, "assets/css/admin.css"), "utf8");
+  return minifyCss(`${cssBase}\n${cssAdmin}`);
+}
+
 async function collectTemplates() {
   const staticPaths = {
     summary: "templates/views/summary.html",
@@ -214,6 +220,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
+  if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html") return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -253,6 +260,11 @@ async function main() {
   const cssRel = `assets/app.${cssHash}.css`;
   await fs.writeFile(path.join(DIST, cssRel), cssPaquete, "utf8");
 
+  const adminCssPaquete = await paqueteAdminCss();
+  const adminCssHash = hashContenido(adminCssPaquete);
+  const adminCssRel = `assets/admin.${adminCssHash}.css`;
+  await fs.writeFile(path.join(DIST, adminCssRel), adminCssPaquete, "utf8");
+
   const templatesMapear = await collectTemplates();
   const jsPaquete = await paqueteJs("src/main.js", templatesMapear);
   const jsHash = hashContenido(jsPaquete);
@@ -260,6 +272,15 @@ async function main() {
   const jsDistRuta = path.join(DIST, jsRel);
   await fs.writeFile(jsDistRuta, jsPaquete, "utf8");
   execFileSync(process.execPath, ["--check", jsDistRuta], { stdio: "pipe" });
+
+  const adminJsPaquete = await paqueteJs("src/admin.js", {
+    history: templatesMapear.history
+  });
+  const adminJsHash = hashContenido(adminJsPaquete);
+  const adminJsRel = `assets/admin.${adminJsHash}.js`;
+  const adminJsDistRuta = path.join(DIST, adminJsRel);
+  await fs.writeFile(adminJsDistRuta, adminJsPaquete, "utf8");
+  execFileSync(process.execPath, ["--check", adminJsDistRuta], { stdio: "pipe" });
 
   await fs.copyFile(path.join(ROOT, "manifest.webmanifest"), path.join(DIST, "manifest.webmanifest"));
   await fs.copyFile(path.join(ROOT, "assets/icons/icon.svg"), path.join(DIST, "assets/icons/icon.svg"));
@@ -270,6 +291,12 @@ async function main() {
     .replace('<script type="module" src="src/main.js"></script>', `<script defer src="${jsRel}"></script>`);
   await fs.writeFile(path.join(DIST, "index.html"), distIndice, "utf8");
 
+  const adminIndiceOrigen = await fs.readFile(path.join(ROOT, "admin.html"), "utf8");
+  const adminIndice = adminIndiceOrigen
+    .replace('href="/assets/css/admin.css"', `href="/${adminCssRel}"`)
+    .replace('<script type="module" src="/src/admin.js"></script>', `<script defer src="/${adminJsRel}"></script>`);
+  await fs.writeFile(path.join(DIST, "admin.html"), adminIndice, "utf8");
+
   const construirHash = hashContenido(cssHash + jsHash);
   const precacheUrls = [
     "./",
@@ -277,7 +304,9 @@ async function main() {
     "./manifest.webmanifest",
     "./assets/icons/icon.svg",
     `./${cssRel}`,
-    `./${jsRel}`
+    `./${jsRel}`,
+    `./${adminCssRel}`,
+    `./${adminJsRel}`
   ];
   await fs.writeFile(path.join(DIST, "sw.js"), construirProductionServicioWorker(construirHash, precacheUrls), "utf8");
 

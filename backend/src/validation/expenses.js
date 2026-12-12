@@ -1,132 +1,158 @@
-import { verificar, verificarSoloKeys, esSeguroMoneyMonto, esValidoISOFecha } from "./primitives.js";
+import {
+  verificar,
+  verificarSoloKeys,
+  verificarTexto,
+  verificarImporte,
+  esValidoISOFecha
+} from "./primitives.js";
 
-export function validarGastos(payload, recurrenteGastoIds) {
-for (const gasto of payload.otrosGastos) {
-  verificarSoloKeys(
-    gasto,
-    new Set([
-      "id", "frecuencia", "categoria", "tipo", "fecha", "fechaOcurrencia",
-      "fechaPago", "estadoPago", "valor", "obligacionId", "nota"
-    ]),
-    "gastos registrados"
-  );
-  verificar(esValidoISOFecha(gasto.fecha), "Fecha inválida en gasto registrado.");
-  verificar(esSeguroMoneyMonto(gasto.valor) && Number(gasto.valor) > 0, "Todo gasto debe ser mayor a $0 y estar dentro del rango seguro.");
-  if (gasto.obligacionId !== undefined && gasto.obligacionId !== null && gasto.obligacionId !== "") {
-    const obligacion = /^obg_(.+)_(\d{4}-\d{2}-\d{2})$/.exec(gasto.obligacionId);
-    verificar(
-      obligacion &&
-        esValidoISOFecha(obligacion[2]) &&
-        recurrenteGastoIds.has(obligacion[1]),
-      "El vínculo de obligación debe señalar un gasto recurrente existente y una fecha válida."
+const FRECUENCIAS_GASTO = new Set([
+  "Diario", "Semanal", "Quincenal", "Mensual", "Trimestral",
+  "Semestral", "Anual", "Ocasional"
+]);
+const TIPOS_GASTO = new Set(["Trabajo", "Personal", "Sin clasificar"]);
+
+export function validarGastos(payload) {
+  const categoriasPorNombre = new Set();
+  const nombreCategoriaPorClave = new Map();
+  for (const categoria of payload.categoriasGastos) {
+    verificarTexto(categoria.id, "El id de la categoría de gasto", { requerido: true });
+    verificarTexto(categoria.nombre, "El nombre de la categoría de gasto", { requerido: true });
+    verificar(/\p{L}/u.test(categoria.nombre), "El nombre de la categoría de gasto debe incluir letras.");
+    verificar(FRECUENCIAS_GASTO.has(categoria.frecuencia), `Frecuencia inválida en categoría "${categoria.nombre}".`);
+    verificar(TIPOS_GASTO.has(categoria.tipo), `Tipo inválido en categoría "${categoria.nombre}".`);
+    const clave = categoria.nombre.normalize("NFKC").trim().toLocaleLowerCase("es");
+    verificar(!categoriasPorNombre.has(clave), `Hay categorías de gasto con el mismo nombre: ${categoria.nombre}.`);
+    categoriasPorNombre.add(clave);
+    nombreCategoriaPorClave.set(clave, categoria.nombre);
+  }
+
+  const gastosRecurrentesPorId = new Map();
+  for (const gasto of payload.gastosRecurrentes) {
+    verificarSoloKeys(
+      gasto,
+      new Set([
+        "id", "nombre", "descripcion", "categoria", "frecuencia", "intervalo", "valor",
+        "tipoImporte", "fechaInicio", "fechaFin", "estado", "ocurrencias"
+      ]),
+      "gastos programados"
     );
-  }
-  if (gasto.fechaOcurrencia !== undefined) {
-    verificar(esValidoISOFecha(gasto.fechaOcurrencia), "Fecha de ocurrencia inválida en gasto registrado.");
-  }
-  if (gasto.fechaPago !== undefined && gasto.fechaPago !== null && gasto.fechaPago !== "") {
-    verificar(esValidoISOFecha(gasto.fechaPago), "Fecha de pago inválida en gasto registrado.");
-  }
-  if (gasto.estadoPago !== undefined) {
-    verificar(["pagado", "pendiente"].includes(gasto.estadoPago), "Estado de pago inválido en gasto registrado.");
-    if (gasto.estadoPago === "pagado") {
+    verificarTexto(gasto.id, "El id del gasto programado", { requerido: true });
+    verificarTexto(gasto.nombre, `El nombre del gasto programado ${gasto.id}`, { requerido: true });
+    verificar(/\p{L}/u.test(gasto.nombre), `El nombre del gasto programado ${gasto.id} debe incluir letras.`);
+    verificarTexto(gasto.descripcion, `La descripción del gasto programado ${gasto.id}`);
+    verificarTexto(gasto.categoria, `La categoría del gasto programado ${gasto.id}`, { requerido: true });
+    const categoriaNormalizada = gasto.categoria.normalize("NFKC").trim().toLocaleLowerCase("es");
+    verificar(
+      categoriasPorNombre.has(categoriaNormalizada),
+      `La categoría del gasto programado ${gasto.id} no existe.`
+    );
+    verificar(
+      gasto.categoria === nombreCategoriaPorClave.get(categoriaNormalizada),
+      `La categoría del gasto programado ${gasto.id} debe coincidir exactamente con su categoría registrada.`
+    );
+    verificar(
+      ["Diario", "Semanal", "Quincenal", "Mensual", "Trimestral", "Semestral", "Anual"].includes(gasto.frecuencia),
+      `Frecuencia inválida en gasto programado ${gasto.id}.`
+    );
+    verificar(Number.isInteger(gasto.intervalo) && gasto.intervalo >= 1 && gasto.intervalo <= 365,
+      `El intervalo del gasto programado ${gasto.id} debe estar entre 1 y 365.`);
+    verificarImporte(gasto.valor, `El valor programado ${gasto.id}`, { minimo: 1 });
+    verificar(["fijo", "variable"].includes(gasto.tipoImporte), `Tipo de importe inválido en gasto programado ${gasto.id}.`);
+    verificar(esValidoISOFecha(gasto.fechaInicio), `Fecha inicial inválida en gasto programado ${gasto.id}.`);
+    verificar(
+      gasto.fechaFin === null || esValidoISOFecha(gasto.fechaFin),
+      `Fecha final inválida en gasto programado ${gasto.id}.`
+    );
+    verificar(
+      gasto.fechaFin === null || gasto.fechaFin >= gasto.fechaInicio,
+      `La fecha final del gasto programado ${gasto.id} no puede ser anterior a la inicial.`
+    );
+    verificar(["activa", "suspendida", "finalizada"].includes(gasto.estado), `Estado inválido en gasto programado ${gasto.id}.`);
+    verificar(Array.isArray(gasto.ocurrencias), `Las ocurrencias de ${gasto.id} deben ser una lista.`);
+    const fechasOcurrencia = new Set();
+    for (const ocurrencia of gasto.ocurrencias) {
+      verificarSoloKeys(ocurrencia, new Set(["fecha", "gastoId", "omitida"]), `ocurrencias de ${gasto.id}`);
+      verificar(esValidoISOFecha(ocurrencia.fecha), `Fecha de ocurrencia inválida en gasto programado ${gasto.id}.`);
+      verificar(!fechasOcurrencia.has(ocurrencia.fecha), `Ocurrencia duplicada en gasto programado ${gasto.id}.`);
+      fechasOcurrencia.add(ocurrencia.fecha);
+      verificar(typeof ocurrencia.omitida === "boolean", `Indicador de omisión inválido en gasto programado ${gasto.id}.`);
       verificar(
-        esValidoISOFecha(gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha),
-        "Todo gasto pagado debe tener una fecha de pago válida."
+        (ocurrencia.omitida && (ocurrencia.gastoId === null || ocurrencia.gastoId === undefined)) ||
+          (!ocurrencia.omitida && typeof ocurrencia.gastoId === "string" && ocurrencia.gastoId.trim().length > 0),
+        `La ocurrencia ${ocurrencia.fecha} de ${gasto.id} debe estar vinculada a un gasto o marcada como omitida.`
       );
     }
+    gastosRecurrentesPorId.set(gasto.id, gasto);
   }
-}
 
-for (const configuracion of payload.gastosRecurrentes || []) {
-  verificarSoloKeys(
-    configuracion,
-    new Set([
-      "id", "nombre", "descripcion", "categoria", "frecuencia", "valor",
-      "valorEstablecido", "tipoImporte", "fechaInicio", "primeraOcurrencia",
-      "fechaFin", "diaVencimiento", "estado", "historial", "tipo"
-    ]),
-    "gastos recurrentes"
-  );
-  verificar(typeof configuracion.id === "string" && configuracion.id.trim(), "Toda configuración recurrente debe tener id.");
-  verificar(typeof configuracion.nombre === "string" && configuracion.nombre.trim(), "Toda configuración recurrente debe tener nombre.");
-  verificar(esValidoISOFecha(configuracion.fechaInicio), "Fecha de inicio inválida en configuración recurrente.");
-  if (configuracion.descripcion !== undefined) {
-    verificar(typeof configuracion.descripcion === "string" && configuracion.descripcion.length <= 160, "Descripción inválida en configuración recurrente.");
-  }
-  if (configuracion.primeraOcurrencia !== undefined) {
-    verificar(esValidoISOFecha(configuracion.primeraOcurrencia), "Primera ocurrencia inválida en configuración recurrente.");
-    verificar(configuracion.primeraOcurrencia >= configuracion.fechaInicio, "La primera ocurrencia no puede preceder la fecha de inicio.");
-  }
-  if (configuracion.fechaFin !== undefined && configuracion.fechaFin !== null) {
-    verificar(esValidoISOFecha(configuracion.fechaFin), "Fecha final inválida en configuración recurrente.");
-    verificar(configuracion.fechaFin >= (configuracion.primeraOcurrencia || configuracion.fechaInicio), "La fecha final debe ser posterior a la primera ocurrencia.");
-  }
-  verificar(esSeguroMoneyMonto(configuracion.valor) && Number(configuracion.valor) > 0, "El importe recurrente debe ser mayor a $0 y estar dentro del rango seguro.");
-  if (configuracion.diaVencimiento !== undefined && configuracion.diaVencimiento !== null) {
-    verificar(
-      Number.isInteger(Number(configuracion.diaVencimiento)) &&
-        Number(configuracion.diaVencimiento) >= 1 &&
-        Number(configuracion.diaVencimiento) <= 31,
-      "El día de vencimiento debe estar entre 1 y 31."
+  const gastosPorId = new Map(payload.otrosGastos.map((gasto) => [gasto.id, gasto]));
+  for (const gasto of payload.otrosGastos) {
+    verificarSoloKeys(
+      gasto,
+      new Set([
+        "id", "frecuencia", "categoria", "tipo", "fecha", "fechaOcurrencia",
+        "fechaPago", "estadoPago", "valor", "nota", "recurrenteId", "fechaProgramada", "periodoId"
+      ]),
+      "gastos registrados"
     );
-  }
-  if (configuracion.tipoImporte !== undefined) {
-    verificar(["fijo", "variable"].includes(configuracion.tipoImporte), "Tipo de importe recurrente inválido.");
-  }
-  if (configuracion.historial !== undefined) {
-    verificar(
-      Array.isArray(configuracion.historial) &&
-        configuracion.historial.every((entrada) => entrada && typeof entrada === "object" && !Array.isArray(entrada)),
-      "Historial inválido en configuración recurrente."
-    );
-    for (const entrada of configuracion.historial) {
-      verificarSoloKeys(
-        entrada,
-        new Set([
-          "fechaEfectiva", "fechaInicioAnterior", "primeraOcurrenciaAnterior",
-          "fechaFinAnterior", "valorAnterior", "frecuenciaAnterior", "estadoAnterior",
-          "diaVencimientoAnterior", "nombreAnterior", "categoriaAnterior",
-          "descripcionAnterior", "tipoImporteAnterior"
-        ]),
-        "historial de gasto recurrente"
+    if (gasto.id !== undefined) verificarTexto(gasto.id, "El id del gasto", { requerido: true });
+    if (gasto.periodoId !== undefined && gasto.periodoId !== null) {
+      verificarTexto(gasto.periodoId, `El período del gasto ${gasto.id || ""}`, { requerido: true });
+    }
+    if (gasto.categoria !== undefined) verificarTexto(gasto.categoria, "La categoría del gasto", { requerido: true });
+    if (gasto.frecuencia !== undefined) {
+      verificar(FRECUENCIAS_GASTO.has(gasto.frecuencia), `Frecuencia inválida en gasto ${gasto.id || ""}.`);
+    }
+    if (gasto.tipo !== undefined) verificar(TIPOS_GASTO.has(gasto.tipo), `Tipo inválido en gasto ${gasto.id || ""}.`);
+    verificar(esValidoISOFecha(gasto.fecha), "Fecha inválida en gasto registrado.");
+    verificarImporte(gasto.valor, "El valor del gasto", { minimo: 1 });
+    if (gasto.nota !== undefined) verificarTexto(gasto.nota, `Nota del gasto ${gasto.id || ""}`);
+    if (gasto.recurrenteId !== undefined || gasto.fechaProgramada !== undefined) {
+      verificar(
+        typeof gasto.recurrenteId === "string" && gasto.recurrenteId.trim().length > 0 &&
+          esValidoISOFecha(gasto.fechaProgramada),
+        `El vínculo de recurrencia del gasto ${gasto.id || ""} está incompleto.`
       );
-      verificar(esValidoISOFecha(entrada.fechaEfectiva), "Fecha efectiva inválida en historial recurrente.");
-      if (entrada.fechaInicioAnterior !== undefined) {
-        verificar(esValidoISOFecha(entrada.fechaInicioAnterior), "Fecha inicial histórica inválida.");
-      }
-      if (entrada.primeraOcurrenciaAnterior !== undefined) {
-        verificar(esValidoISOFecha(entrada.primeraOcurrenciaAnterior), "Primera ocurrencia histórica inválida.");
-      }
-      if (entrada.fechaFinAnterior !== undefined && entrada.fechaFinAnterior !== null) {
-        verificar(esValidoISOFecha(entrada.fechaFinAnterior), "Fecha final histórica inválida.");
-      }
-      if (entrada.valorAnterior !== undefined) {
-        verificar(esSeguroMoneyMonto(entrada.valorAnterior) && Number(entrada.valorAnterior) > 0, "Importe histórico recurrente inválido.");
-      }
-      if (entrada.frecuenciaAnterior !== undefined) {
+      const recurrente = gastosRecurrentesPorId.get(gasto.recurrenteId);
+      verificar(recurrente, `El gasto ${gasto.id || ""} referencia una programación inexistente.`);
+      verificar(
+        recurrente.ocurrencias.some((ocurrencia) =>
+          ocurrencia.fecha === gasto.fechaProgramada && ocurrencia.gastoId === gasto.id && !ocurrencia.omitida
+        ),
+        `El gasto ${gasto.id || ""} no coincide con una ocurrencia registrada de su programación.`
+      );
+    }
+    if (gasto.fechaOcurrencia !== undefined) {
+      verificar(esValidoISOFecha(gasto.fechaOcurrencia), "Fecha de ocurrencia inválida en gasto registrado.");
+    }
+    if (gasto.fechaPago !== undefined && gasto.fechaPago !== null && gasto.fechaPago !== "") {
+      verificar(esValidoISOFecha(gasto.fechaPago), "Fecha de pago inválida en gasto registrado.");
+    }
+    if (gasto.estadoPago !== undefined) {
+      verificar(["pagado", "pendiente"].includes(gasto.estadoPago), "Estado de pago inválido en gasto registrado.");
+      if (gasto.estadoPago === "pagado") {
         verificar(
-          ["Diario", "Semanal", "Quincenal", "Mensual", "Trimestral", "Semestral", "Anual"].includes(entrada.frecuenciaAnterior),
-          "Frecuencia histórica recurrente inválida."
+          esValidoISOFecha(gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha),
+          "Todo gasto pagado debe tener una fecha de pago válida."
+        );
+      } else {
+        verificar(
+          gasto.fechaPago === undefined || gasto.fechaPago === null || gasto.fechaPago === "",
+          "Un gasto pendiente no puede incluir fecha de pago."
         );
       }
-      if (entrada.estadoAnterior !== undefined) {
-        verificar(["activa", "suspendida", "finalizada"].includes(entrada.estadoAnterior), "Estado histórico recurrente inválido.");
-      }
-      if (entrada.diaVencimientoAnterior !== undefined && entrada.diaVencimientoAnterior !== null) {
+    }
+
+    for (const recurrente of payload.gastosRecurrentes) {
+      for (const ocurrencia of recurrente.ocurrencias) {
+        if (ocurrencia.omitida) continue;
+        const gasto = gastosPorId.get(ocurrencia.gastoId);
         verificar(
-          Number.isInteger(Number(entrada.diaVencimientoAnterior)) &&
-            Number(entrada.diaVencimientoAnterior) >= 1 &&
-            Number(entrada.diaVencimientoAnterior) <= 31,
-          "Día de vencimiento histórico inválido."
+          gasto && gasto.recurrenteId === recurrente.id && gasto.fechaProgramada === ocurrencia.fecha,
+          `La ocurrencia ${ocurrencia.fecha} de ${recurrente.id} debe corresponder a un gasto registrado.`
         );
       }
     }
   }
-  verificar(
-    ["Diario", "Semanal", "Quincenal", "Mensual", "Trimestral", "Semestral", "Anual"].includes(configuracion.frecuencia),
-    "Frecuencia inválida en configuración recurrente."
-  );
-}
-
 }

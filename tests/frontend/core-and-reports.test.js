@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { csvCell } from "../../frontend/src/core/formatters.js";
 import { resolverPeriodoRango } from "../../frontend/src/core/periods.js";
 import { registrarPrecompilado, representarPlantilla } from "../../frontend/src/core/templates.js";
+import { seleccionarOpcionPeriodo } from "../../frontend/src/core/period-config.js";
+import { avanzarPeriodoCerradoSeleccionado } from "../../frontend/src/core/financial-periods.js";
 import { construirFinanceCSV } from "../../frontend/src/domain/reports.js";
 
 test("resolvePeriodRange computes calendar bounds for all periodicities", () => {
@@ -26,6 +28,8 @@ test("resolvePeriodRange computes calendar bounds for all periodicities", () => 
   const quarter = resolverPeriodoRango({ opcion: "3m" }, "2026-11-12");
   assert.equal(quarter.start, "2026-10-01");
   assert.equal(quarter.end, "2026-12-31");
+  assert.equal(quarter.prevStart, "2026-07-01");
+  assert.equal(quarter.nextEnd, "2027-03-31");
 
   const semester = resolverPeriodoRango({ opcion: "6m" }, "2026-08-01");
   assert.equal(semester.start, "2026-07-01");
@@ -34,6 +38,126 @@ test("resolvePeriodRange computes calendar bounds for all periodicities", () => 
   const ano = resolverPeriodoRango({ opcion: "1y" }, "2026-05-05");
   assert.equal(ano.start, "2026-01-01");
   assert.equal(ano.end, "2026-12-31");
+
+  const monthly = resolverPeriodoRango({ opcion: "1m" }, "2026-12-10");
+  assert.equal(monthly.prevStart, "2026-11-01");
+  assert.equal(monthly.nextEnd, "2027-01-31");
+
+  const quincena = resolverPeriodoRango({ opcion: "15d" }, "2026-01-10");
+  assert.equal(quincena.nextStart, "2026-01-16");
+  assert.equal(quincena.nextEnd, "2026-01-31");
+});
+
+test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", () => {
+  const anchoredMonth = resolverPeriodoRango(
+    {
+      opcion: "1m",
+      modoPeriodo: "anclado",
+      intervalo: 1,
+      fechaAncla: "2026-12-10"
+    },
+    "2027-01-10"
+  );
+  assert.equal(anchoredMonth.start, "2027-01-10");
+  assert.equal(anchoredMonth.end, "2027-02-09");
+  assert.equal(anchoredMonth.prevStart, "2026-12-10");
+  assert.equal(anchoredMonth.prevEnd, "2027-01-09");
+
+  const leapCycle = resolverPeriodoRango(
+    {
+      opcion: "1m",
+      modoPeriodo: "anclado",
+      intervalo: 1,
+      fechaAncla: "2024-01-31"
+    },
+    "2024-02-29"
+  );
+  assert.equal(leapCycle.start, "2024-02-29");
+  assert.equal(leapCycle.end, "2024-03-30");
+
+  const earlyYearCycle = resolverPeriodoRango(
+    {
+      opcion: "1m",
+      modoPeriodo: "anclado",
+      intervalo: 1,
+      fechaAncla: "0001-01-31"
+    },
+    "0001-02-01"
+  );
+  assert.equal(earlyYearCycle.start, "0001-01-31");
+  assert.equal(earlyYearCycle.end, "0001-02-27");
+
+  const exactRange = resolverPeriodoRango(
+    {
+      opcion: "1m",
+      modoPeriodo: "rango",
+      customStart: "2026-12-10",
+      customEnd: "2027-01-10"
+    },
+    "2026-12-25"
+  );
+  assert.equal(exactRange.start, "2026-12-10");
+  assert.equal(exactRange.end, "2027-01-10");
+  assert.equal(exactRange.prevStart, "2026-11-08");
+  assert.equal(exactRange.prevEnd, "2026-12-09");
+});
+
+test("per-frequency period settings remain isolated while switching options", () => {
+  const config = {
+    opcion: "1m",
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: null,
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10"
+  };
+  assert.equal(seleccionarOpcionPeriodo(config, "7d"), true);
+  assert.equal(config.modoPeriodo, "calendario");
+  assert.deepEqual(config.ajustesPorPeriodo["1m"], {
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: null,
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10"
+  });
+
+  Object.assign(config, {
+    modoPeriodo: "anclado",
+    intervalo: 2,
+    fechaAncla: "2026-12-10"
+  });
+  assert.equal(seleccionarOpcionPeriodo(config, "1m"), true);
+  assert.equal(config.modoPeriodo, "rango");
+  assert.equal(config.customStart, "2026-12-10");
+  assert.equal(config.customEnd, "2027-01-10");
+  assert.equal(seleccionarOpcionPeriodo(config, "invalid"), false);
+  assert.equal(config.opcion, "1m");
+});
+
+test("selected closed financial periods advance without removing archived movements", () => {
+  const estado = {
+    meta: { hoyISO: "2027-03-03" },
+    config: {
+      selectorGlobal: {
+        opcion: "1m",
+        modoPeriodo: "rango",
+        intervalo: 1,
+        customStart: "2027-02-02",
+        customEnd: "2027-03-02"
+      }
+    },
+    periodosFinancieros: [{
+      id: "period_2027-02-02_2027-03-02",
+      estado: "cerrado"
+    }],
+    cobros: [{ id: "archived-payment", periodoId: "period_2027-02-02_2027-03-02" }]
+  };
+
+  assert.equal(avanzarPeriodoCerradoSeleccionado(estado), true);
+  assert.equal(estado.config.selectorGlobal.customStart, "2027-03-03");
+  assert.equal(estado.config.selectorGlobal.customEnd, "2027-03-31");
+  assert.equal(avanzarPeriodoCerradoSeleccionado(estado), false);
+  assert.equal(estado.cobros[0].periodoId, "period_2027-02-02_2027-03-02");
 });
 
 test("template engine handles nested sections, inverted sections, and auto-escaping", () => {
@@ -75,6 +199,9 @@ test("buildFinanceCsv outputs UTF-8 BOM, summary metrics, and dated movements", 
     gananciaAntesDiezmo: 90000,
     diezmoMonto: 9000,
     diezmoProvisional: 3000,
+    diezmoProvisionalBaseMonto: 30000,
+    diezmoProvisionalInicio: "2026-12-10",
+    diezmoProvisionalFin: "2026-12-31",
     saldoDisponible: 81000,
     saldoEstimado: 78000
   };
@@ -86,6 +213,8 @@ test("buildFinanceCsv outputs UTF-8 BOM, summary metrics, and dated movements", 
   assert.match(csv, /"Diezmo","9000"/);
   assert.match(csv, /"Saldo después del diezmo","81000"/);
   assert.match(csv, /"Diezmo provisional \(estimado, no definitivo\)","3000"/);
+  assert.match(csv, /"Base del diezmo provisional","30000"/);
+  assert.match(csv, /"Intervalo del diezmo provisional","2026-12-10 a 2026-12-31"/);
   assert.match(csv, /"Saldo estimado después del diezmo","78000"/);
   assert.match(csv, /"2026-12-03","Ingreso","Pago de cita","","","Nequi","100000"/);
   assert.match(csv, /"2026-12-05","Gasto","Alimentación","Diario","Personal","","-10000"/);

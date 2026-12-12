@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS citas (
 
 CREATE INDEX IF NOT EXISTS idx_citas_fecha ON citas(fecha);
 CREATE INDEX IF NOT EXISTS idx_citas_paciente ON citas(paciente_id);
+CREATE INDEX IF NOT EXISTS idx_citas_serie ON citas(serie_id);
 
 CREATE TABLE IF NOT EXISTS cita_servicios (
   cita_id TEXT NOT NULL REFERENCES citas(id) ON DELETE CASCADE,
@@ -129,6 +130,11 @@ CREATE TABLE IF NOT EXISTS cita_servicios (
   servicio_id_snapshot TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
   PRIMARY KEY (cita_id, sort_order),
-  UNIQUE (cita_id, servicio_id)
+  CONSTRAINT uq_cita_servicios_snapshot UNIQUE (cita_id, servicio_id_snapshot),
+  CONSTRAINT ck_cita_servicios_snapshot
+    CHECK (servicio_id IS NULL OR servicio_id = servicio_id_snapshot)
 );
+
+CREATE INDEX IF NOT EXISTS idx_paciente_servicios_servicio ON paciente_servicios(servicio_id);
+CREATE INDEX IF NOT EXISTS idx_cita_servicios_servicio ON cita_servicios(servicio_id);
 

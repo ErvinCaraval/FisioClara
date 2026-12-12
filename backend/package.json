@@ -5,6 +5,7 @@
   "description": "Servidor HTTP y base de datos PostgreSQL para FisioClara.",
   "type": "module",
   "scripts": {
+    "prestart": "npm --prefix ../database run schema:generate",
     "start": "node --env-file-if-exists=../database/.env src/server.js",
     "test": "node --env-file-if-exists=../database/.env --test ../tests/backend/*.test.js"
   },

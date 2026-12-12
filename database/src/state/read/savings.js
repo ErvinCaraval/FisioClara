@@ -42,7 +42,11 @@ export function mapearAhorrosEstado({
         ...(elemento.ganancia_neta !== null ? { gananciaNeta: Number(elemento.ganancia_neta) } : {}),
         monto: Number(elemento.monto),
         ...(elemento.ganancia_real !== null ? { gananciaReal: Number(elemento.ganancia_real) } : {}),
-        ...(elemento.configuracion_id ? { configuracionId: elemento.configuracion_id } : {}),
+        ...(elemento.configuracion_version_id
+          ? { configuracionId: elemento.configuracion_version_id }
+          : elemento.configuracion_es_base
+            ? { configuracionId: row.id }
+            : {}),
         ...(elemento.movimientos_cobros !== null || elemento.movimientos_gastos !== null
           ? { movimientos: {
             ...(elemento.movimientos_cobros !== null ? { cobrosCount: elemento.movimientos_cobros } : {}),
@@ -51,7 +55,11 @@ export function mapearAhorrosEstado({
           : {})
       })),
       entregas: (deliveriesPorApartado.get(row.id) || []).map((elemento) => ({
-        id: elemento.id, fecha: isoFecha(elemento.fecha), monto: Number(elemento.monto)
+        id: elemento.id,
+        fecha: isoFecha(elemento.fecha),
+        monto: Number(elemento.monto),
+        ...(elemento.periodo_id ? { periodoId: elemento.periodo_id } : {}),
+        nombreRegla: elemento.nombre_regla_snapshot
       }))
     }))
   };

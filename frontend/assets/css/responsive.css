@@ -464,8 +464,7 @@
 
   .sync-pill,
   .theme-toggle-btn,
-  .logout-button,
-  .change-account-button {
+  .logout-button {
     width: 44px;
     min-width: 44px;
     height: 44px;
@@ -488,19 +487,6 @@
   }
 
   .logout-label {
-    display: none;
-  }
-
-  .change-account-button {
-    display: grid;
-    place-items: center;
-  }
-
-  .change-account-button svg {
-    display: block;
-  }
-
-  .change-account-button span {
     display: none;
   }
 
@@ -1087,8 +1073,7 @@
   }
 
   .sync-pill,
-  .logout-button,
-  .change-account-button {
+  .logout-button {
     width: 40px;
     min-width: 40px;
     height: 44px;

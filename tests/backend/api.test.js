@@ -2,8 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { construirLimpioEstado } from "../../database/src/postgres.js";
+import {
+  construirLimpioEstado as construirEstadoFrontend,
+  normalizarEstado
+} from "../../frontend/src/core/migrations.js";
 import { inicioServidor } from "../../backend/src/server.js";
-import { correoGooglePermitido } from "../../backend/src/auth/google.js";
+import { manejarApiSolicitud } from "../../backend/src/routes/api.js";
 import { validarEstadoPayload } from "../../backend/src/validation.js";
 
 function pruebaServidorOpciones(overrides = {}) {
@@ -13,9 +17,234 @@ function pruebaServidorOpciones(overrides = {}) {
     schema: `test_${randomUUID().replaceAll("-", "")}`,
     dropSchemaOnClose: true,
     authRequired: false,
+    httpsKeyFile: "",
+    httpsCertFile: "",
     ...overrides
   };
 }
+
+test("authenticated API requests resolve the database from the verified session user", async () => {
+  const instantanea = { revision: 3, state: { owner: "user-42" } };
+  let userIdSeleccionado = null;
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+
+  await manejarApiSolicitud({
+    req: { method: "GET", headers: {} },
+    res,
+    url: new URL("https://app.example/api/state"),
+    db: {
+      forUser(userId) {
+        userIdSeleccionado = userId;
+        return { readState: async () => instantanea };
+      }
+    },
+    config: { authRequired: true },
+    auth: {
+      handleRequest: async () => false,
+      getSession: async () => ({ userId: 42 }),
+      validateProtectedRequest: () => true
+    }
+  });
+
+  assert.equal(userIdSeleccionado, 42);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), instantanea);
+});
+
+test("admin user endpoints enforce the administrator role and CSRF before changing access", async () => {
+  const llamadas = [];
+  const auth = {
+    handleRequest: async () => false,
+    getSession: async () => ({ userId: 7, role: "admin" }),
+    validateProtectedRequest: () => true
+  };
+  const db = {
+    listGoogleUsers: async () => [{ id: 8, email: "pending@example.com", status: "pendiente" }],
+    updateGoogleUserAccess: async (...argumentos) => {
+      llamadas.push(argumentos);
+      return { id: argumentos[0], status: argumentos[1] };
+    }
+  };
+  const invoke = async ({ method = "GET", path = "/api/admin/users", body = "", session = { userId: 7, role: "admin" }, valid = true } = {}) => {
+    const res = {
+      writeHead(statusCode, headers) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+      },
+      end(content = "") {
+        this.body = content;
+      }
+    };
+    await manejarApiSolicitud({
+      req: {
+        method,
+        headers: {},
+        async *[Symbol.asyncIterator]() {
+          if (body) yield Buffer.from(body);
+        }
+      },
+      res,
+      url: new URL(`https://app.example${path}`),
+      db,
+      config: { authRequired: true, maxBodyBytes: 1024 },
+      auth: {
+        ...auth,
+        getSession: async () => session,
+        validateProtectedRequest: () => valid
+      }
+    });
+    return res;
+  };
+
+  const denied = await invoke({ session: { userId: 8, role: "usuario" } });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(llamadas.length, 0);
+
+  const listed = await invoke();
+  assert.equal(listed.statusCode, 200);
+  assert.equal(JSON.parse(listed.body).users[0].status, "pendiente");
+
+  const withoutCsrf = await invoke({
+    method: "PATCH",
+    path: "/api/admin/users/8",
+    body: JSON.stringify({ status: "activo" }),
+    valid: false
+  });
+  assert.equal(withoutCsrf.statusCode, 403);
+  assert.equal(llamadas.length, 0);
+
+  const approved = await invoke({
+    method: "PATCH",
+    path: "/api/admin/users/8",
+    body: JSON.stringify({ status: "activo" })
+  });
+  assert.equal(approved.statusCode, 200);
+  assert.deepEqual(llamadas, [[8, "activo", 7]]);
+});
+
+test("admin financial history reads only movement data from the selected tenant", async () => {
+  const llamadas = [];
+  const history = {
+    periodosFinancieros: [{ id: "period-1", estado: "cerrado" }],
+    cobros: [{ id: "payment-1", periodoId: "period-1" }],
+    otrosGastos: [],
+    apartados: []
+  };
+  const db = {
+    getGoogleUserById: async (id) => ({
+      id,
+      email: `user-${id}@example.com`,
+      name: `User ${id}`,
+      status: id === 9 ? "pendiente" : "activo",
+      createdAt: "2026-01-01T00:00:00.000Z"
+    }),
+    logAdminAccess: async (input) => llamadas.push(["audit", input]),
+    forUser: (id) => ({
+      readFinancialHistory: async () => {
+        llamadas.push(["read-history", id]);
+        return history;
+      }
+    })
+  };
+  const invoke = async (path) => {
+    const res = {
+      writeHead(statusCode, headers) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+      },
+      end(body = "") {
+        this.body = body;
+      }
+    };
+    await manejarApiSolicitud({
+      req: { method: "GET", headers: {} },
+      res,
+      url: new URL(`https://app.example${path}`),
+      db,
+      config: { authRequired: true },
+      auth: {
+        handleRequest: async () => false,
+        getSession: async () => ({ userId: 7, role: "admin" }),
+        validateProtectedRequest: () => true
+      }
+    });
+    return res;
+  };
+
+  const data = await invoke("/api/admin/users/8/financial-history");
+  assert.equal(data.statusCode, 200);
+  assert.deepEqual(JSON.parse(data.body), { hasData: true, state: history });
+  assert.deepEqual(llamadas, [
+    ["audit", { adminId: 7, userId: 8, action: "consultar_datos" }],
+    ["read-history", 8]
+  ]);
+
+  llamadas.length = 0;
+  const pending = await invoke("/api/admin/users/9/financial-history");
+  assert.equal(pending.statusCode, 200);
+  assert.deepEqual(JSON.parse(pending.body), { hasData: false, state: null });
+  assert.deepEqual(llamadas, []);
+
+  for (const endpoint of ["data", "activity", "access-history"]) {
+    const retired = await invoke(`/api/admin/users/8/${endpoint}`);
+    assert.equal(retired.statusCode, 404);
+  }
+});
+
+test("admin account deletion delegates the selected user and administrator to the database", async () => {
+  const llamadas = [];
+  const db = {
+    deleteGoogleUser: async (userId, adminId) => {
+      llamadas.push([userId, adminId]);
+      return userId === 8 ? { id: userId, deleted: true } : null;
+    }
+  };
+  const invoke = async ({ userId = 8, session = { userId: 7, role: "admin" }, valid = true } = {}) => {
+    const res = {
+      writeHead(statusCode, headers) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+      },
+      end(body = "") {
+        this.body = body;
+      }
+    };
+    await manejarApiSolicitud({
+      req: { method: "DELETE", headers: {} },
+      res,
+      url: new URL(`https://app.example/api/admin/users/${userId}`),
+      db,
+      config: { authRequired: true },
+      auth: {
+        handleRequest: async () => false,
+        getSession: async () => session,
+        validateProtectedRequest: () => valid
+      }
+    });
+    return res;
+  };
+
+  const deniedRole = await invoke({ session: { userId: 8, role: "usuario" } });
+  assert.equal(deniedRole.statusCode, 403);
+  const deniedCsrf = await invoke({ valid: false });
+  assert.equal(deniedCsrf.statusCode, 403);
+  assert.deepEqual(llamadas, []);
+
+  const deleted = await invoke();
+  assert.equal(deleted.statusCode, 200);
+  assert.deepEqual(JSON.parse(deleted.body), { deleted: true });
+  const missing = await invoke({ userId: 9 });
+  assert.equal(missing.statusCode, 404);
+  assert.deepEqual(llamadas, [[8, 7], [9, 7]]);
+});
 
 test("backend API persists state in PostgreSQL, validates business rules, and enforces revision checks", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
@@ -33,9 +262,47 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
     assert.equal(inicial.revision, 1);
     assert.equal(inicial.isEmpty, true);
     assert.deepEqual(inicial.state.categoriasGastos, []);
+    assert.deepEqual(
+      normalizarEstado(inicial.state, inicial.state.meta.hoyISO).state,
+      construirEstadoFrontend(inicial.state.meta.hoyISO)
+    );
 
     // Guardar paciente, cita, cobro y gasto categorizado
     const siguienteEstado = structuredClone(inicial.state);
+    Object.assign(siguienteEstado.config.selectorGlobal, {
+      opcion: "1m",
+      fechaReferencia: "2026-12-25",
+      modoPeriodo: "anclado",
+      intervalo: 1,
+      fechaAncla: "2026-12-10",
+      customStart: null,
+      customEnd: null
+    });
+    siguienteEstado.config.selectorGlobal.ajustesPorPeriodo = {
+      "1m": {
+        modoPeriodo: "anclado",
+        intervalo: 1,
+        fechaAncla: "2026-12-10",
+        customStart: null,
+        customEnd: null
+      },
+      "7d": {
+        modoPeriodo: "rango",
+        intervalo: 1,
+        fechaAncla: null,
+        customStart: "2026-12-10",
+        customEnd: "2026-12-16"
+      }
+    };
+    siguienteEstado.config.periodicidades.ingresos.ajustesPorPeriodo = {
+      "1y": {
+        modoPeriodo: "anclado",
+        intervalo: 2,
+        fechaAncla: "2026-01-01",
+        customStart: null,
+        customEnd: null
+      }
+    };
     siguienteEstado.pacientes.push({
       id: "pac_1",
       nombre: "Laura Pérez",
@@ -102,32 +369,6 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
       valor: 5000,
       nota: "Reparación"
     });
-    siguienteEstado.gastosRecurrentes.push({
-      id: "rec_eps",
-      nombre: "EPS",
-      descripcion: "Aporte de salud variable",
-      categoria: "Salud",
-      frecuencia: "Mensual",
-      valor: 500000,
-      tipoImporte: "variable",
-      fechaInicio: "2026-12-31",
-      primeraOcurrencia: "2026-12-31",
-      estado: "activa",
-      historial: [{
-        fechaEfectiva: "2026-02-01",
-        fechaInicioAnterior: "2026-01-01",
-        primeraOcurrenciaAnterior: "2026-01-01",
-        fechaFinAnterior: "2026-01-31",
-        nombreAnterior: "EPS anterior",
-        categoriaAnterior: "Salud",
-        descripcionAnterior: "",
-        valorAnterior: 450000,
-        frecuenciaAnterior: "Mensual",
-        estadoAnterior: "suspendida",
-        diaVencimientoAnterior: 31,
-        tipoImporteAnterior: "fijo"
-      }]
-    });
     const diezmoRegla = siguienteEstado.apartados.find((elemento) => elemento.id === "apa_diezmo");
     diezmoRegla.fechaInicio = "2026-12-01";
     diezmoRegla.primeraAplicacion = "2026-12-01";
@@ -168,10 +409,13 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
     assert.equal(guardado.state.otrosGastos[0].fechaOcurrencia, "2026-12-01");
     assert.equal(guardado.state.otrosGastos[0].fechaPago, "2026-12-05");
     assert.equal(guardado.state.otrosGastos[0].estadoPago, "pagado");
-    assert.equal(guardado.state.gastosRecurrentes[0].tipoImporte, "variable");
-    assert.equal(guardado.state.gastosRecurrentes[0].descripcion, "Aporte de salud variable");
-    assert.equal(guardado.state.gastosRecurrentes[0].primeraOcurrencia, "2026-12-31");
-    assert.deepEqual(guardado.state.gastosRecurrentes[0].historial, siguienteEstado.gastosRecurrentes[0].historial);
+    assert.equal(guardado.state.config.selectorGlobal.modoPeriodo, "anclado");
+    assert.equal(guardado.state.config.selectorGlobal.fechaAncla, "2026-12-10");
+    assert.deepEqual(guardado.state.config.selectorGlobal.ajustesPorPeriodo, siguienteEstado.config.selectorGlobal.ajustesPorPeriodo);
+    assert.deepEqual(
+      guardado.state.config.periodicidades.ingresos.ajustesPorPeriodo,
+      siguienteEstado.config.periodicidades.ingresos.ajustesPorPeriodo
+    );
     assert.deepEqual(
       guardado.state.apartados.find((elemento) => elemento.id === "apa_diezmo").configuraciones,
       diezmoRegla.configuraciones
@@ -186,24 +430,37 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
     assert.equal(metricas.totalGastos, 5000);
     assert.equal(metricas.gananciaAntesDiezmo, 75000);
     assert.equal(metricas.diezmoProvisional, 7500);
+    assert.equal(metricas.diezmoProvisionalBaseMonto, 75000);
+    assert.equal(metricas.diezmoProvisionalInicio, "2026-12-01");
+    assert.equal(metricas.diezmoProvisionalFin, "2026-12-31");
     assert.equal(metricas.diezmoMonto, 0);
     assert.equal(metricas.saldoDisponible, 75000);
     assert.equal(metricas.saldoEstimado, 67500);
     assert.equal(metricas.apartadosDetalle[0].baseMonto, 67500);
     assert.equal(metricas.apartadosDetalle[0].debia, 6750);
     assert.equal(metricas.ingresosProyectados, 80000);
-    assert.equal(metricas.gastosProyectados, 505000);
-    assert.equal(metricas.resultadoProyectado, -425000);
+    assert.equal(metricas.gastosProyectados, 5000);
+    assert.equal(metricas.resultadoProyectado, 75000);
 
     const mensualMetricasRes = await fetch(`${aplicacion.url}/api/metrics?start=2026-12-01&end=2026-12-31&period=1m`);
     assert.equal(mensualMetricasRes.status, 200);
     const mensualMetricas = (await mensualMetricasRes.json()).metrics;
     assert.equal(mensualMetricas.activeFrequency, "Mensual");
     assert.equal(mensualMetricas.totalGastos, 5000);
-    assert.equal(mensualMetricas.totalObligaciones, 500000);
+    assert.equal(mensualMetricas.totalGastosPendientes, 0);
     assert.equal(mensualMetricas.diezmoProvisional, 7500);
     assert.equal(mensualMetricas.saldoDisponible, 75000);
     assert.equal(mensualMetricas.saldoEstimado, 67500);
+
+    const rangoResuelto = await fetch(
+      `${aplicacion.url}/api/metrics?start=2026-12-10&end=2027-01-09&period=1m`
+    );
+    assert.equal(rangoResuelto.status, 200);
+    assert.equal("range" in await rangoResuelto.json(), false);
+    const rangoSinResolver = await fetch(
+      `${aplicacion.url}/api/metrics?periodConfig=%7B%22opcion%22%3A%221m%22%7D&reference=2026-12-25`
+    );
+    assert.equal(rangoSinResolver.status, 400);
 
     const pagadoCriterio = await fetch(`${aplicacion.url}/api/metrics?start=2026-12-01&end=2026-12-01`);
     const ocurrenciaCriterio = await fetch(`${aplicacion.url}/api/metrics?start=2026-12-01&end=2026-12-01&basis=ocurrencia`);
@@ -282,6 +539,94 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
 
 });
 
+test("savings contributions retain their closed-period association and survive period deletion", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+
+  try {
+    const inicialRes = await fetch(`${aplicacion.url}/api/state`);
+    const inicial = await inicialRes.json();
+    const estado = structuredClone(inicial.state);
+    const periodId = "period_2027-03-03_2027-04-02";
+    estado.periodosFinancieros.push({
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Personalizado · 3 mar–2 abr 2027",
+      inicio: "2027-03-03",
+      fin: "2027-04-02",
+      estado: "cerrado",
+      cerradoEn: "2027-04-03T00:00:00.000Z"
+    });
+    estado.apartados.push({
+      id: "apa_ahorro",
+      nombre: "Ahorro para equipo de terapia",
+      tipo: "porcentaje",
+      valor: 20,
+      base: "d",
+      destino: "Cuenta de ahorro",
+      frecuencia: "Mensual",
+      fechaInicio: "2027-03-03",
+      primeraAplicacion: "2027-03-03",
+      fechaFin: null,
+      estado: "activa",
+      configuraciones: [],
+      deducciones: [],
+      entregas: [{
+        id: "ent_ahorro",
+        fecha: "2027-04-02",
+        monto: 27000,
+        periodoId: periodId
+      }]
+    });
+
+    const guardarRes = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(guardarRes.status, 200);
+    const guardado = await guardarRes.json();
+    const aporteGuardado = guardado.state.apartados
+      .find((apartado) => apartado.id === "apa_ahorro")
+      .entregas[0];
+    assert.equal(aporteGuardado.periodoId, periodId);
+    assert.equal(aporteGuardado.nombreRegla, "Ahorro para equipo de terapia");
+
+    const eliminarAporte = structuredClone(guardado.state);
+    eliminarAporte.apartados.find((apartado) => apartado.id === "apa_ahorro").entregas = [];
+    const respuestaEliminarAporte = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: eliminarAporte, expectedRevision: guardado.revision })
+    });
+    assert.equal(respuestaEliminarAporte.status, 409);
+
+    const eliminarRegla = structuredClone(guardado.state);
+    eliminarRegla.apartados = eliminarRegla.apartados.filter((apartado) => apartado.id !== "apa_ahorro");
+    const respuestaEliminarRegla = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: eliminarRegla, expectedRevision: guardado.revision })
+    });
+    assert.equal(respuestaEliminarRegla.status, 409);
+
+    const eliminarRes = await fetch(`${aplicacion.url}/api/periods/closed/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [periodId], expectedRevision: guardado.revision })
+    });
+    assert.equal(eliminarRes.status, 200);
+    const eliminado = await eliminarRes.json();
+    const aporteConservado = eliminado.state.apartados
+      .find((apartado) => apartado.id === "apa_ahorro")
+      .entregas[0];
+    assert.equal(aporteConservado.periodoId, undefined);
+    assert.equal(aporteConservado.nombreRegla, "Ahorro para equipo de terapia");
+    assert.deepEqual(eliminado.state.periodosFinancieros, []);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("Google authentication is required by default and private API data stays blocked without a session", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones({
     authRequired: true,
@@ -299,6 +644,8 @@ test("Google authentication is required by default and private API data stays bl
       configured: false,
       email: null,
       name: null,
+      userId: null,
+      role: null,
       csrfToken: null
     });
 
@@ -311,64 +658,110 @@ test("Google authentication is required by default and private API data stays bl
 
     const tokenNoAutorizado = "sesion-no-autorizada-" + "x".repeat(40);
     const tokenHashNoAutorizado = createHash("sha256").update(tokenNoAutorizado).digest("hex");
-    await aplicacion.db.createAuthSession({
-      tokenHash: tokenHashNoAutorizado,
-      csrfToken: "csrf-no-autorizado",
-      email: "otra@example.com",
-      name: "Otra cuenta",
-      expiresAt: new Date(Date.now() + 60_000)
-    });
+    const idPestanaNoAutorizada = "n".repeat(32);
+    await assert.rejects(
+      aplicacion.db.createAuthSession({
+        tokenHash: tokenHashNoAutorizado,
+        csrfToken: "c".repeat(43),
+        userId: 2,
+        name: "Otra cuenta",
+        expiresAt: new Date(Date.now() + 60_000),
+        tabIdHash: createHash("sha256").update(idPestanaNoAutorizada).digest("hex")
+      }),
+      (error) => error.statusCode === 403
+    );
     const sesionNoAutorizada = await fetch(`${aplicacion.url}/api/auth/session`, {
-      headers: { Cookie: `fisioclara-session=${tokenNoAutorizado}` }
+      headers: {
+        Cookie: `fisioclara-session=${tokenNoAutorizado}`,
+        "X-Fisioclara-Tab-ID": idPestanaNoAutorizada
+      }
     });
     assert.equal((await sesionNoAutorizada.json()).authenticated, false);
-    assert.equal(await aplicacion.db.getAuthSession(tokenHashNoAutorizado), null);
+    assert.equal(await aplicacion.db.getAuthSession(
+      tokenHashNoAutorizado,
+      createHash("sha256").update(idPestanaNoAutorizada).digest("hex")
+    ), null);
 
     const tokenSesion = "sesion-de-prueba-" + "x".repeat(40);
     const tokenHash = createHash("sha256").update(tokenSesion).digest("hex");
-    const csrfToken = "token-csrf-de-prueba";
+    const csrfToken = "d".repeat(43);
+    const idPestanaActiva = "a".repeat(32);
+    const idPestanaSecundaria = "b".repeat(32);
+    const idPestanaHash = createHash("sha256").update(idPestanaActiva).digest("hex");
     await aplicacion.db.createAuthSession({
       tokenHash,
       csrfToken,
-      email: "titular@example.com",
+      userId: 1,
       name: "Titular",
-      expiresAt: new Date(Date.now() + 60_000)
+      expiresAt: new Date(Date.now() + 60_000),
+      tabIdHash: idPestanaHash
     });
 
     const cookie = `fisioclara-session=${tokenSesion}`;
     const sesionAutenticada = await fetch(`${aplicacion.url}/api/auth/session`, {
-      headers: { Cookie: cookie }
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaActiva }
     });
     const sesion = await sesionAutenticada.json();
     assert.equal(sesion.authenticated, true);
     assert.equal(sesion.email, "titular@example.com");
+    assert.equal(sesion.userId, 1);
     assert.equal(sesion.csrfToken, csrfToken);
 
     const estadoAutenticado = await fetch(`${aplicacion.url}/api/state`, {
-      headers: { Cookie: cookie }
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaActiva }
     });
     assert.equal(estadoAutenticado.status, 200);
 
+    const sesionOtraPestana = await fetch(`${aplicacion.url}/api/auth/session`, {
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaSecundaria }
+    });
+    assert.equal((await sesionOtraPestana.json()).authenticated, false);
+    const estadoOtraPestana = await fetch(`${aplicacion.url}/api/state`, {
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaSecundaria }
+    });
+    assert.equal(estadoOtraPestana.status, 401);
+    const cierreOtraPestana = await fetch(`${aplicacion.url}/api/auth/logout`, {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        "X-Fisioclara-Tab-ID": idPestanaSecundaria,
+        "X-CSRF-Token": csrfToken
+      }
+    });
+    assert.equal(cierreOtraPestana.status, 401);
+    const sesionTabPrincipalTrasIntento = await fetch(`${aplicacion.url}/api/auth/session`, {
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaActiva }
+    });
+    assert.equal((await sesionTabPrincipalTrasIntento.json()).authenticated, true);
+
     const escrituraSinCsrf = await fetch(`${aplicacion.url}/api/state`, {
       method: "PUT",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      headers: {
+        Cookie: cookie,
+        "X-Fisioclara-Tab-ID": idPestanaActiva,
+        "Content-Type": "application/json"
+      },
       body: "{}"
     });
     assert.equal(escrituraSinCsrf.status, 403);
 
     const logoutSinCsrf = await fetch(`${aplicacion.url}/api/auth/logout`, {
       method: "POST",
-      headers: { Cookie: cookie }
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaActiva }
     });
     assert.equal(logoutSinCsrf.status, 403);
 
     const logout = await fetch(`${aplicacion.url}/api/auth/logout`, {
       method: "POST",
-      headers: { Cookie: cookie, "X-CSRF-Token": csrfToken }
+      headers: {
+        Cookie: cookie,
+        "X-Fisioclara-Tab-ID": idPestanaActiva,
+        "X-CSRF-Token": csrfToken
+      }
     });
     assert.equal(logout.status, 204);
     const estadoTrasLogout = await fetch(`${aplicacion.url}/api/state`, {
-      headers: { Cookie: cookie }
+      headers: { Cookie: cookie, "X-Fisioclara-Tab-ID": idPestanaActiva }
     });
     assert.equal(estadoTrasLogout.status, 401);
   } finally {
@@ -376,24 +769,103 @@ test("Google authentication is required by default and private API data stays bl
   }
 });
 
+test("authenticated Google users read and write only their own PostgreSQL tenant", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones({
+    authRequired: true,
+    allowedGoogleEmail: "titular@example.com"
+  }));
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+
+  try {
+    const usuarioA = await aplicacion.db.findOrCreateGoogleUser({
+      googleSub: "google-sub-user-a",
+      email: "usuario-a@example.com",
+      name: "Usuario A",
+      bootstrapAdmin: true
+    });
+    const usuarioB = await aplicacion.db.findOrCreateGoogleUser({
+      googleSub: "google-sub-user-b",
+      email: "usuario-b@example.com",
+      name: "Usuario B"
+    });
+    await aplicacion.db.updateGoogleUserAccess(usuarioB.id, "activo", usuarioA.id);
+    await Promise.all([
+      aplicacion.db.ensureUserState(usuarioA.id),
+      aplicacion.db.ensureUserState(usuarioB.id)
+    ]);
+
+    const crearCredenciales = async (usuarioId, sufijo) => {
+      const token = `sesion-${sufijo}-` + "x".repeat(40);
+      const tabId = sufijo.repeat(32);
+      const csrfToken = sufijo.repeat(43);
+      await aplicacion.db.createAuthSession({
+        tokenHash: hash(token),
+        csrfToken,
+        userId: usuarioId,
+        name: `Usuario ${sufijo.toUpperCase()}`,
+        expiresAt: new Date(Date.now() + 60_000),
+        tabIdHash: hash(tabId)
+      });
+      return {
+        Cookie: `fisioclara-session=${token}`,
+        "X-Fisioclara-Tab-ID": tabId,
+        "X-CSRF-Token": csrfToken
+      };
+    };
+    const credencialesA = await crearCredenciales(usuarioA.id, "a");
+    const credencialesB = await crearCredenciales(usuarioB.id, "b");
+    const estadoInicialA = await (await fetch(`${aplicacion.url}/api/state`, {
+      headers: credencialesA
+    })).json();
+    const estadoInicialB = await (await fetch(`${aplicacion.url}/api/state`, {
+      headers: credencialesB
+    })).json();
+
+    const actualizadoA = structuredClone(estadoInicialA.state);
+    actualizadoA.servicios[0].nombre = "Servicio privado de A";
+    const escrituraA = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { ...credencialesA, "Content-Type": "application/json" },
+      body: JSON.stringify({ state: actualizadoA, expectedRevision: estadoInicialA.revision })
+    });
+    assert.equal(escrituraA.status, 200);
+
+    const estadoFinalA = await (await fetch(`${aplicacion.url}/api/state`, {
+      headers: credencialesA
+    })).json();
+    const estadoFinalB = await (await fetch(`${aplicacion.url}/api/state`, {
+      headers: credencialesB
+    })).json();
+    assert.equal(estadoFinalA.state.servicios[0].nombre, "Servicio privado de A");
+    assert.equal(estadoFinalB.state.servicios[0].nombre, estadoInicialB.state.servicios[0].nombre);
+    assert.equal(estadoFinalB.revision, estadoInicialB.revision);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("Google login uses one-time state, PKCE, and only identity scopes", async () => {
-  const correosAutorizados = "titular@example.com, otra@example.com";
-  assert.equal(correoGooglePermitido("OTRA@example.com", correosAutorizados), true);
-  assert.equal(correoGooglePermitido("no-autorizada@example.com", correosAutorizados), false);
+  const idPestana = "p".repeat(32);
 
   const aplicacion = await inicioServidor(pruebaServidorOpciones({
     authRequired: true,
     googleClientId: "test-client-id.apps.googleusercontent.com",
     googleClientSecret: "test-client-secret",
     googleRedirectUri: "http://localhost:4175/api/auth/google/callback",
-    allowedGoogleEmail: correosAutorizados
+    allowedGoogleEmail: "",
+    adminGoogleEmail: "admin@example.com"
   }));
 
   try {
     const sesion = await fetch(`${aplicacion.url}/api/auth/session`);
     assert.equal((await sesion.json()).configured, true);
 
-    const respuesta = await fetch(`${aplicacion.url}/api/auth/google`, { redirect: "manual" });
+    const sinIdPestana = await fetch(`${aplicacion.url}/api/auth/google`, { redirect: "manual" });
+    assert.equal(sinIdPestana.status, 400);
+    const respuesta = await fetch(
+      `${aplicacion.url}/api/auth/google?tabId=${idPestana}`,
+      { redirect: "manual" }
+    );
     assert.equal(respuesta.status, 302);
     const destinoGoogle = new URL(respuesta.headers.get("location"));
     assert.equal(destinoGoogle.origin, "https://accounts.google.com");
@@ -415,7 +887,10 @@ test("Google login uses one-time state, PKCE, and only identity scopes", async (
     assert.equal(callbackSinCookie.status, 303);
     assert.match(callbackSinCookie.headers.get("location"), /auth=error/);
 
-    const nuevoLogin = await fetch(`${aplicacion.url}/api/auth/google`, { redirect: "manual" });
+    const nuevoLogin = await fetch(
+      `${aplicacion.url}/api/auth/google?returnTo=%2Fagenda&tabId=${idPestana}`,
+      { redirect: "manual" }
+    );
     const nuevoDestino = new URL(nuevoLogin.headers.get("location"));
     const nuevoEstado = nuevoDestino.searchParams.get("state");
     const nuevaCookie = nuevoLogin.headers.get("set-cookie").split(";")[0];
@@ -424,7 +899,20 @@ test("Google login uses one-time state, PKCE, and only identity scopes", async (
       { headers: { Cookie: nuevaCookie }, redirect: "manual" }
     );
     assert.equal(callbackCancelado.status, 303);
-    assert.match(callbackCancelado.headers.get("location"), /auth=cancelled/);
+    assert.equal(callbackCancelado.headers.get("location"), "/agenda?auth=cancelled");
+
+    const loginNoConfiable = await fetch(
+      `${aplicacion.url}/api/auth/google?returnTo=https%3A%2F%2Fexample.com&tabId=${idPestana}`,
+      { redirect: "manual" }
+    );
+    const destinoNoConfiable = new URL(loginNoConfiable.headers.get("location"));
+    const estadoNoConfiable = destinoNoConfiable.searchParams.get("state");
+    const cookieNoConfiable = loginNoConfiable.headers.get("set-cookie").split(";")[0];
+    const callbackNoConfiable = await fetch(
+      `${aplicacion.url}/api/auth/google/callback?state=${encodeURIComponent(estadoNoConfiable)}&error=access_denied`,
+      { headers: { Cookie: cookieNoConfiable }, redirect: "manual" }
+    );
+    assert.equal(callbackNoConfiable.headers.get("location"), "/?auth=cancelled");
   } finally {
     await aplicacion.close();
   }
@@ -528,8 +1016,7 @@ test("PostgreSQL preserves payment and service snapshots when appointments or se
     });
     estado.cobros.push({
       id: "history_payment",
-      citaId: null,
-      asignaciones: [{ citaId: "history_appointment", monto: 80000 }],
+      citaId: "history_appointment",
       fecha: "2026-12-05",
       monto: 80000,
       medio: "Efectivo",
@@ -564,40 +1051,86 @@ test("PostgreSQL preserves payment and service snapshots when appointments or se
     });
     assert.equal(sinCita.status, 200);
     const finalEstado = (await sinCita.json()).state;
-    assert.equal(finalEstado.cobros[0].citaId, null);
-    assert.equal(finalEstado.cobros[0].asignaciones[0].citaId, "history_appointment");
-    assert.equal(finalEstado.cobros[0].asignaciones[0].monto, 80000);
+    assert.equal(finalEstado.cobros[0].citaId, "history_appointment");
   } finally {
     await aplicacion.close();
   }
 });
 
-test("PostgreSQL stores obligation payments as recurring expense and occurrence date", async () => {
+test("PostgreSQL persists a recurring schedule and materializes its due expense once", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
   try {
     const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
     const estado = structuredClone(inicial.state);
-    estado.gastosRecurrentes.push({
-      id: "rec_obligation_test",
-      nombre: "Arriendo",
-      categoria: "Hogar",
+    const hoy = estado.meta.hoyISO;
+    estado.categoriasGastos.push({
+      id: "category_recurring_test",
+      nombre: "Arriendo programado",
       frecuencia: "Mensual",
-      valor: 100000,
-      fechaInicio: "2026-01-01",
-      primeraOcurrencia: "2026-01-01",
-      estado: "activa"
+      tipo: "Trabajo"
     });
-    estado.otrosGastos.push({
-      id: "expense_obligation_test",
+    estado.gastosRecurrentes.push({
+      id: "recurring_rent_test",
+      nombre: "Arriendo",
+      descripcion: "Consultorio",
+      categoria: "Arriendo programado",
       frecuencia: "Mensual",
+      intervalo: 1,
+      valor: 250000,
+      tipoImporte: "fijo",
+      fechaInicio: hoy,
+      fechaFin: hoy,
+      estado: "activa",
+      ocurrencias: []
+    });
+
+    const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(respuesta.status, 200);
+    const guardado = await respuesta.json();
+    assert.equal(guardado.state.gastosRecurrentes[0].ocurrencias.length, 1);
+    assert.equal(guardado.state.otrosGastos.length, 1);
+    assert.deepEqual(guardado.state.otrosGastos[0], {
+      id: guardado.state.gastosRecurrentes[0].ocurrencias[0].gastoId,
+      frecuencia: "Mensual",
+      categoria: "Arriendo programado",
+      tipo: "Trabajo",
+      fecha: hoy,
+      fechaOcurrencia: hoy,
+      estadoPago: "pendiente",
+      valor: 250000,
+      nota: "Consultorio",
+      recurrenteId: "recurring_rent_test",
+      fechaProgramada: hoy
+    });
+
+    const repetido = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    assert.equal(repetido.state.otrosGastos.length, 1);
+    const metricas = await (await fetch(`${aplicacion.url}/api/metrics?start=${hoy}&end=${hoy}`)).json();
+    assert.equal(metricas.metrics.totalGastos, 0);
+    assert.equal(metricas.metrics.totalGastosPendientes, 250000);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("PostgreSQL stores ordinary pending expenses without projected obligations", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    estado.otrosGastos.push({
+      id: "expense_pending_test",
+      frecuencia: "Ocasional",
       categoria: "Hogar",
       tipo: "Personal",
       fecha: "2026-03-01",
       fechaOcurrencia: "2026-03-01",
-      fechaPago: "2026-03-01",
-      estadoPago: "pagado",
+      estadoPago: "pendiente",
       valor: 100000,
-      obligacionId: "obg_rec_obligation_test_2026-03-01",
       nota: ""
     });
 
@@ -608,7 +1141,9 @@ test("PostgreSQL stores obligation payments as recurring expense and occurrence 
     });
     assert.equal(respuesta.status, 200);
     const guardado = await respuesta.json();
-    assert.equal(guardado.state.otrosGastos[0].obligacionId, "obg_rec_obligation_test_2026-03-01");
+    assert.equal(guardado.state.otrosGastos[0].estadoPago, "pendiente");
+    assert.equal(guardado.state.otrosGastos[0].valor, 100000);
+    assert.deepEqual(guardado.state.gastosRecurrentes, []);
   } finally {
     await aplicacion.close();
   }
@@ -631,6 +1166,16 @@ test("backend enforces access key when configured and serves frontend assets saf
     const htmlRes = await fetch(`${aplicacion.url}/`);
     assert.equal(htmlRes.status, 200);
     assert.match(await htmlRes.text(), /FisioClara/);
+
+    for (const ruta of ["/resumen", "/agenda", "/dinero"]) {
+      const rutaRes = await fetch(`${aplicacion.url}${ruta}`);
+      assert.equal(rutaRes.status, 200);
+      assert.match(rutaRes.headers.get("content-type"), /text\/html/);
+      assert.match(await rutaRes.text(), /FisioClara/);
+    }
+
+    const assetNoEncontrado = await fetch(`${aplicacion.url}/assets/no-encontrado.js`);
+    assert.equal(assetNoEncontrado.status, 404);
 
     const recorrido = await fetch(`${aplicacion.url}/../backend/src/server.js`);
     assert.ok(recorrido.status === 403 || recorrido.status === 404);
@@ -769,6 +1314,320 @@ test("buildCleanState initializes valid 10% tithe rule", () => {
   assert.equal(limpio.apartados[0].valor, 10);
 });
 
+test("financial periods retain explicitly assigned movements and protect closed records", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const periodoId = "period_2026-01-01_2026-01-31";
+    estado.periodosFinancieros.push({
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "abierto",
+      cerradoEn: null
+    });
+    estado.cobros.push({
+      id: "cob_periodo",
+      fecha: "2027-03-05",
+      monto: 250000,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "",
+      esDevolucion: false,
+      periodoId
+    });
+
+    const guardado = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(guardado.status, 200);
+    let instantanea = await guardado.json();
+    assert.equal(instantanea.state.cobros[0].periodoId, periodoId);
+
+    const metricasRes = await fetch(
+      `${aplicacion.url}/api/metrics?start=2026-01-01&end=2026-01-31`
+    );
+    assert.equal(metricasRes.status, 200);
+    assert.equal((await metricasRes.json()).metrics.ingresos, 250000);
+
+    const cerrado = structuredClone(instantanea.state);
+    cerrado.periodosFinancieros[0].estado = "cerrado";
+    cerrado.periodosFinancieros[0].cerradoEn = "2026-02-01T00:00:00.000Z";
+    const respuestaCierre = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: cerrado, expectedRevision: instantanea.revision })
+    });
+    assert.equal(respuestaCierre.status, 200);
+    instantanea = await respuestaCierre.json();
+
+    const actualizacionNoRelacionada = structuredClone(instantanea.state);
+    actualizacionNoRelacionada.meta.hoyISO = "2026-02-02";
+    const respuestaNormal = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        state: actualizacionNoRelacionada,
+        expectedRevision: instantanea.revision
+      })
+    });
+    assert.equal(respuestaNormal.status, 200);
+    instantanea = await respuestaNormal.json();
+
+    const movimientoAlterado = structuredClone(instantanea.state);
+    movimientoAlterado.cobros[0].monto = 250001;
+    const respuestaAlteracion = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: movimientoAlterado, expectedRevision: instantanea.revision })
+    });
+    assert.equal(respuestaAlteracion.status, 409);
+    assert.match((await respuestaAlteracion.json()).error, /período cerrado/);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("closed periods can be deleted individually or in bulk without touching open-period records", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const periodos = [
+      {
+        id: "period_2026-10-01_2026-10-31",
+        etiqueta: "Octubre 2026",
+        inicio: "2026-10-01",
+        fin: "2026-10-31",
+        estado: "cerrado",
+        cerradoEn: "2026-11-01T00:00:00.000Z"
+      },
+      {
+        id: "period_2026-11-01_2026-11-30",
+        etiqueta: "Noviembre 2026",
+        inicio: "2026-11-01",
+        fin: "2026-11-30",
+        estado: "cerrado",
+        cerradoEn: "2026-12-01T00:00:00.000Z"
+      },
+      {
+        id: "period_2026-12-01_2026-12-31",
+        etiqueta: "Diciembre 2026",
+        inicio: "2026-12-01",
+        fin: "2026-12-31",
+        estado: "abierto",
+        cerradoEn: null
+      }
+    ].map((periodo) => ({ ...periodo, opcion: "1m" }));
+    estado.periodosFinancieros.push(...periodos);
+    estado.categoriasGastos.push({
+      id: "cat_eliminacion",
+      nombre: "Prueba de eliminación",
+      frecuencia: "Ocasional",
+      tipo: "Trabajo"
+    });
+    for (const [indice, periodo] of periodos.entries()) {
+      estado.cobros.push({
+        id: `cob_delete_${indice}`,
+        fecha: `${periodo.inicio.slice(0, 7)}-05`,
+        monto: (indice + 1) * 1000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: periodo.id
+      });
+      estado.otrosGastos.push({
+        id: `gasto_delete_${indice}`,
+        frecuencia: "Ocasional",
+        categoria: "Prueba de eliminación",
+        tipo: "Trabajo",
+        fecha: `${periodo.inicio.slice(0, 7)}-06`,
+        fechaOcurrencia: `${periodo.inicio.slice(0, 7)}-06`,
+        fechaPago: `${periodo.inicio.slice(0, 7)}-06`,
+        estadoPago: "pagado",
+        valor: (indice + 1) * 100,
+        nota: "",
+        periodoId: periodo.id
+      });
+    }
+    const diezmo = estado.apartados.find((apartado) => apartado.id === "apa_diezmo");
+    diezmo.deducciones.push(
+      { id: "ded_octubre", estado: "definitivo", inicio: "2026-10-01", fin: "2026-10-31", monto: 100 },
+      { id: "ded_noviembre", estado: "definitivo", inicio: "2026-11-01", fin: "2026-11-30", monto: 200 }
+    );
+    diezmo.entregas.push({ id: "entrega_conservada", fecha: "2026-11-20", monto: 50 });
+
+    const guardar = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(guardar.status, 200);
+    const guardado = await guardar.json();
+
+    const eliminar = (ids, expectedRevision) =>
+      fetch(`${aplicacion.url}/api/periods/closed/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, expectedRevision })
+      });
+    const individual = await eliminar([periodos[0].id], guardado.revision);
+    assert.equal(individual.status, 200);
+    const individualResultado = await individual.json();
+    assert.deepEqual(individualResultado.deletedPeriodIds, [periodos[0].id]);
+    assert.equal(individualResultado.deletedPaymentCount, 1);
+    assert.equal(individualResultado.deletedExpenseCount, 1);
+    assert.equal(individualResultado.deletedTitheDeductionCount, 1);
+    assert.deepEqual(
+      individualResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
+      [periodos[1].id, periodos[2].id]
+    );
+    assert.deepEqual(
+      individualResultado.state.cobros.map((pago) => pago.periodoId).sort(),
+      [periodos[1].id, periodos[2].id]
+    );
+    assert.deepEqual(
+      individualResultado.state.otrosGastos.map((gasto) => gasto.periodoId).sort(),
+      [periodos[1].id, periodos[2].id]
+    );
+    assert.deepEqual(
+      individualResultado.state.apartados[0].deducciones.map((deduccion) => deduccion.id),
+      ["ded_noviembre"]
+    );
+    assert.equal(individualResultado.state.apartados[0].entregas[0].id, "entrega_conservada");
+
+    const stale = await eliminar([periodos[1].id], guardado.revision);
+    assert.equal(stale.status, 409);
+
+    const intentarEliminarPorEstado = structuredClone(individualResultado.state);
+    intentarEliminarPorEstado.periodosFinancieros = intentarEliminarPorEstado.periodosFinancieros.filter(
+      (periodo) => periodo.id !== periodos[1].id
+    );
+    intentarEliminarPorEstado.cobros = intentarEliminarPorEstado.cobros.filter(
+      (pago) => pago.periodoId !== periodos[1].id
+    );
+    intentarEliminarPorEstado.otrosGastos = intentarEliminarPorEstado.otrosGastos.filter(
+      (gasto) => gasto.periodoId !== periodos[1].id
+    );
+    const protegido = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        state: intentarEliminarPorEstado,
+        expectedRevision: individualResultado.revision
+      })
+    });
+    assert.equal(protegido.status, 409);
+
+    const todos = await eliminar([periodos[1].id], individualResultado.revision);
+    assert.equal(todos.status, 200);
+    const todosResultado = await todos.json();
+    assert.deepEqual(
+      todosResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
+      [periodos[2].id]
+    );
+    assert.deepEqual(todosResultado.state.cobros.map((pago) => pago.periodoId), [periodos[2].id]);
+    assert.deepEqual(todosResultado.state.otrosGastos.map((gasto) => gasto.periodoId), [periodos[2].id]);
+    assert.deepEqual(todosResultado.state.apartados[0].deducciones, []);
+    assert.equal(todosResultado.state.apartados[0].entregas[0].id, "entrega_conservada");
+    assert.match(todosResultado.state.auditoria[0].accion, /Eliminar períodos cerrados/);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("closed period deletion blocks external refunds but permits deleting both related periods", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const periodoOrigen = {
+      id: "period_2026-10-01_2026-10-31",
+      opcion: "1m",
+      etiqueta: "Octubre 2026",
+      inicio: "2026-10-01",
+      fin: "2026-10-31",
+      estado: "cerrado",
+      cerradoEn: "2026-11-01T00:00:00.000Z"
+    };
+    const periodoDevolucion = {
+      ...periodoOrigen,
+      id: "period_2026-11-01_2026-11-30",
+      etiqueta: "Noviembre 2026",
+      inicio: "2026-11-01",
+      fin: "2026-11-30",
+      cerradoEn: "2026-12-01T00:00:00.000Z"
+    };
+    estado.periodosFinancieros.push(periodoOrigen, periodoDevolucion);
+    estado.cobros.push(
+      {
+        id: "cobro_origen",
+        fecha: "2026-10-05",
+        monto: 1000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: periodoOrigen.id
+      },
+      {
+        id: "cobro_devolucion",
+        cobroOrigenId: "cobro_origen",
+        fecha: "2026-11-05",
+        monto: -500,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: true,
+        periodoId: periodoDevolucion.id
+      }
+    );
+    const guardar = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(guardar.status, 200);
+    const guardado = await guardar.json();
+    const eliminar = (ids) =>
+      fetch(`${aplicacion.url}/api/periods/closed/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, expectedRevision: guardado.revision })
+      });
+
+    const bloqueado = await eliminar([periodoOrigen.id]);
+    assert.equal(bloqueado.status, 409);
+    assert.match((await bloqueado.json()).error, /devolución/);
+    const persistido = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    assert.deepEqual(
+      persistido.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
+      [periodoOrigen.id, periodoDevolucion.id]
+    );
+
+    const ambos = await fetch(`${aplicacion.url}/api/periods/closed/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ids: [periodoOrigen.id, periodoDevolucion.id],
+        expectedRevision: persistido.revision
+      })
+    });
+    assert.equal(ambos.status, 200);
+    const ambosResultado = await ambos.json();
+    assert.deepEqual(ambosResultado.state.periodosFinancieros, []);
+    assert.deepEqual(ambosResultado.state.cobros, []);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("state validation rejects fields without a relational schema", () => {
   const adicionalMetadatos = construirLimpioEstado("2026-12-05");
   adicionalMetadatos.meta.unmodeled = "value";
@@ -789,25 +1648,310 @@ test("state validation rejects fields without a relational schema", () => {
   reminders.config.recordatorios.push({ mensaje: "No modelado" });
   assert.throws(() => validarEstadoPayload(reminders), /no tienen un modelo activo/);
 
-  const obligaciones = construirLimpioEstado("2026-12-05");
-  obligaciones.obligaciones.push({ nombre: "No modelada" });
-  assert.throws(() => validarEstadoPayload(obligaciones), /obligaciones se calculan/);
+  const ajusteFrecuenciaInvalido = construirLimpioEstado("2026-12-05");
+  ajusteFrecuenciaInvalido.config.selectorGlobal.ajustesPorPeriodo = {
+    weekly: { modoPeriodo: "anclado", intervalo: 2, fechaAncla: "2026-12-01" }
+  };
+  assert.throws(() => validarEstadoPayload(ajusteFrecuenciaInvalido), /Opción de ajuste inválida/);
 
-  const vinculadoGasto = construirLimpioEstado("2026-12-05");
-  vinculadoGasto.gastosRecurrentes.push({
-    id: "rec_test",
-    nombre: "Servicio",
-    frecuencia: "Mensual",
-    fechaInicio: "2026-01-01",
-    valor: 1000
-  });
-  vinculadoGasto.otrosGastos.push({
+  const rangoFrecuenciaInvalido = construirLimpioEstado("2026-12-05");
+  rangoFrecuenciaInvalido.config.selectorGlobal.ajustesPorPeriodo = {
+    "7d": {
+      modoPeriodo: "rango",
+      intervalo: 1,
+      fechaAncla: null,
+      customStart: "2026-12-10",
+      customEnd: "2026-12-09"
+    }
+  };
+  assert.throws(() => validarEstadoPayload(rangoFrecuenciaInvalido), /rango personalizado.*fechas válidas/);
+
+  const ajusteActivoInconsistente = construirLimpioEstado("2026-12-05");
+  ajusteActivoInconsistente.config.selectorGlobal.ajustesPorPeriodo = {
+    "1m": { modoPeriodo: "anclado", intervalo: 1, fechaAncla: "2026-12-01" }
+  };
+  assert.throws(() => validarEstadoPayload(ajusteActivoInconsistente), /no coincide con su configuración/);
+
+  const gastoConObligacionObsoleta = construirLimpioEstado("2026-12-05");
+  gastoConObligacionObsoleta.otrosGastos.push({
     id: "expense_test",
     fecha: "2026-03-01",
     valor: 1000,
-    obligacionId: "obg_rec_test_2026-03-01"
+    obligacionId: "obg_missing_2026-03-01"
   });
-  assert.doesNotThrow(() => validarEstadoPayload(vinculadoGasto));
-  vinculadoGasto.otrosGastos[0].obligacionId = "obg_missing_2026-03-01";
-  assert.throws(() => validarEstadoPayload(vinculadoGasto), /gasto recurrente existente/);
+  assert.throws(() => validarEstadoPayload(gastoConObligacionObsoleta), /Campo no soportado.*gastos/);
+
+  const frecuenciaRecurrenteInvalida = construirLimpioEstado("2026-12-05");
+  frecuenciaRecurrenteInvalida.categoriasGastos.push({
+    id: "category_recurrence",
+    nombre: "Servicios",
+    frecuencia: "Mensual",
+    tipo: "Trabajo"
+  });
+  frecuenciaRecurrenteInvalida.gastosRecurrentes.push({
+    id: "recurrence_invalid",
+    nombre: "Arriendo",
+    descripcion: "",
+    categoria: "Servicios",
+    frecuencia: "Ocasional",
+    intervalo: 1,
+    valor: 100000,
+    tipoImporte: "fijo",
+    fechaInicio: "2026-12-05",
+    fechaFin: null,
+    estado: "activa",
+    ocurrencias: []
+  });
+  assert.throws(() => validarEstadoPayload(frecuenciaRecurrenteInvalida), /Frecuencia inválida en gasto programado/);
+});
+
+test("state validation rejects malformed types and inconsistent financial relations", () => {
+  const montoTexto = construirLimpioEstado("2026-12-05");
+  montoTexto.servicios[0].valor = "80000";
+  assert.throws(() => validarEstadoPayload(montoTexto), /valor positivo y seguro/);
+
+  const telefonoInvalido = construirLimpioEstado("2026-12-05");
+  telefonoInvalido.pacientes.push({
+    id: "pac_1",
+    nombre: "Laura Pérez",
+    telefono: "300ABC4567",
+    servicioIds: ["srv_dom"],
+    activo: true
+  });
+  assert.throws(() => validarEstadoPayload(telefonoInvalido), /teléfono.*formato válido/);
+
+  const nombreInvalido = construirLimpioEstado("2026-12-05");
+  nombreInvalido.pacientes.push({
+    id: "pac_1",
+    nombre: "12345",
+    servicioIds: ["srv_dom"]
+  });
+  assert.throws(() => validarEstadoPayload(nombreInvalido), /nombre.*no puede incluir números/);
+
+  const estado = construirLimpioEstado("2026-12-05");
+  estado.pacientes.push({
+    id: "pac_1",
+    nombre: "Laura Pérez",
+    telefono: "3001234567",
+    servicioIds: ["srv_dom"],
+    activo: true
+  });
+  estado.citas.push(
+    {
+      id: "cit_1",
+      pacienteId: "pac_1",
+      servicioIds: ["srv_dom"],
+      fecha: "2026-12-05",
+      inicio: "09:00",
+      fin: "10:00",
+      lugar: "Consultorio",
+      valor: 80000,
+      estado: "realizada",
+      nota: ""
+    },
+    {
+      id: "cit_2",
+      pacienteId: "pac_1",
+      servicioIds: ["srv_dom"],
+      fecha: "2026-12-05",
+      inicio: "10:00",
+      fin: "11:00",
+      lugar: "Consultorio",
+      valor: 80000,
+      estado: "realizada",
+      nota: ""
+    }
+  );
+  estado.cobros.push({
+    id: "cob_1",
+    citaId: "cit_1",
+    asignaciones: [
+      { citaId: "cit_1", monto: 30000 },
+      { citaId: "cit_2", monto: 30000 }
+    ],
+    fecha: "2026-12-05",
+    monto: 70000,
+    medio: "Efectivo",
+    pagador: "Laura Pérez",
+    nota: "",
+    esDevolucion: false
+  });
+  assert.throws(() => validarEstadoPayload(estado), /Campo no soportado en cobros/);
+
+  const finalInvalido = structuredClone(estado);
+  finalInvalido.cobros = [];
+  finalInvalido.citas[0].fin = "25:00";
+  assert.throws(() => validarEstadoPayload(finalInvalido), /Hora final inválida/);
+
+  const aporteInvalido = construirLimpioEstado("2026-12-05");
+  aporteInvalido.apartados[0].entregas = [{
+    id: "ent_1",
+    fecha: "2026-12-05",
+    monto: "25000"
+  }];
+  assert.throws(() => validarEstadoPayload(aporteInvalido), /importe entero seguro/);
+
+  const categoriasDuplicadas = construirLimpioEstado("2026-12-05");
+  categoriasDuplicadas.categoriasGastos.push(
+    { id: "cat_1", nombre: "Arriendo", frecuencia: "Mensual", tipo: "Personal" },
+    { id: "cat_2", nombre: " arriendo ", frecuencia: "Mensual", tipo: "Personal" }
+  );
+  assert.throws(() => validarEstadoPayload(categoriasDuplicadas), /mismo nombre/);
+});
+
+test("state validation rejects database-incompatible dates, invalid audit timestamps, and unlinked refunds", () => {
+  const yearZero = construirLimpioEstado("2026-12-05");
+  yearZero.meta.hoyISO = "0000-01-01";
+  assert.throws(() => validarEstadoPayload(yearZero), /fecha actual.*no es válida/);
+
+  const auditDate = construirLimpioEstado("2026-12-05");
+  auditDate.auditoria.push({ id: "aud_1", fechaHora: "2026-02-30 09:15" });
+  assert.throws(() => validarEstadoPayload(auditDate), /fecha de auditoría.*formato válido/);
+
+  const auditTime = construirLimpioEstado("2026-12-05");
+  auditTime.auditoria.push({ id: "aud_1", fechaHora: "2026-12-05 24:00" });
+  assert.throws(() => validarEstadoPayload(auditTime), /fecha de auditoría.*formato válido/);
+
+  const unlinkedRefund = construirLimpioEstado("2026-12-05");
+  unlinkedRefund.cobros.push({
+    id: "dev_1",
+    fecha: "2026-12-05",
+    monto: -500,
+    medio: "Efectivo",
+    pagador: "Cliente",
+    nota: "Devolución",
+    esDevolucion: true
+  });
+  assert.throws(() => validarEstadoPayload(unlinkedRefund), /requiere un cobro de origen válido/);
+
+  const legacyLinkedRefund = construirLimpioEstado("2026-12-05");
+  legacyLinkedRefund.cobros.push(
+    {
+      id: "cob_1",
+      fecha: "2026-12-05",
+      monto: 1000,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "",
+      esDevolucion: false
+    },
+    {
+      id: "dev_1",
+      fecha: "2026-12-05",
+      monto: -500,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "Devolución de cob_1",
+      esDevolucion: true
+    }
+  );
+  assert.doesNotThrow(() => validarEstadoPayload(legacyLinkedRefund));
+});
+
+test("state API rejects invalid types before changing persisted state", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const invalido = structuredClone(inicial.state);
+    invalido.servicios[0].valor = "80000";
+    const rechazo = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: invalido, expectedRevision: inicial.revision })
+    });
+    assert.equal(rechazo.status, 400);
+    assert.match((await rechazo.json()).error, /valor positivo y seguro/);
+
+    const trasRechazo = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    assert.equal(trasRechazo.revision, inicial.revision);
+    assert.equal(trasRechazo.state.servicios[0].valor, 80000);
+
+    const valido = structuredClone(trasRechazo.state);
+    valido.servicios[0].valor = 85000;
+    const aceptado = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: valido, expectedRevision: trasRechazo.revision })
+    });
+    assert.equal(aceptado.status, 200);
+    const aceptadoDatos = await aceptado.json();
+    assert.equal(aceptadoDatos.state.servicios[0].valor, 85000);
+
+    const revisionAceptada = aceptadoDatos.revision;
+    const casosInvalidos = [
+      {
+        message: "date year zero",
+        actualizar: (state) => { state.meta.hoyISO = "0000-01-01"; },
+        error: /fecha actual.*no es válida/
+      },
+      {
+        message: "malformed audit timestamp",
+        actualizar: (state) => { state.auditoria.push({ id: "aud_1", fechaHora: "2026-02-30 09:15" }); },
+        error: /fecha de auditoría.*formato válido/
+      },
+      {
+        message: "unlinked refund",
+        actualizar: (state) => {
+          state.cobros.push({
+            id: "dev_1",
+            fecha: "2026-12-05",
+            monto: -500,
+            medio: "Efectivo",
+            pagador: "Cliente",
+            nota: "Devolución",
+            esDevolucion: true
+          });
+        },
+        error: /requiere un cobro de origen válido/
+      }
+    ];
+    for (const caso of casosInvalidos) {
+      const estadoInvalido = structuredClone(aceptadoDatos.state);
+      caso.actualizar(estadoInvalido);
+      const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: estadoInvalido, expectedRevision: revisionAceptada })
+      });
+      assert.equal(respuesta.status, 400, caso.message);
+      assert.match((await respuesta.json()).error, caso.error);
+      const estadoPersistido = await (await fetch(`${aplicacion.url}/api/state`)).json();
+      assert.equal(estadoPersistido.revision, revisionAceptada, caso.message);
+    }
+
+    const devolucionLegada = structuredClone(aceptadoDatos.state);
+    devolucionLegada.cobros.push(
+      {
+        id: "cob_legacy",
+        fecha: "2026-12-05",
+        monto: 1000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false
+      },
+      {
+        id: "dev_legacy",
+        fecha: "2026-12-05",
+        monto: -500,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "Devolución de cob_legacy",
+        esDevolucion: true
+      }
+    );
+    const devolucionAceptada = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: devolucionLegada, expectedRevision: revisionAceptada })
+    });
+    assert.equal(devolucionAceptada.status, 200);
+    const devolucionGuardada = await devolucionAceptada.json();
+    assert.equal(
+      devolucionGuardada.state.cobros.find((pago) => pago.id === "dev_legacy").cobroOrigenId,
+      "cob_legacy"
+    );
+  } finally {
+    await aplicacion.close();
+  }
 });

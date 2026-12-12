@@ -1,8 +1,7 @@
 CREATE TABLE IF NOT EXISTS cobros (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL UNIQUE,
-  cita_id TEXT REFERENCES citas(id) ON DELETE SET NULL,
-  cita_id_snapshot TEXT,
+  periodo_id TEXT REFERENCES periodos_financieros(id) ON DELETE RESTRICT,
   cobro_origen_id TEXT REFERENCES cobros(id) ON DELETE RESTRICT,
   fecha DATE NOT NULL,
   monto BIGINT NOT NULL,
@@ -10,11 +9,13 @@ CREATE TABLE IF NOT EXISTS cobros (
   pagador TEXT NOT NULL,
   nota TEXT NOT NULL,
   es_devolucion BOOLEAN NOT NULL DEFAULT FALSE,
+  es_grupal BOOLEAN NOT NULL DEFAULT FALSE,
   CHECK ((es_devolucion AND monto < 0) OR (NOT es_devolucion AND monto > 0))
 );
 
 CREATE INDEX IF NOT EXISTS idx_cobros_fecha ON cobros(fecha);
-CREATE INDEX IF NOT EXISTS idx_cobros_cita ON cobros(cita_id);
+CREATE INDEX IF NOT EXISTS idx_cobros_origen ON cobros(cobro_origen_id);
+CREATE INDEX IF NOT EXISTS idx_cobros_periodo ON cobros(periodo_id);
 
 CREATE TABLE IF NOT EXISTS asignaciones_cobro (
   cobro_id TEXT NOT NULL REFERENCES cobros(id) ON DELETE CASCADE,
@@ -22,8 +23,14 @@ CREATE TABLE IF NOT EXISTS asignaciones_cobro (
   cita_id_snapshot TEXT NOT NULL,
   sort_order INTEGER NOT NULL,
   monto BIGINT NOT NULL CHECK (monto <> 0),
-  PRIMARY KEY (cobro_id, sort_order)
+  PRIMARY KEY (cobro_id, sort_order),
+  CONSTRAINT uq_asignaciones_cobro_cita UNIQUE (cobro_id, cita_id_snapshot),
+  CONSTRAINT ck_asignaciones_cobro_snapshot
+    CHECK (cita_id IS NULL OR cita_id = cita_id_snapshot)
 );
+
+CREATE INDEX IF NOT EXISTS idx_asignaciones_cobro_cita ON asignaciones_cobro(cita_id);
+CREATE INDEX IF NOT EXISTS idx_asignaciones_cobro_snapshot ON asignaciones_cobro(cita_id_snapshot);
 
 CREATE TABLE IF NOT EXISTS categorias_gastos (
   id TEXT PRIMARY KEY,
@@ -35,6 +42,10 @@ CREATE TABLE IF NOT EXISTS categorias_gastos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_categorias_gastos_nombre ON categorias_gastos(nombre);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categorias_gastos_nombre_normalizado
+  ON categorias_gastos (
+    lower(regexp_replace(normalize(nombre, NFKC), '^[[:space:]]+|[[:space:]]+$', '', 'g'))
+  );
 
 CREATE TABLE IF NOT EXISTS gastos_recurrentes (
   id TEXT PRIMARY KEY,
@@ -49,7 +60,9 @@ CREATE TABLE IF NOT EXISTS gastos_recurrentes (
   primera_ocurrencia DATE,
   fecha_fin DATE,
   dia_vencimiento SMALLINT CHECK (dia_vencimiento IS NULL OR dia_vencimiento BETWEEN 1 AND 31),
-  estado TEXT NOT NULL CHECK (estado IN ('activa', 'suspendida', 'finalizada'))
+  estado TEXT NOT NULL CHECK (estado IN ('activa', 'suspendida', 'finalizada')),
+  modo_intervalo TEXT NOT NULL DEFAULT 'calendario',
+  intervalo SMALLINT NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS historial_gastos_recurrentes (
@@ -66,6 +79,8 @@ CREATE TABLE IF NOT EXISTS historial_gastos_recurrentes (
   dia_vencimiento_anterior SMALLINT CHECK (
     dia_vencimiento_anterior IS NULL OR dia_vencimiento_anterior BETWEEN 1 AND 31
   ),
+  modo_intervalo_anterior TEXT,
+  intervalo_anterior SMALLINT,
   nombre_anterior TEXT,
   categoria_anterior TEXT,
   descripcion_anterior TEXT,
@@ -79,10 +94,10 @@ CREATE TABLE IF NOT EXISTS historial_gastos_recurrentes (
 CREATE TABLE IF NOT EXISTS otros_gastos (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL UNIQUE,
+  periodo_id TEXT REFERENCES periodos_financieros(id) ON DELETE RESTRICT,
   categoria_id TEXT NOT NULL REFERENCES categorias_gastos(id) ON DELETE RESTRICT,
   frecuencia TEXT NOT NULL,
-  fecha DATE NOT NULL,
-  fecha_ocurrencia DATE,
+  fecha_ocurrencia DATE NOT NULL,
   fecha_pago DATE,
   estado_pago TEXT NOT NULL CHECK (estado_pago IN ('pagado', 'pendiente')),
   valor BIGINT NOT NULL CHECK (valor > 0),
@@ -98,7 +113,94 @@ CREATE TABLE IF NOT EXISTS otros_gastos (
   CHECK (estado_pago <> 'pagado' OR fecha_pago IS NOT NULL)
 );
 
-CREATE INDEX IF NOT EXISTS idx_otros_gastos_fecha ON otros_gastos(fecha);
+CREATE INDEX IF NOT EXISTS idx_gastos_recurrentes_categoria ON gastos_recurrentes(categoria_id);
+CREATE INDEX IF NOT EXISTS idx_otros_gastos_categoria ON otros_gastos(categoria_id);
+CREATE INDEX IF NOT EXISTS idx_otros_gastos_recurrente ON otros_gastos(gasto_recurrente_id);
 CREATE INDEX IF NOT EXISTS idx_otros_gastos_fecha_pago ON otros_gastos(fecha_pago);
 CREATE INDEX IF NOT EXISTS idx_otros_gastos_fecha_ocurrencia ON otros_gastos(fecha_ocurrencia);
+CREATE INDEX IF NOT EXISTS idx_otros_gastos_periodo ON otros_gastos(periodo_id);
+
+CREATE OR REPLACE FUNCTION validate_payment_allocations(payment_identifier TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  payment_amount BIGINT;
+  grouped_payment BOOLEAN;
+  allocation_count BIGINT;
+  allocation_total NUMERIC;
+  allocation_signs_match BOOLEAN;
+BEGIN
+  SELECT monto, es_grupal
+  INTO payment_amount, grouped_payment
+  FROM cobros
+  WHERE id = payment_identifier;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT COUNT(*), COALESCE(SUM(monto), 0),
+         COALESCE(BOOL_AND(SIGN(monto) = SIGN(payment_amount)), TRUE)
+  INTO allocation_count, allocation_total, allocation_signs_match
+  FROM asignaciones_cobro
+  WHERE cobro_id = payment_identifier;
+
+  IF grouped_payment AND allocation_count = 0 THEN
+    RAISE EXCEPTION 'Un cobro grupal debe tener al menos una asignación.'
+      USING ERRCODE = '23514';
+  END IF;
+  IF NOT grouped_payment AND allocation_count > 1 THEN
+    RAISE EXCEPTION 'Un cobro individual no puede tener varias asignaciones.'
+      USING ERRCODE = '23514';
+  END IF;
+  IF allocation_count > 0 AND allocation_total <> payment_amount THEN
+    RAISE EXCEPTION 'La suma de asignaciones debe coincidir con el monto del cobro.'
+      USING ERRCODE = '23514';
+  END IF;
+  IF NOT allocation_signs_match THEN
+    RAISE EXCEPTION 'Los signos de las asignaciones deben coincidir con el monto del cobro.'
+      USING ERRCODE = '23514';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION validate_payment_row_allocations()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM validate_payment_allocations(NEW.id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION validate_payment_allocation_rows()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    PERFORM validate_payment_allocations(OLD.cobro_id);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM validate_payment_allocations(NEW.cobro_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_cobros_allocation_integrity ON cobros;
+CREATE CONSTRAINT TRIGGER trg_cobros_allocation_integrity
+  AFTER INSERT OR UPDATE ON cobros
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION validate_payment_row_allocations();
+
+DROP TRIGGER IF EXISTS trg_asignaciones_cobro_integrity ON asignaciones_cobro;
+CREATE CONSTRAINT TRIGGER trg_asignaciones_cobro_integrity
+  AFTER INSERT OR UPDATE OR DELETE ON asignaciones_cobro
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION validate_payment_allocation_rows();
 

@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS configuraciones_apartado (
   fecha_fin DATE,
   base TEXT,
   destino TEXT,
+  CONSTRAINT uq_configuraciones_apartado_id UNIQUE (apartado_id, id),
   UNIQUE (apartado_id, sort_order),
   CHECK (tipo <> 'porcentaje' OR valor <= 100)
 );
@@ -49,12 +50,22 @@ CREATE TABLE IF NOT EXISTS deducciones_apartado (
   ganancia_neta BIGINT,
   monto BIGINT NOT NULL CHECK (monto >= 0),
   ganancia_real BIGINT,
-  configuracion_id TEXT,
+  configuracion_version_id TEXT,
+  configuracion_es_base BOOLEAN NOT NULL DEFAULT FALSE,
   movimientos_cobros INTEGER,
   movimientos_gastos INTEGER,
+  CONSTRAINT fk_deducciones_configuracion_version
+    FOREIGN KEY (apartado_id, configuracion_version_id)
+    REFERENCES configuraciones_apartado(apartado_id, id)
+    DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT ck_deducciones_configuracion_source
+    CHECK (NOT configuracion_es_base OR configuracion_version_id IS NULL),
   UNIQUE (apartado_id, sort_order),
   CHECK (inicio <= fin)
 );
+
+CREATE INDEX IF NOT EXISTS idx_deducciones_configuracion
+  ON deducciones_apartado(apartado_id, configuracion_version_id);
 
 CREATE TABLE IF NOT EXISTS entregas_apartado (
   id TEXT PRIMARY KEY,
@@ -62,8 +73,13 @@ CREATE TABLE IF NOT EXISTS entregas_apartado (
   sort_order INTEGER NOT NULL,
   fecha DATE NOT NULL,
   monto BIGINT NOT NULL CHECK (monto > 0),
+  periodo_id TEXT REFERENCES periodos_financieros(id) ON DELETE SET NULL,
+  nombre_regla_snapshot TEXT NOT NULL,
   UNIQUE (apartado_id, sort_order)
 );
+
+CREATE INDEX IF NOT EXISTS idx_entregas_apartado_periodo
+  ON entregas_apartado(periodo_id);
 
 CREATE TABLE IF NOT EXISTS auditoria (
   id TEXT PRIMARY KEY,

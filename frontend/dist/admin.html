@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es-CO" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08776C" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Administración · FisioClara</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg" />
+  <link rel="stylesheet" href="/assets/admin.07feea54ab.css" />
+</head>
+<body class="admin-portal-body">
+  <a class="skip-link" href="#adminMain">Saltar al contenido principal</a>
+  <div class="admin-shell">
+    <header class="admin-header">
+      <a class="admin-brand" href="/admin" aria-label="FisioClara, administración">
+        <img src="/assets/icons/icon.svg" alt="" />
+        <span><strong>FisioClara</strong><small>Consola de administración</small></span>
+      </a>
+      <div class="admin-header-actions">
+        <a class="btn-sm btn-ghost" href="/">Ir a la aplicación</a>
+        <button type="button" class="btn-sm btn-ghost hidden" id="adminLogout">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main id="adminMain">
+      <section id="adminLogin" class="admin-login-card hidden" aria-labelledby="adminLoginTitle">
+        <span class="admin-eyebrow">ACCESO RESTRINGIDO</span>
+        <h1 id="adminLoginTitle">Administración de cuentas</h1>
+        <p>Inicia sesión con la cuenta administrativa configurada para revisar los espacios de FisioClara.</p>
+        <a id="adminGoogleLogin" class="login-google-button" href="/api/auth/google">
+          <span>Continuar con Google</span>
+        </a>
+        <p id="adminAuthMessage" class="admin-message" role="status" aria-live="polite"></p>
+        <p id="adminLoginSetup" class="admin-error hidden" role="alert"></p>
+      </section>
+
+      <section id="adminDenied" class="admin-login-card hidden" aria-labelledby="adminDeniedTitle">
+        <span class="admin-eyebrow">SIN PERMISOS</span>
+        <h1 id="adminDeniedTitle">Esta cuenta no es administradora</h1>
+        <p>Tu sesión está activa, pero no tiene permisos para entrar a esta consola.</p>
+        <a class="btn-sm btn-primary" href="/">Volver a FisioClara</a>
+      </section>
+
+      <section id="adminDashboard" class="hidden" aria-labelledby="adminTitle">
+        <div class="admin-page-heading">
+          <div>
+            <span class="admin-eyebrow">PANEL PRIVADO</span>
+            <h1 id="adminTitle">Usuarios y espacios</h1>
+            <p>Gestiona accesos y consulta, en modo de solo lectura, el historial de movimientos de cada espacio.</p>
+          </div>
+          <span class="admin-privacy-note">Las consultas al historial quedan registradas.</span>
+        </div>
+
+        <div class="admin-dashboard-grid">
+          <aside class="admin-users-panel" aria-labelledby="adminUsersTitle">
+            <div class="admin-panel-heading">
+              <div>
+                <h2 id="adminUsersTitle">Cuentas registradas</h2>
+                <p id="adminUsersCount">Cargando…</p>
+              </div>
+              <button type="button" class="btn-sm btn-ghost btn-compact" id="adminRefreshUsers">Actualizar</button>
+            </div>
+            <label class="admin-search">
+              <span class="admin-visually-hidden">Buscar por nombre o correo</span>
+              <input id="adminUserSearch" type="search" placeholder="Buscar usuario…" autocomplete="off" />
+            </label>
+            <div id="adminUserList" class="admin-user-list" aria-live="polite">
+              <p class="admin-muted" role="status">Cargando usuarios…</p>
+            </div>
+          </aside>
+
+          <section id="adminUserDetail" class="admin-detail-panel" aria-live="polite">
+            <div class="admin-empty-state">
+              <span class="admin-empty-icon" aria-hidden="true">⌕</span>
+              <h2>Selecciona una cuenta</h2>
+              <p>Podrás revisar únicamente su historial de movimientos.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div id="adminToast" class="admin-toast hidden" role="status" aria-live="polite"></div>
+  </div>
+  <script defer src="/assets/admin.0461d9d645.js"></script>
+</body>
+</html>

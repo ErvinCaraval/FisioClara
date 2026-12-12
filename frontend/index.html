@@ -15,9 +15,9 @@
   <main id="authGate" class="login-page" aria-labelledby="loginTitle">
     <section class="login-card">
       <img class="login-brand-icon" src="assets/icons/icon.svg" alt="" />
-      <p class="login-eyebrow">FISIOCLARA · ACCESO PRIVADO</p>
+      <p class="login-eyebrow">FISIOCLARA · ACCESO PERSONAL</p>
       <h1 id="loginTitle">Inicia sesión</h1>
-      <p class="login-description">Accede con la cuenta Google autorizada. Después puedes verificar otra cuenta desde FisioClara.</p>
+      <p class="login-description">Entra con tu cuenta de Google. Cada cuenta tiene su propio espacio de trabajo privado.</p>
       <a id="googleLoginButton" class="login-google-button" href="./api/auth/google">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -28,7 +28,7 @@
         <span>Continuar con Google</span>
       </a>
       <p id="loginMessage" class="login-message" role="status" aria-live="polite">
-        Tu contraseña de Google nunca se comparte con FisioClara; el cambio de cuenta se verifica en Google.
+        Tu contraseña de Google nunca se comparte con FisioClara.
       </p>
       <p id="loginSetupMessage" class="login-setup-message hidden" role="alert"></p>
     </section>
@@ -58,13 +58,6 @@
             </button>
             <button type="button" id="btnHeaderBackup" class="theme-toggle-btn" title="Respaldar o limpiar datos" aria-label="Respaldar o limpiar datos">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            </button>
-            <button type="button" id="btnChangeGoogleAccount" class="btn-sm btn-ghost change-account-button hidden" aria-label="Cambiar cuenta Google autorizada">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 7v5h-5M4 17v-5h5"></path>
-                <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"></path>
-              </svg>
-              <span>Administrar cuenta</span>
             </button>
             <button type="button" id="btnLogout" class="btn-sm btn-ghost logout-button" aria-label="Cerrar sesión" title="Cerrar sesión">
               <svg class="logout-icon" viewBox="0 0 24 24" aria-hidden="true">

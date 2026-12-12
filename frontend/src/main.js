@@ -8,17 +8,15 @@ import { vincularPestanaTecladoNavegacion, inicializarCarouselGlobalArrastrar } 
 import {
   cerrarSesion,
   establecerIdPestana,
-  establecerTokenCsrf,
-  iniciarCambioCuentaGoogle
+  establecerTokenCsrf
 } from "./core/api.js";
 import { formatearHoySubtitle } from "./core/formatters.js";
 import { crearRouter } from "./core/router.js";
 import { crearAlmacen, establecerPredeterminadoAlmacen } from "./core/store.js";
 import { avanzarPeriodoCerradoSeleccionado } from "./core/financial-periods.js";
-import { cargarTemplates, escapeHtml } from "./core/templates.js";
+import { cargarTemplates } from "./core/templates.js";
 import { inicializarTema, toggleTema } from "./core/theme.js";
 import { mostrarToast } from "./ui/toast.js";
-import { abrirPanel } from "./ui/modal.js";
 
 let canalSesionPestana = null;
 
@@ -113,19 +111,17 @@ export async function bootstrapAplicacion() {
     applicationRoot?.classList.add("hidden");
     return;
   }
+  const loginUrl = new URL("/api/auth/google", window.location.origin);
+  loginUrl.searchParams.set("returnTo", window.location.pathname);
+  loginUrl.searchParams.set("tabId", idPestana);
   if (googleLoginButton) {
-    const loginUrl = new URL("/api/auth/google", window.location.origin);
-    loginUrl.searchParams.set("returnTo", window.location.pathname);
-    loginUrl.searchParams.set("tabId", idPestana);
     googleLoginButton.href = `${loginUrl.pathname}${loginUrl.search}`;
   }
   const authErrors = {
-    denied: "Esta cuenta de Google no está autorizada para acceder a FisioClara.",
+    denied: "Google no pudo verificar la identidad o el correo de esta cuenta.",
     cancelled: "Cancelaste el inicio de sesión con Google.",
-    "account-changed": "La cuenta autorizada se cambió y verificó correctamente.",
-    "same-account": "Seleccionaste la cuenta que ya estaba autorizada.",
-    "email-mismatch": "Verificaste una cuenta diferente a la que indicaste en FisioClara.",
-    "change-expired": "La sesión para cambiar la cuenta venció. Inténtalo de nuevo.",
+    pending: "Tu cuenta está pendiente de aprobación. Podrás acceder cuando un administrador la active.",
+    blocked: "Esta cuenta está bloqueada. Contacta con el administrador de FisioClara.",
     error: "No se pudo completar el inicio de sesión. Inténtalo de nuevo."
   };
   const authError = new URLSearchParams(window.location.search).get("auth");
@@ -134,6 +130,7 @@ export async function bootstrapAplicacion() {
     window.history.replaceState(null, "", window.location.pathname);
   }
 
+  let sesion;
   try {
     const respuesta = await fetch("./api/auth/session", {
       method: "GET",
@@ -141,7 +138,7 @@ export async function bootstrapAplicacion() {
       cache: "no-store",
       headers: { "X-Fisioclara-Tab-ID": idPestana }
     });
-    const sesion = await respuesta.json();
+    sesion = await respuesta.json();
     if (!respuesta.ok) throw new Error(sesion.error || "No se pudo verificar la sesión.");
     if (!sesion.authenticated) {
       authGate?.classList.remove("hidden");
@@ -149,111 +146,20 @@ export async function bootstrapAplicacion() {
         googleLoginButton?.classList.add("hidden");
         if (loginSetupMessage) {
           loginSetupMessage.textContent =
-            "El acceso con Google aún no está configurado en el servidor. Configura las credenciales OAuth y el correo autorizado para habilitar el inicio de sesión.";
+            "El acceso con Google aún no está configurado en el servidor. Configura las credenciales OAuth para habilitar el inicio de sesión.";
           loginSetupMessage.classList.remove("hidden");
         }
       }
       return;
+    }
+    if (sesion.configured && (!Number.isSafeInteger(sesion.userId) || sesion.userId < 1)) {
+      throw new Error("La sesión no contiene una identidad de usuario válida.");
     }
     establecerTokenCsrf(sesion.csrfToken);
     authGate?.classList.add("hidden");
     applicationRoot?.classList.remove("hidden");
     anunciarPestanaActiva(idPestana, { authGate, applicationRoot, loginMessage });
     if (authError && authErrors[authError]) mostrarToast(authErrors[authError]);
-    const changeAccountButton = document.getElementById("btnChangeGoogleAccount");
-    if (sesion.email) {
-      changeAccountButton?.classList.remove("hidden");
-      if (changeAccountButton) {
-        changeAccountButton.title = `Cuenta actual: ${sesion.email}. Verifica otra cuenta Google para cambiarla.`;
-      }
-    }
-    changeAccountButton?.addEventListener("click", async () => {
-      abrirPanel(`
-        <div class="modal-head">
-          <div class="account-settings-heading">
-            <span class="account-settings-heading-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="8" r="3.5"></circle>
-                <path d="M5.5 19c.8-3.2 3-5 6.5-5s5.7 1.8 6.5 5"></path>
-              </svg>
-            </span>
-            <div>
-              <h3 id="accountSettingsTitle">Acceso a la aplicación</h3>
-              <p>Administra la cuenta Google autorizada</p>
-            </div>
-          </div>
-          <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
-        </div>
-        <form id="accountSettingsForm" class="account-settings-form">
-          <section class="account-current-card">
-            <div class="account-current-icon" aria-hidden="true">G</div>
-            <div class="account-current-copy">
-              <span>Cuenta actual</span>
-              <strong id="currentAuthorizedEmail">${escapeHtml(sesion.email || "")}</strong>
-            </div>
-            <span class="account-status">
-              <span aria-hidden="true"></span>
-              Activa
-            </span>
-          </section>
-
-          <div class="account-settings-divider"></div>
-
-          <div class="field-group">
-            <label class="field-label" for="authorizedGoogleEmail">Nueva cuenta autorizada</label>
-            <input id="authorizedGoogleEmail" name="email" type="email"
-              class="input-box" autocomplete="email" autocapitalize="none"
-              spellcheck="false" placeholder="nombre@gmail.com" required>
-            <p class="field-help">Introduce el correo exacto que quieres autorizar.</p>
-          </div>
-
-          <div class="account-verification-note">
-            <span class="account-verification-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 3l7 3v5c0 4.6-2.8 8.2-7 10-4.2-1.8-7-5.4-7-10V6l7-3z"></path>
-                <path d="M9 12l2 2 4-4"></path>
-              </svg>
-            </span>
-            <p>
-              <strong>Verificación segura</strong>
-              Te enviaremos a Google para confirmar que eres dueño de esa cuenta.
-            </p>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn-sm btn-ghost" data-close-modal>Cancelar</button>
-            <button type="submit" class="btn-sm btn-primary" id="btnSaveAuthorizedAccount">
-              <span>Verificar y cambiar</span>
-            </button>
-          </div>
-        </form>
-      `, (panel, cerrarPanel) => {
-        const form = panel.querySelector("#accountSettingsForm");
-        form?.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const submitButton = panel.querySelector("#btnSaveAuthorizedAccount");
-          const submitLabel = submitButton.querySelector("span");
-          submitButton.disabled = true;
-          submitButton.classList.add("is-loading");
-          submitLabel.textContent = "Verificando...";
-          try {
-            const email = panel.querySelector("#authorizedGoogleEmail").value;
-            const respuesta = await iniciarCambioCuentaGoogle(email);
-            const destino = new URL(respuesta.authorizationUrl);
-            if (destino.protocol !== "https:" || destino.hostname !== "accounts.google.com") {
-              throw new Error("Google devolvió una dirección de autorización no válida.");
-            }
-            cerrarPanel();
-            window.location.assign(destino.toString());
-          } catch (error) {
-            submitButton.disabled = false;
-            submitButton.classList.remove("is-loading");
-            submitLabel.textContent = "Verificar y cambiar";
-            mostrarToast(error.message || "No se pudo iniciar el cambio de cuenta.");
-          }
-        });
-      });
-    });
     const logoutButton = document.getElementById("btnLogout");
     logoutButton?.addEventListener("click", async () => {
       logoutButton.disabled = true;
@@ -284,6 +190,7 @@ export async function bootstrapAplicacion() {
   }
 
   const almacen = crearAlmacen({
+    userId: sesion.userId,
     onError: (mensaje) => mostrarToast(mensaje)
   });
   establecerPredeterminadoAlmacen(almacen);

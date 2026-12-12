@@ -4,6 +4,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PAGO_METHODS } from "../../frontend/src/config/constants.js";
+import { crearAgendaControlador } from "../../frontend/src/controllers/agenda.js";
+import { crearHistorialControlador } from "../../frontend/src/controllers/history.js";
 import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/templates.js";
 import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
 import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
@@ -120,6 +122,343 @@ test("empty appointment view explains what to do next", () => {
   assert.match(html, /30 nov al 6 dic 2026/);
 });
 
+test("financial history renders closed periods with assigned movements", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  history.render(container, {
+    periodosFinancieros: [{
+      id: "period_2026-01-01_2026-01-31",
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    }],
+    cobros: [{
+      id: "cob-1",
+      periodoId: "period_2026-01-01_2026-01-31",
+      fecha: "2027-03-05",
+      monto: 250000,
+      pagador: "Cliente",
+      medio: "Efectivo",
+      nota: ""
+    }],
+    otrosGastos: []
+  });
+
+  assert.match(container.innerHTML, /Historial de movimientos/);
+  assert.match(container.innerHTML, /Resumen de períodos cerrados/);
+  assert.match(container.innerHTML, /role="meter"/);
+  assert.match(container.innerHTML, /history-chart-bar is-income/);
+  assert.match(container.innerHTML, /history-chart-bar is-expense/);
+  assert.match(container.innerHTML, /history-chart-bar is-balance/);
+  assert.match(container.innerHTML, /data-history-print="period_2026-01-01_2026-01-31"/);
+  assert.match(container.innerHTML, /data-history-export-xlsx="period_2026-01-01_2026-01-31"/);
+  assert.match(container.innerHTML, /data-history-print="all">Guardar historial completo como PDF/);
+  assert.match(container.innerHTML, /data-history-export-xlsx="all">Descargar historial completo en Excel/);
+  assert.match(container.innerHTML, /data-history-delete="period_2026-01-01_2026-01-31"/);
+  assert.match(container.innerHTML, /data-history-delete-all/);
+  assert.match(container.innerHTML, /Enero 2026/);
+  assert.match(container.innerHTML, /Cliente · Efectivo/);
+  assert.match(container.innerHTML, /5 mar 2027/);
+});
+
+test("admin financial history reuses the period view without mutable controls", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador({ store: {}, readOnly: true });
+  history.render(container, {
+    periodosFinancieros: [{
+      id: "period_2026-01-01_2026-01-31",
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    }],
+    cobros: [{
+      id: "cob-1",
+      periodoId: "period_2026-01-01_2026-01-31",
+      fecha: "2026-01-12",
+      monto: 250000,
+      pagador: "Cliente"
+    }],
+    otrosGastos: []
+  });
+
+  assert.match(container.innerHTML, /HISTORIAL DEL ESPACIO/);
+  assert.match(container.innerHTML, /Comparación financiera/);
+  assert.match(container.innerHTML, /Cliente/);
+  assert.doesNotMatch(container.innerHTML, /data-history-(?:print|export-xlsx|delete)/);
+  assert.doesNotMatch(container.innerHTML, /data-history-delete-all/);
+});
+
+test("financial history attributes automatic-rule contributions to their closed period", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  const periodId = "period_2027-03-03_2027-04-02";
+  history.render(container, {
+    periodosFinancieros: [{
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Personalizado · marzo–abril 2027",
+      inicio: "2027-03-03",
+      fin: "2027-04-02",
+      estado: "cerrado",
+      cerradoEn: "2027-04-03T00:00:00.000Z"
+    }],
+    cobros: [{
+      id: "cob_test",
+      periodoId: periodId,
+      fecha: "2027-03-19",
+      monto: 240000
+    }],
+    otrosGastos: [{
+      id: "gasto_test",
+      periodoId: periodId,
+      fecha: "2027-03-10",
+      fechaOcurrencia: "2027-03-10",
+      fechaPago: "2027-03-10",
+      estadoPago: "pagado",
+      categoria: "Gastos operativos",
+      valor: 90000
+    }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      deducciones: [{
+        id: "ded_test",
+        inicio: "2027-03-03",
+        fin: "2027-04-02",
+        monto: 15000
+      }],
+      entregas: []
+    }, {
+      id: "apa_ahorro",
+      nombre: "Ahorro para equipo de terapia",
+      entregas: [{
+        id: "ent_ahorro",
+        fecha: "2027-04-02",
+        monto: 27000,
+        periodoId: periodId,
+        nombreRegla: "Ahorro para equipo de terapia"
+      }]
+    }]
+  });
+
+  assert.match(container.innerHTML, /Aportes a reglas automáticas/);
+  assert.match(container.innerHTML, /Ahorro para equipo de terapia · 2 abr 2027/);
+  assert.match(container.innerHTML, /Total aportado \$27\.000/);
+  assert.match(container.innerHTML, /Saldo después del diezmo \$135\.000/);
+  assert.match(container.innerHTML, /Disponible después del diezmo y ahorro aportado \$108\.000/);
+  assert.match(container.innerHTML, /Ver 2 movimientos/);
+});
+
+test("financial history confirms and delegates selected-period deletion to the store", async () => {
+  const periodId = "period_2026-01-01_2026-01-31";
+  const secondPeriodId = "period_2026-02-01_2026-02-28";
+  const listeners = new Map();
+  const botonEliminar = {
+    getAttribute: (name) => name === "data-history-delete" ? periodId : null,
+    addEventListener: (event, listener) => listeners.set(event, listener),
+    click: () => listeners.get("click")?.()
+  };
+  const botonEliminarTodos = {
+    addEventListener: (event, listener) => listeners.set(`all-${event}`, listener),
+    click: () => listeners.get("all-click")?.()
+  };
+  const container = {
+    innerHTML: "",
+    querySelector(selector) {
+      return selector === "[data-history-delete-all]" ? botonEliminarTodos : null;
+    },
+    querySelectorAll(selector) {
+      return selector === "[data-history-delete]" ? [botonEliminar] : [];
+    }
+  };
+  const idsEliminados = [];
+  const confirmaciones = [];
+  const mensajes = [];
+  const history = crearHistorialControlador({
+    store: {
+      deleteClosedPeriods: async (ids) => {
+        idsEliminados.push(ids);
+        return { deletedPeriodIds: ids };
+      }
+    },
+    confirm: async (opciones) => {
+      confirmaciones.push(opciones);
+      return true;
+    },
+    notify: (mensaje) => mensajes.push(mensaje)
+  });
+
+  history.render(container, {
+    periodosFinancieros: [{
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    }, {
+      id: secondPeriodId,
+      opcion: "1m",
+      etiqueta: "Febrero 2026",
+      inicio: "2026-02-01",
+      fin: "2026-02-28",
+      estado: "cerrado",
+      cerradoEn: "2026-03-01T00:00:00.000Z"
+    }],
+    cobros: [{ id: "cob-1", periodoId: periodId, fecha: "2026-01-05", monto: 1000 }],
+    otrosGastos: [{ id: "gasto-1", periodoId: periodId, fecha: "2026-01-06", valor: 100 }]
+  });
+
+  await botonEliminar.click();
+  assert.deepEqual(idsEliminados, [[periodId]]);
+  assert.match(confirmaciones[0].message, /1 período\(s\), 1 cobro\(s\) y 1 gasto\(s\)/);
+  assert.equal(confirmaciones[0].danger, true);
+  assert.match(mensajes[0], /fueron eliminados/);
+
+  await botonEliminarTodos.click();
+  assert.deepEqual(idsEliminados[1], [secondPeriodId, periodId]);
+  assert.equal(confirmaciones[1].title, "Eliminar todo el historial cerrado");
+});
+
+test("financial history resolves an expense type from its category", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  const periodId = "period_2026-12-11_2026-12-11";
+  history.render(container, {
+    periodosFinancieros: [{
+      id: periodId,
+      opcion: "1d",
+      etiqueta: "11 dic 2026",
+      inicio: "2026-12-11",
+      fin: "2026-12-11",
+      estado: "cerrado",
+      cerradoEn: "2026-12-11T05:03:14.000Z"
+    }],
+    categoriasGastos: [{
+      id: "cat_insumos",
+      nombre: "Insumos de consulta",
+      frecuencia: "Ocasional",
+      tipo: "Trabajo"
+    }],
+    otrosGastos: [{
+      id: "expense-1",
+      periodoId: periodId,
+      categoria: "Insumos de consulta",
+      fecha: "2026-12-11",
+      fechaPago: "2026-12-11",
+      estadoPago: "pagado",
+      valor: 45000,
+      nota: "Compra de guantes y material de atención"
+    }]
+  });
+
+  assert.match(container.innerHTML, /Trabajo · Pagado · Compra de guantes y material de atención/);
+});
+
+test("financial history breaks out refunds and movements dated after the close", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  const periodId = "period_2026-12-10_2027-01-10";
+  history.render(container, {
+    periodosFinancieros: [{
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Período de prueba",
+      inicio: "2026-12-10",
+      fin: "2027-01-10",
+      estado: "cerrado",
+      cerradoEn: "2026-12-11T03:47:24.717Z"
+    }],
+    cobros: [
+      { id: "cob-1", periodoId: periodId, fecha: "2026-12-10", monto: 60000, pagador: "Cliente" },
+      { id: "cob-2", periodoId: periodId, fecha: "2026-12-10", monto: -10000, esDevolucion: true },
+      { id: "cob-3", periodoId: periodId, fecha: "2027-01-04", monto: 20000 }
+    ],
+    otrosGastos: [
+      { id: "gasto-1", periodoId: periodId, fecha: "2026-12-10", fechaPago: "2026-12-10", valor: 143000 },
+      { id: "gasto-2", periodoId: periodId, fecha: "2027-01-10", fechaPago: "2027-01-10", valor: 1000 }
+    ]
+  });
+
+  assert.match(container.innerHTML, /Brutos \$80\.000 · devoluciones \$10\.000/);
+  assert.match(container.innerHTML, /2 movimientos tienen fecha posterior al cierre/);
+  assert.match(container.innerHTML, /Ingresos netos: <strong class="num">\$20\.000/);
+  assert.match(container.innerHTML, /gastos pagados: <strong class="num">\$1\.000/);
+  assert.match(container.innerHTML, /saldo: <strong class="num">\$19\.000/);
+  assert.match(container.innerHTML, /Saldo antes de apartados/);
+});
+
+test("financial history shows tithe owed, deliveries, and the balance after tithe", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  const periodId = "period_2027-02-02_2027-03-02";
+  const state = {
+    periodosFinancieros: [{
+      id: periodId,
+      opcion: "1m",
+      etiqueta: "Demo",
+      inicio: "2027-02-02",
+      fin: "2027-03-02",
+      estado: "cerrado",
+      cerradoEn: "2027-03-03T03:00:00.000Z"
+    }],
+    cobros: [{
+      id: "income-1",
+      periodoId: periodId,
+      fecha: "2027-02-10",
+      monto: 2500000
+    }],
+    otrosGastos: [{
+      id: "expense-1",
+      periodoId: periodId,
+      fecha: "2027-02-10",
+      fechaPago: "2027-02-10",
+      estadoPago: "pagado",
+      valor: 1075000
+    }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      deducciones: [{
+        id: "tithe-1",
+        inicio: "2027-02-02",
+        fin: "2027-03-02",
+        monto: 142500
+      }],
+      entregas: []
+    }]
+  };
+  history.render(container, state);
+
+  assert.match(container.innerHTML, /Diezmo registrado: <strong class="num">\$142\.500/);
+  assert.match(container.innerHTML, /pendiente de entregar: <strong class="num">\$142\.500/);
+  assert.match(container.innerHTML, /saldo después del diezmo: <strong class="num">\$1\.282\.500/i);
+  assert.match(container.innerHTML, /Diezmo pendiente de entregar<\/span>\s*<strong class="num val-rose">\$142\.500/);
+  assert.match(container.innerHTML, /Saldo después del diezmo/);
+  assert.match(container.innerHTML, /Diezmo pendiente de entregar/);
+  assert.match(container.innerHTML, /Deducciones registradas menos entregas/);
+  assert.match(container.innerHTML, /history-chart-label">Diezmo registrado/);
+  assert.match(container.innerHTML, /history-chart-label">Saldo después del diezmo/);
+
+  state.apartados[0].entregas = [{
+    id: "delivery-1",
+    fecha: "2027-02-28",
+    monto: 42500
+  }];
+  history.render(container, state);
+
+  assert.match(container.innerHTML, /entregado: <strong class="num">\$42\.500/);
+  assert.match(container.innerHTML, /pendiente de entregar: <strong class="num">\$100\.000/);
+  assert.match(container.innerHTML, /Diezmo pendiente de entregar<\/span>\s*<strong class="num val-rose">\$100\.000/);
+});
+
 test("person forms assign multiple catalog services and escape user input against XSS", () => {
   const html = representarPlantilla("modal-person", {
     title: "Editar persona",
@@ -232,10 +571,7 @@ test("money presenter shows ordinary expense entries without the removed transpo
       gastosPorFrecuencia: { Ocasional: 10000 },
       gastosPorCategoria: { Alimentación: 10000 },
       gastosPorCategoriaYFrecuencia: { Ocasional: { Alimentación: 10000 } },
-      gastosPorTipoYFrecuencia: { Ocasional: { Trabajo: 0, Personal: 10000, "Sin clasificar": 0 } },
-      obligacionesProgramadas: [],
-      totalObligaciones: 0,
-      totalObligacionesProgramadas: 0
+      gastosPorTipoYFrecuencia: { Ocasional: { Trabajo: 0, Personal: 10000, "Sin clasificar": 0 } }
     }
   });
   const html = representarMoneyVista(modelo);
@@ -424,6 +760,10 @@ test("summary view subtracts provisional tithe from the estimated net balance", 
       diezmoBaseMonto: 2620000,
       diezmoMonto: 0,
       diezmoProvisional: 262000,
+      diezmoProvisionalBaseMonto: 2620000,
+      diezmoProvisionalInicio: "2026-12-01",
+      diezmoProvisionalFin: "2026-12-31",
+      diezmoFrecuencia: "Mensual",
       saldoDisponible: 2620000,
       saldoEstimado: 2358000,
       cobrosCount: 48,
@@ -437,6 +777,8 @@ test("summary view subtracts provisional tithe from the estimated net balance", 
 
   assert.match(html, /Ganancia estimada después del diezmo/);
   assert.match(html, /Diezmo provisional \(estimado, aún no definitivo\)/);
+  assert.match(html, /10% de \$2\.620\.000/);
+  assert.match(html, /1 dic 2026–31 dic 2026/);
   assert.match(html, /− \$262\.000/);
   assert.match(html, /6\. = Ganancia estimada después del diezmo<\/span>\s*<strong class="num">\$2\.358\.000/);
   assert.doesNotMatch(html, /provisional, no descontado/);
@@ -481,7 +823,7 @@ test("income view does not duplicate navigation to the Agenda section", () => {
   assert.doesNotMatch(html, /btnGoAgendaFromIng|Ir a Agenda/);
 });
 
-test("income view shows grouped appointment allocations and available collection action", () => {
+test("income view shows individual appointment payments without the removed group action", () => {
   const estado = {
     meta: { hoyISO: "2026-12-05" },
     config: {
@@ -501,13 +843,13 @@ test("income view shows grouped appointment allocations and available collection
     ],
     cobros: [
       {
-        id: "grouped-payment",
+        id: "individual-payment",
+        citaId: "appointment-1",
         fecha: "2026-12-03",
         monto: 50000,
         medio: "Transferencia",
         pagador: "Laura",
-        nota: "Pago agrupado",
-        asignaciones: [{ citaId: "appointment-1", monto: 50000 }]
+        nota: "Cita cobrada"
       }
     ],
     otrosGastos: [],
@@ -536,8 +878,9 @@ test("income view shows grouped appointment allocations and available collection
   });
   const html = representarMoneyVista(modelo);
 
-  assert.match(html, /Registrar un pago para varias citas/);
-  assert.match(html, /Aplicado a: 2 dic 2026 \$50\.000/);
+  assert.doesNotMatch(html, /Varias citas|Cobrar varias citas/);
+  assert.match(html, /badge badge-teal">Cita/);
+  assert.match(html, /Cita cobrada/);
 });
 
 test("empty money summary explains how its comparison will populate", () => {
@@ -591,6 +934,10 @@ test("financial analysis subtracts provisional tithe from the estimated balance"
       totalGastosSinClasificar: 0,
       diezmoMonto: 0,
       diezmoProvisional: 8000,
+      diezmoProvisionalBaseMonto: 80000,
+      diezmoProvisionalInicio: "2026-12-08",
+      diezmoProvisionalFin: "2026-12-14",
+      diezmoFrecuencia: "Semanal",
       diezmoReglaConfigurada: true,
       diezmoTipo: "porcentaje",
       diezmoPorcentaje: 10,
@@ -614,6 +961,7 @@ test("financial analysis subtracts provisional tithe from the estimated balance"
   const html = representarMoneyVista(modelo);
 
   assert.match(html, /Diezmo provisional \(estimado, aún no definitivo\)/);
+  assert.match(html, /Estimación Semanal 8 dic 2026–14 dic 2026: 10% de ganancia \$80\.000/);
   assert.match(html, /Ganancia estimada después del diezmo/);
   assert.match(html, /\$72\.000/);
 });
@@ -738,4 +1086,74 @@ test("agenda updates filtered appointments and period summary when switching Dia
 
   const mensualHtml = representarAgendaVista(crearAgendaModelo(estado, { tab: "citas", viewMode: "1m", selectedDate: "2026-12-05" }));
   assert.match(mensualHtml, /3 citas · Mensual \(1 al 31 dic 2026\)/);
+});
+
+test("agenda status filter buttons render the selected appointment subset", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-10" },
+    config: { selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-10" } },
+    servicios: [{ id: "srv_1", nombre: "Terapia", duracionMin: 60, valor: 80000, lugar: "Domicilio" }],
+    pacientes: [
+      { id: "pac_ana", nombre: "Ana Belén", servicioIds: ["srv_1"] },
+      { id: "pac_bruno", nombre: "Bruno Rojas", servicioIds: ["srv_1"] },
+      { id: "pac_carla", nombre: "Carla Méndez", servicioIds: ["srv_1"] },
+      { id: "pac_diego", nombre: "Diego Paredes", servicioIds: ["srv_1"] }
+    ],
+    citas: [
+      { id: "c_ana", pacienteId: "pac_ana", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "09:00", fin: "10:00", valor: 80000, estado: "programada" },
+      { id: "c_bruno", pacienteId: "pac_bruno", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "10:00", fin: "11:00", valor: 80000, estado: "confirmada" },
+      { id: "c_carla", pacienteId: "pac_carla", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "11:00", fin: "12:00", valor: 80000, estado: "realizada" },
+      { id: "c_diego", pacienteId: "pac_diego", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "12:00", fin: "13:00", valor: 80000, estado: "realizada" }
+    ],
+    cobros: [{ id: "p_diego", citaId: "c_diego", fecha: "2026-12-10", monto: 80000 }]
+  };
+  const statusIds = ["todas", "pendientes", "realizadas", "por_cobrar"];
+  const crearBotonFiltro = (id) => {
+    const listeners = new Map();
+    return {
+      getAttribute: (name) => name === "data-agenda-status-filter" ? id : null,
+      addEventListener: (event, listener) => listeners.set(event, listener),
+      click: () => listeners.get("click")?.()
+    };
+  };
+  const container = {
+    html: "",
+    buttons: [],
+    set innerHTML(html) {
+      this.html = html;
+      this.buttons = statusIds.map(crearBotonFiltro);
+    },
+    querySelectorAll(selector) {
+      return selector === "[data-agenda-status-filter]" ? this.buttons : [];
+    },
+    querySelector() { return null; }
+  };
+  const controlador = crearAgendaControlador({
+    store: {},
+    modals: {},
+    onRender: () => {}
+  });
+  controlador.render(container, estado);
+  assert.doesNotMatch(container.html, /btnAgendaCobroAgrupado|Cobrar varias citas/);
+
+  const comprobarFiltro = (id, incluidos, excluidos) => {
+    container.buttons.find((button) => button.getAttribute("data-agenda-status-filter") === id).click();
+    for (const nombre of incluidos) assert.ok(container.html.includes(nombre), `${id} debe mostrar ${nombre}`);
+    for (const nombre of excluidos) assert.ok(!container.html.includes(nombre), `${id} no debe mostrar ${nombre}`);
+    assert.match(container.html, new RegExp(`aria-selected="true" class="pill-tab active" data-agenda-status-filter="${id}"`));
+  };
+
+  comprobarFiltro("pendientes", ["Ana Belén", "Bruno Rojas"], ["Carla Méndez", "Diego Paredes"]);
+  comprobarFiltro("realizadas", ["Carla Méndez", "Diego Paredes"], ["Ana Belén", "Bruno Rojas"]);
+  comprobarFiltro("por_cobrar", ["Carla Méndez"], ["Ana Belén", "Bruno Rojas", "Diego Paredes"]);
+  comprobarFiltro("todas", ["Ana Belén", "Bruno Rojas", "Carla Méndez", "Diego Paredes"], []);
+
+  const estadoSinPendientes = structuredClone(estado);
+  estadoSinPendientes.cobros.push({ id: "p_carla", citaId: "c_carla", fecha: "2026-12-10", monto: 80000 });
+  const modeloSinPendientes = crearAgendaModelo(estadoSinPendientes, {
+    tab: "citas",
+    viewMode: "1m",
+    selectedDate: "2026-12-10"
+  });
+  assert.doesNotMatch(representarAgendaVista(modeloSinPendientes), /btnAgendaCobroAgrupado/);
 });

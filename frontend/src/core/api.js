@@ -42,7 +42,7 @@ async function solicitudJson(url, opciones = {}, tiempoEsperaMs = PREDETERMINADO
       error.status = respuesta.status;
       error.data = datos;
       if (respuesta.status === 401 && typeof window !== "undefined") {
-        window.location.replace("/");
+        window.location.replace(window.location.pathname === "/admin" ? "/admin" : "/");
       }
       throw error;
     }
@@ -105,11 +105,29 @@ export function cerrarSesion() {
   return solicitudJson("./api/auth/logout", { method: "POST", body: "{}" });
 }
 
-export function iniciarCambioCuentaGoogle(email) {
-  return solicitudJson("./api/auth/google/change", {
-    method: "POST",
-    body: JSON.stringify({ email })
+export function obtenerUsuariosAdmin() {
+  return solicitudJson("./api/admin/users", { method: "GET" });
+}
+
+export function actualizarEstadoUsuarioAdmin(userId, status) {
+  return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status })
   });
+}
+
+export function eliminarUsuarioAdmin(userId) {
+  return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE"
+  });
+}
+
+export function obtenerHistorialFinancieroUsuarioAdmin(userId) {
+  return solicitudJson(
+    `./api/admin/users/${encodeURIComponent(userId)}/financial-history`,
+    { method: "GET" },
+    15_000
+  );
 }
 
 export {

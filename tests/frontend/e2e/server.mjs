@@ -11,6 +11,8 @@ const aplicacion = await inicioServidor({
   schema: `e2e_${randomUUID().replaceAll("-", "")}`,
   dropSchemaOnClose: true,
   authRequired: false,
+  httpsKeyFile: "",
+  httpsCertFile: "",
   staticDir: path.join(repositoryRoot, "frontend", "dist")
 });
 console.log(`Playwright test server ready at ${aplicacion.url}`);

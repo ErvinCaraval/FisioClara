@@ -1,5 +1,10 @@
 import { enRango } from "../calendar.js";
 
+export function movimientoPerteneceAlRango(movimiento, fecha, inicioISO, finISO, periodoId = null) {
+  if (periodoId && movimiento.periodoId) return movimiento.periodoId === periodoId;
+  return Boolean(fecha && enRango(fecha, inicioISO, finISO));
+}
+
 export function obtenerGastoFrecuencia(estado, gasto) {
   const guardadoFrecuencia = ["Diario", "Semanal", "Quincenal", "Mensual", "Trimestral", "Semestral", "Anual", "Ocasional"].includes(gasto.frecuencia)
     ? gasto.frecuencia
@@ -17,9 +22,9 @@ export function obtenerGastoFecha(gasto, fechaCriterio) {
     : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
 }
 
-export function obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio) {
+export function obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio, periodoId = null) {
   return (estado.otrosGastos || []).filter((gasto) => {
     const fecha = obtenerGastoFecha(gasto, fechaCriterio);
-    return fecha && enRango(fecha, inicioISO, finISO);
+    return movimientoPerteneceAlRango(gasto, fecha, inicioISO, finISO, periodoId);
   });
 }

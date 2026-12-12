@@ -1,4 +1,5 @@
 const TIMEZONE = "America/Bogota";
+export const ESTADO_ESQUEMA_VERSION = 12;
 
 export function obtenerHoyISO(ahora = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -14,17 +15,25 @@ export function obtenerHoyISO(ahora = new Date()) {
 export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
   return {
     categoriasGastos: [],
-    meta: { hoyISO: hoyISO, demoDataVersion: 6, schemaVersion: 6 },
+    meta: { hoyISO: hoyISO, demoDataVersion: 6, schemaVersion: ESTADO_ESQUEMA_VERSION },
     config: {
       tipoEmpresa: "PN",
       recordatorios: [],
-      selectorGlobal: { opcion: "1m", fechaReferencia: hoyISO },
+      selectorGlobal: {
+        opcion: "1m",
+        fechaReferencia: hoyISO,
+        modoPeriodo: "calendario",
+        intervalo: 1,
+        fechaAncla: null,
+        customStart: null,
+        customEnd: null,
+        ajustesPorPeriodo: {}
+      },
       periodicidades: {
-        ingresos: { nombre: "Ingresos", opcion: "1m", estado: "activa" },
-        gastos: { nombre: "Gastos", opcion: "1m", estado: "activa" },
-        apartados: { nombre: "Apartados y diezmo", opcion: "1m", estado: "activa" },
-        resumen: { nombre: "Resumen financiero", opcion: "1m", estado: "activa" },
-        obligaciones: { nombre: "Obligaciones legales", opcion: "1m", estado: "activa", esLegalMixta: true }
+        ingresos: { nombre: "Ingresos", opcion: "1m", estado: "activa", modoPeriodo: "calendario", intervalo: 1, fechaAncla: null, customStart: null, customEnd: null, ajustesPorPeriodo: {} },
+        gastos: { nombre: "Gastos", opcion: "1m", estado: "activa", modoPeriodo: "calendario", intervalo: 1, fechaAncla: null, customStart: null, customEnd: null, ajustesPorPeriodo: {} },
+        apartados: { nombre: "Apartados y diezmo", opcion: "1m", estado: "activa", modoPeriodo: "calendario", intervalo: 1, fechaAncla: null, customStart: null, customEnd: null, ajustesPorPeriodo: {} },
+        resumen: { nombre: "Resumen financiero", opcion: "1m", estado: "activa", modoPeriodo: "calendario", intervalo: 1, fechaAncla: null, customStart: null, customEnd: null, ajustesPorPeriodo: {} }
       }
     },
     servicios: [
@@ -42,6 +51,7 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
     seriesCitas: [],
     cobros: [],
     otrosGastos: [],
+    periodosFinancieros: [],
     gastosRecurrentes: [],
     apartados: [{
       id: "apa_diezmo",
@@ -59,7 +69,6 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
       deducciones: [],
       entregas: []
     }],
-    obligaciones: [],
     auditoria: []
   };
 }

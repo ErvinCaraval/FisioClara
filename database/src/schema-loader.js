@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const esquemaDirectorio = path.join(__dirname, "../schema");
-const esquemaModules = [
+export const esquemaModules = [
   "00_core.sql",
   "10_appointments.sql",
   "20_payments_expenses.sql",

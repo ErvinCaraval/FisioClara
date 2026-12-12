@@ -418,6 +418,7 @@ $$;
 DO $$
 DECLARE
   has_group_flag BOOLEAN;
+  has_legacy_payment_link BOOLEAN;
   has_invalid_group BOOLEAN;
 BEGIN
   SELECT EXISTS (
@@ -427,7 +428,14 @@ BEGIN
       AND column_name = 'es_grupal'
   ) INTO has_group_flag;
 
-  IF has_group_flag THEN
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'cobros'
+      AND column_name IN ('cita_id', 'cita_id_snapshot')
+  ) INTO has_legacy_payment_link;
+
+  IF has_group_flag AND has_legacy_payment_link THEN
     EXECUTE $query$
       SELECT EXISTS (
         SELECT 1

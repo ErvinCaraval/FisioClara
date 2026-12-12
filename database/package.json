@@ -5,8 +5,11 @@
   "description": "Esquema, adaptador PostgreSQL, configuración y utilidades de datos para FisioClara.",
   "type": "module",
   "scripts": {
+    "precheck": "npm run schema:generate",
     "check": "node scripts/check.mjs",
-    "test": "node --env-file-if-exists=.env --test ../tests/database/*.test.js"
+    "pretest": "npm run schema:generate",
+    "test": "node --env-file-if-exists=.env --test ../tests/database/*.test.js",
+    "schema:generate": "node scripts/generate-schema.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"

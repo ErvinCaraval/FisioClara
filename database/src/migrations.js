@@ -1,25 +1,63 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cargarEsquemaSql } from "./schema-loader.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationDirectorio = path.join(__dirname, "../migrations");
-const migrationVersions = [
+export const migrationVersions = [
   "20261208_remove_savings_goals_and_trips",
   "20261209_remove_predefined_expense_categories",
   "20261210_add_appointment_series",
-  "20261211_normalize_persisted_state"
+  "20261211_normalize_persisted_state",
+  "20261212_align_state_schema_version",
+  "20261213_enforce_domain_constraints",
+  "20261214_normalize_relational_links",
+  "20261215_enforce_single_auth_session",
+  "20261216_bind_auth_session_to_tab",
+  "20261217_add_period_cadence",
+  "20261218_enforce_tithe_amount_integrity",
+  "20261219_period_settings_per_frequency",
+  "20261220_remove_grouped_payments_and_projected_obligations",
+  "20261221_reintroduce_recurring_expenses",
+  "20261222_add_financial_period_closures",
+  "20261223_link_savings_deliveries_to_closed_periods",
+  "20261224_add_period_option_catalog",
+  "20261225_link_auth_sessions_to_user",
+  "20261226_enable_multiuser_google_tenants",
+  "20261227_add_admin_user_approval",
+  "20261228_add_admin_access_audit"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,
   await fs.readFile(path.join(migrationDirectorio, `${version}.sql`), "utf8")
 ]));
 
-export async function ejecutarMigrations(grupoConexiones) {
+export async function ejecutarMigrations(grupoConexiones, { schema = null, initializeSchema = false } = {}) {
+  if (schema && !/^fisioclara_usuario_[1-9]\d*_[a-f0-9]{16}$/.test(schema)) {
+    throw new Error("El esquema de usuario PostgreSQL no es válido.");
+  }
   const cliente = await grupoConexiones.connect();
   try {
     await cliente.query("BEGIN");
-    await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_schema_migrations"]);
+    await cliente.query(
+      "SELECT pg_advisory_xact_lock(hashtext($1))",
+      [schema ? `fisioclara_schema_migrations:${schema}` : "fisioclara_schema_migrations"]
+    );
+    if (schema) {
+      await cliente.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
+      await cliente.query(`SET LOCAL search_path TO "${schema}"`);
+    }
+
+    if (initializeSchema) {
+      const schemaExists = await cliente.query(
+        "SELECT to_regclass('app_schema_migrations') IS NOT NULL AS initialized"
+      );
+      if (!schemaExists.rows[0].initialized) {
+        await cliente.query(await cargarEsquemaSql());
+      }
+    }
+
     await cliente.query(`
       CREATE TABLE IF NOT EXISTS app_schema_migrations (
         version TEXT PRIMARY KEY,

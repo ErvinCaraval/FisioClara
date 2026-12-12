@@ -1,5 +1,5 @@
 import { expect, prueba as pruebaSinBootstrap } from "./playwright-api.js";
-import { prueba, navegarA } from "./support.js";
+import { prueba, navegarA, leerRemotoEstado } from "./support.js";
 
 const periods = ["1d", "7d", "15d", "1m", "3m", "6m", "1y"];
 
@@ -22,6 +22,114 @@ pruebaSinBootstrap("unauthenticated visitors only see the Google login gate", as
   await expect(page.locator("#applicationRoot")).toBeHidden();
   await expect(page.locator("#googleLoginButton")).toBeHidden();
   await expect(page.locator("#loginSetupMessage")).toContainText("no está configurado");
+});
+
+prueba("main sections support direct URLs, reload, and browser history", async ({ page: pagina }) => {
+  await pagina.goto("/");
+  await expect(pagina).toHaveURL(/\/resumen$/);
+  await expect(pagina.locator('.nav-item[data-tab="hoy"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.goto("/agenda");
+  await expect(pagina).toHaveURL(/\/agenda$/);
+  await expect(pagina.locator('.nav-item[data-tab="agenda"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.reload();
+  await expect(pagina.locator('.nav-item[data-tab="agenda"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await expect(pagina).toHaveURL(/\/dinero$/);
+  await expect(pagina.locator('.nav-item[data-tab="dinero"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.goBack();
+  await expect(pagina).toHaveURL(/\/agenda$/);
+  await expect(pagina.locator('.nav-item[data-tab="agenda"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.goForward();
+  await expect(pagina).toHaveURL(/\/dinero$/);
+  await expect(pagina.locator('.nav-item[data-tab="dinero"]')).toHaveAttribute("aria-current", "page");
+
+  await pagina.goto("/historial");
+  await expect(pagina.locator('.nav-item[data-tab="historial"]')).toHaveAttribute("aria-current", "page");
+  await expect(pagina.getByRole("heading", { name: "Historial de movimientos" })).toBeVisible();
+  await pagina.reload();
+  await expect(pagina.locator('.nav-item[data-tab="historial"]')).toHaveAttribute("aria-current", "page");
+});
+
+prueba("custom inclusive period ranges are saved and restored from PostgreSQL", async ({ page: pagina, request: solicitud }) => {
+  await pagina.locator("[data-period-customize]").click();
+  await pagina.locator("[data-period-mode]").selectOption("rango");
+  await pagina.locator("[data-period-start]").fill("2026-12-10");
+  await pagina.locator("[data-period-end]").fill("2027-01-10");
+  await pagina.locator("[data-period-apply]").click();
+
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 dic 2026 al 10 ene 2027");
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  let { state: estado } = await leerRemotoEstado(solicitud);
+  expect(estado.config.selectorGlobal).toMatchObject({
+    modoPeriodo: "rango",
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10",
+    ajustesPorPeriodo: {
+      "1m": { modoPeriodo: "rango", customStart: "2026-12-10", customEnd: "2027-01-10" }
+    }
+  });
+
+  await pagina.locator('[data-hoy-per="7d"]').click();
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("7 al 13 dic 2026");
+  await pagina.locator("[data-period-customize]").click();
+  await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
+  await pagina.locator("[data-period-mode]").selectOption("anclado");
+  await pagina.locator("[data-period-interval]").fill("2");
+  await pagina.locator("[data-period-anchor]").fill("2026-12-10");
+  await pagina.locator("[data-period-apply]").click();
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 al 23 dic 2026");
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  ({ state: estado } = await leerRemotoEstado(solicitud));
+  expect(estado.config.selectorGlobal).toMatchObject({
+    opcion: "7d",
+    modoPeriodo: "anclado",
+    intervalo: 2,
+    fechaAncla: "2026-12-10",
+    ajustesPorPeriodo: {
+      "1m": { modoPeriodo: "rango", customStart: "2026-12-10", customEnd: "2027-01-10" },
+      "7d": { modoPeriodo: "anclado", intervalo: 2, fechaAncla: "2026-12-10" }
+    }
+  });
+
+  await pagina.locator('[data-hoy-per="1m"]').click();
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 dic 2026 al 10 ene 2027");
+  await pagina.locator("[data-period-customize]").click();
+  await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
+  await pagina.locator("[data-period-mode]").selectOption("calendario");
+  await pagina.locator("[data-period-apply]").click();
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  ({ state: estado } = await leerRemotoEstado(solicitud));
+  expect(estado.config.selectorGlobal.modoPeriodo).toBe("calendario");
+});
+
+prueba("period customization is available below the choices in Agenda and every Money section", async ({ page: pagina }) => {
+  await pagina.locator('.nav-item[data-tab="agenda"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toBeVisible();
+  await pagina.locator("[data-period-customize]").click();
+  await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
+  await expect(pagina.locator("[data-period-config-panel]")).toHaveAttribute("open", "");
+  await pagina.getByRole("button", { name: "Cancelar" }).click();
+  await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
+  await pagina.setViewportSize({ width: 320, height: 640 });
+  await pagina.locator("[data-period-customize]").click();
+  const dialogoMovil = await pagina.locator("[data-period-config-panel]").boundingBox();
+  expect(dialogoMovil.x).toBeGreaterThanOrEqual(0);
+  expect(dialogoMovil.x + dialogoMovil.width).toBeLessThanOrEqual(320);
+  expect(dialogoMovil.y).toBeGreaterThanOrEqual(0);
+  expect(dialogoMovil.y + dialogoMovil.height).toBeLessThanOrEqual(640);
+  await pagina.keyboard.press("Escape");
+  await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
+
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  for (const pestana of ["ingresos", "gastos", "apartados", "resumen"]) {
+    await pagina.locator(`[data-din-tab="${pestana}"]`).click();
+    await expect(pagina.locator("[data-period-customize]")).toBeVisible();
+  }
 });
 
 prueba("main navigation, every period, theme persistence, backup modal and mobile layout", async ({ page: pagina }) => {
@@ -88,13 +196,84 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   await pagina.locator("#btnHeaderTheme").click();
   await expect(pagina.locator("html")).toHaveAttribute("data-theme", "light");
 
+  await pagina.setViewportSize({ width: 390, height: 844 });
   await pagina.locator("#btnHeaderBackup").click();
   await expect(pagina.locator("#modalBackdrop")).toBeVisible();
+  const modalPadding = await pagina.locator("#modalSheet").evaluate((sheet) => {
+    const style = getComputedStyle(sheet);
+    return {
+      top: Number.parseFloat(style.paddingTop),
+      right: Number.parseFloat(style.paddingRight),
+      bottom: Number.parseFloat(style.paddingBottom)
+    };
+  });
+  expect(modalPadding.top).toBeGreaterThan(0);
+  expect(modalPadding.right).toBeGreaterThan(0);
+  expect(modalPadding.bottom).toBeGreaterThan(0);
   await pagina.locator("#modalBackdrop [data-close-modal]").click();
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
 
-  await pagina.setViewportSize({ width: 390, height: 844 });
   await expect(pagina.locator(".bottom-nav")).toBeVisible();
+  const mobileSpacing = await pagina.evaluate(() => ({
+    headerTop: Number.parseFloat(getComputedStyle(document.querySelector(".app-header")).paddingTop),
+    mainBottom: Number.parseFloat(getComputedStyle(document.querySelector("#appMain")).paddingBottom),
+    navHeight: document.querySelector(".bottom-nav").getBoundingClientRect().height
+  }));
+  expect(mobileSpacing.headerTop).toBeGreaterThan(0);
+  expect(mobileSpacing.mainBottom).toBeGreaterThanOrEqual(88);
+  expect(mobileSpacing.navHeight).toBeGreaterThanOrEqual(72);
+  const mobileHeader = await pagina.evaluate(() => {
+    const title = document.querySelector(".app-title");
+    const subtitle = document.querySelector(".app-kicker");
+    const logout = document.querySelector(".logout-button");
+    return {
+      titleHeight: title.getBoundingClientRect().height,
+      titleLineHeight: Number.parseFloat(getComputedStyle(title).lineHeight),
+      subtitleDisplay: getComputedStyle(subtitle).display,
+      logoutHeight: logout.getBoundingClientRect().height
+    };
+  });
+  expect(mobileHeader.titleHeight).toBeLessThanOrEqual(mobileHeader.titleLineHeight + 2);
+  expect(mobileHeader.subtitleDisplay).toBe("none");
+  expect(mobileHeader.logoutHeight).toBeGreaterThanOrEqual(38);
+  const mobilePeriodCarousel = await pagina.locator(".income-period-controls .carousel-track").evaluate((track) => ({
+    display: getComputedStyle(track).display,
+    scrollWidth: track.scrollWidth,
+    clientWidth: track.clientWidth,
+    optionCount: track.querySelectorAll(".pill-tab").length
+  }));
+  expect(mobilePeriodCarousel.display).toBe("flex");
+  expect(mobilePeriodCarousel.scrollWidth).toBeGreaterThan(mobilePeriodCarousel.clientWidth);
+  expect(mobilePeriodCarousel.optionCount).toBe(7);
+  await pagina.setViewportSize({ width: 320, height: 844 });
+  const narrowHeader = await pagina.evaluate(() => {
+    const title = document.querySelector(".app-title");
+    const buttons = [...document.querySelectorAll(".header-badges button")];
+    const navigationLabels = [...document.querySelectorAll(".bottom-nav .nav-item span")];
+    return {
+      titleFits: title.scrollWidth <= title.clientWidth,
+      navigationLabelsFit: navigationLabels.every((label) => label.scrollWidth <= label.clientWidth + 1),
+      buttonsMeetTouchSize: buttons.every((button) => {
+        const bounds = button.getBoundingClientRect();
+        return bounds.width >= 40 && bounds.height >= 44;
+      })
+    };
+  });
+  expect(narrowHeader.titleFits).toBe(true);
+  expect(narrowHeader.navigationLabelsFit).toBe(true);
+  expect(narrowHeader.buttonsMeetTouchSize).toBe(true);
+  const narrowPeriodCarousel = await pagina.locator(".income-period-controls .carousel-track").evaluate((track) => ({
+    display: getComputedStyle(track).display,
+    overflowX: getComputedStyle(track).overflowX,
+    scrollWidth: track.scrollWidth,
+    clientWidth: track.clientWidth,
+    optionCount: track.querySelectorAll(".pill-tab").length
+  }));
+  expect(narrowPeriodCarousel.display).toBe("flex");
+  expect(narrowPeriodCarousel.overflowX).toBe("auto");
+  expect(narrowPeriodCarousel.scrollWidth).toBeGreaterThan(narrowPeriodCarousel.clientWidth);
+  expect(narrowPeriodCarousel.optionCount).toBe(7);
+  await pagina.setViewportSize({ width: 390, height: 844 });
 
   const verificarNoHorizontalDesbordamiento = async () => {
     const widths = await pagina.evaluate(() => ({
@@ -140,19 +319,28 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
         if (section === "gastos") {
           await pagina.setViewportSize({ width: 1440, height: 900 });
           const resumenDesktop = await pagina.locator(".expense-summary").boundingBox();
-          const obligacionesDesktop = await pagina.locator(".expense-obligations").boundingBox();
           const movimientosDesktop = await pagina.locator(".expense-movements").boundingBox();
-          expect(Math.abs(resumenDesktop.y - obligacionesDesktop.y)).toBeLessThan(2);
-          expect(movimientosDesktop.y).toBeGreaterThanOrEqual(
-            Math.max(resumenDesktop.y + resumenDesktop.height, obligacionesDesktop.y + obligacionesDesktop.height)
-          );
+          expect(await pagina.locator(".expense-obligations").count()).toBe(0);
+          expect(movimientosDesktop.y).toBeGreaterThanOrEqual(resumenDesktop.y + resumenDesktop.height);
+          const personalizarDesktop = await pagina.locator(".period-customize-trigger").boundingBox();
+          const frecuenciaDesktop = await pagina.locator("[data-period-scope]").first().boundingBox();
+          const filaPersonalizarDesktop = await pagina.locator(".period-customize-row").boundingBox();
+          expect(personalizarDesktop.y).toBeGreaterThanOrEqual(frecuenciaDesktop.y + frecuenciaDesktop.height);
+          expect(Math.abs(
+            personalizarDesktop.x + personalizarDesktop.width -
+            filaPersonalizarDesktop.x - filaPersonalizarDesktop.width
+          )).toBeLessThan(2);
 
           await pagina.setViewportSize({ width: 390, height: 844 });
-          const resumenMobile = await pagina.locator(".expense-summary").boundingBox();
-          const obligacionesMobile = await pagina.locator(".expense-obligations").boundingBox();
-          const movimientosMobile = await pagina.locator(".expense-movements").boundingBox();
-          expect(obligacionesMobile.y).toBeGreaterThan(resumenMobile.y);
-          expect(movimientosMobile.y).toBeGreaterThan(obligacionesMobile.y);
+          const personalizarMobile = await pagina.locator(".period-customize-trigger").boundingBox();
+          const frecuenciaMobile = await pagina.locator("[data-period-scope]").first().boundingBox();
+          const filaPersonalizarMobile = await pagina.locator(".period-customize-row").boundingBox();
+          expect(personalizarMobile.y).toBeGreaterThanOrEqual(frecuenciaMobile.y + frecuenciaMobile.height);
+          expect(Math.abs(
+            personalizarMobile.x + personalizarMobile.width -
+            filaPersonalizarMobile.x - filaPersonalizarMobile.width
+          )).toBeLessThan(2);
+          expect(await pagina.locator(".expense-obligations").count()).toBe(0);
         }
       }
     }

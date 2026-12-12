@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import pg from "pg";
+import { isDeepStrictEqual } from "node:util";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
 import { construirLimpioEstado } from "./state/defaults.js";
+import { isoFecha } from "./state/mapping.js";
 import { leerEstadoInstantanea } from "./state/read.js";
 import { escribirEstadoInternal } from "./state/write.js";
 
@@ -15,40 +18,198 @@ function verificarEsquemaNombre(esquema) {
   }
 }
 
+function verificarCierresPeriodosInmutables(
+  estadoAnterior,
+  estadoSiguiente,
+  periodosEliminables = new Set()
+) {
+  const periodosCerrados = new Map(
+    (estadoAnterior.periodosFinancieros || [])
+      .filter((periodo) => periodo.estado === "cerrado")
+      .map((periodo) => [periodo.id, periodo])
+  );
+  const periodosSiguientes = new Map(
+    (estadoSiguiente.periodosFinancieros || []).map((periodo) => [periodo.id, periodo])
+  );
+  const entregasAnteriores = new Map(
+    (estadoAnterior.apartados || []).flatMap((apartado) => apartado.entregas || [])
+      .map((entrega) => [entrega.id, entrega])
+  );
+  const entregasSiguientes = new Map(
+    (estadoSiguiente.apartados || []).flatMap((apartado) => apartado.entregas || [])
+      .map((entrega) => [entrega.id, entrega])
+  );
+
+  function verificarEntregasPeriodo(periodoId, permitirDesvincular) {
+    for (const [entregaId, entrega] of entregasAnteriores) {
+      if (entrega.periodoId !== periodoId) continue;
+      const entregaSiguiente = entregasSiguientes.get(entregaId);
+      const datosAnteriores = { ...entrega };
+      const datosSiguientes = entregaSiguiente ? { ...entregaSiguiente } : null;
+      delete datosAnteriores.periodoId;
+      if (datosSiguientes) delete datosSiguientes.periodoId;
+      const periodoValido = permitirDesvincular
+        ? !entregaSiguiente?.periodoId
+        : entregaSiguiente?.periodoId === periodoId;
+      if (!entregaSiguiente || !periodoValido || !isDeepStrictEqual(datosAnteriores, datosSiguientes)) {
+        const error = new Error(
+          permitirDesvincular
+            ? "Al eliminar un período, sus aportes asociados deben conservarse y desvincularse."
+            : "Un aporte perteneciente a un período cerrado no se puede modificar ni eliminar."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+    }
+
+    for (const entrega of entregasSiguientes.values()) {
+      if (entrega.periodoId !== periodoId) continue;
+      const entregaAnterior = entregasAnteriores.get(entrega.id);
+      if (
+        !entregaAnterior ||
+        entregaAnterior.periodoId !== periodoId ||
+        !isDeepStrictEqual(entregaAnterior, entrega)
+      ) {
+        const error = new Error("No se pueden agregar ni reasignar aportes a un período cerrado.");
+        error.statusCode = 409;
+        throw error;
+      }
+    }
+  }
+
+  for (const [periodoId, periodo] of periodosCerrados) {
+    const periodoSiguiente = periodosSiguientes.get(periodoId);
+    if (!periodoSiguiente && periodosEliminables.has(periodoId)) {
+      for (const clave of ["cobros", "otrosGastos"]) {
+        if ((estadoSiguiente[clave] || []).some((movimiento) => movimiento.periodoId === periodoId)) {
+          const error = new Error("No se pueden dejar movimientos asignados a un período eliminado.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+      verificarEntregasPeriodo(periodoId, true);
+      continue;
+    }
+    if (!isDeepStrictEqual(periodo, periodoSiguiente)) {
+      const error = new Error("Un período cerrado no se puede modificar ni eliminar.");
+      error.statusCode = 409;
+      throw error;
+    }
+  }
+
+  for (const clave of ["cobros", "otrosGastos"]) {
+    const anteriores = new Map((estadoAnterior[clave] || []).map((movimiento) => [movimiento.id, movimiento]));
+    const siguientes = new Map((estadoSiguiente[clave] || []).map((movimiento) => [movimiento.id, movimiento]));
+    for (const [periodoId] of periodosCerrados) {
+      if (periodosEliminables.has(periodoId) && !periodosSiguientes.has(periodoId)) continue;
+      for (const movimiento of estadoAnterior[clave] || []) {
+        if (movimiento.periodoId !== periodoId) continue;
+        if (!isDeepStrictEqual(movimiento, siguientes.get(movimiento.id))) {
+          const error = new Error("Un movimiento perteneciente a un período cerrado no se puede modificar ni eliminar.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+      for (const movimiento of estadoSiguiente[clave] || []) {
+        if (movimiento.periodoId !== periodoId) continue;
+        if (!isDeepStrictEqual(movimiento, anteriores.get(movimiento.id))) {
+          const error = new Error("No se pueden agregar ni reasignar movimientos a un período cerrado.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+    }
+  }
+
+  for (const [periodoId] of periodosCerrados) {
+    if (periodosEliminables.has(periodoId) && !periodosSiguientes.has(periodoId)) continue;
+    verificarEntregasPeriodo(periodoId, false);
+  }
+}
+
+async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
+  const limpieza = new Pool({ connectionString: baseDatosUrl, max: 1 });
+  try {
+    const schemaHash = createHash("sha256").update(esquemaBase).digest("hex").slice(0, 16);
+    const tenants = await limpieza.query(
+      "SELECT schema_name FROM information_schema.schemata WHERE schema_name ~ $1",
+      [`^fisioclara_usuario_[0-9]+_${schemaHash}$`]
+    );
+    for (const { schema_name: tenantSchema } of tenants.rows) {
+      if (!/^fisioclara_usuario_[1-9]\d*_[a-f0-9]{16}$/.test(tenantSchema)) continue;
+      await limpieza.query(`DROP SCHEMA IF EXISTS "${tenantSchema}" CASCADE`);
+    }
+    await limpieza.query(`DROP SCHEMA IF EXISTS "${esquemaBase}" CASCADE`);
+  } finally {
+    await limpieza.end();
+  }
+}
+
 export async function crearBaseDatos(baseDatosUrl, {
+  migrationDatabaseUrl = baseDatosUrl,
   schema: esquema = "public",
   dropSchemaOnClose: dropEsquemaAlCerrar = false
 } = {}) {
   if (!baseDatosUrl) {
     throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en database/.env.");
   }
+  if (!migrationDatabaseUrl) {
+    throw new Error("Falta DATABASE_MIGRATIONS_URL. Configura la conexión PostgreSQL para migraciones.");
+  }
   verificarEsquemaNombre(esquema);
 
-  const bootstrap = new Pool({ connectionString: baseDatosUrl, max: 1 });
-  try {
-    if (esquema !== "public") {
-      await bootstrap.query(`CREATE SCHEMA IF NOT EXISTS "${esquema}"`);
-    }
-  } finally {
-    await bootstrap.end();
-  }
-
-  const grupoConexiones = new Pool({
-    connectionString: baseDatosUrl,
+  const opcionesConexion = {
     max: 10,
     ...(esquema === "public" ? {} : { options: `-c search_path=${esquema}` })
+  };
+  const grupoConexiones = new Pool({
+    connectionString: baseDatosUrl,
+    ...opcionesConexion
   });
+  const grupoMigraciones = migrationDatabaseUrl === baseDatosUrl
+    ? grupoConexiones
+    : new Pool({
+        connectionString: migrationDatabaseUrl,
+        ...opcionesConexion,
+        max: 1
+      });
+  const inicializacionesUsuarios = new Map();
+  let esquemaProvisionado = false;
+  const esquemaUsuario = (userId) => {
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw new Error("El identificador del usuario no es válido.");
+    }
+    if (userId === 1) return null;
+    const schemaHash = createHash("sha256").update(esquema).digest("hex").slice(0, 16);
+    return `fisioclara_usuario_${userId}_${schemaHash}`;
+  };
+  const usarEsquema = async (cliente, esquemaUsuarioActual) => {
+    if (esquemaUsuarioActual) {
+      await cliente.query(`SET LOCAL search_path TO "${esquemaUsuarioActual}"`);
+    }
+  };
 
   try {
-    await grupoConexiones.query(await cargarEsquemaSql());
-    await ejecutarMigrations(grupoConexiones);
+    if (esquema !== "public") {
+      await grupoMigraciones.query(`CREATE SCHEMA IF NOT EXISTS "${esquema}"`);
+      esquemaProvisionado = true;
+    }
+    const schemaExists = await grupoMigraciones.query(
+      "SELECT to_regclass('app_schema_migrations') IS NOT NULL AS initialized"
+    );
+    if (!schemaExists.rows[0].initialized) {
+      await grupoMigraciones.query(await cargarEsquemaSql());
+    }
+    await ejecutarMigrations(grupoMigraciones);
+    await concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, esquema);
     await ensureInitialized();
   } catch (error) {
     await grupoConexiones.end();
-    if (dropEsquemaAlCerrar && esquema !== "public") {
-      const limpieza = new Pool({ connectionString: baseDatosUrl, max: 1 });
-      await limpieza.query(`DROP SCHEMA IF EXISTS "${esquema}" CASCADE`);
-      await limpieza.end();
+    if (grupoMigraciones !== grupoConexiones) {
+      await grupoMigraciones.end();
+    }
+    if (dropEsquemaAlCerrar && esquema !== "public" && esquemaProvisionado) {
+      await eliminarEsquemasDePrueba(migrationDatabaseUrl, esquema);
     }
     throw error;
   }
@@ -74,10 +235,50 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
-  async function leerEstado() {
+  async function asegurarEstadoUsuario(userId) {
+    const schema = esquemaUsuario(userId);
+    if (!schema) return;
+    if (inicializacionesUsuarios.has(userId)) {
+      await inicializacionesUsuarios.get(userId);
+      return;
+    }
+
+    const inicializacion = (async () => {
+      await ejecutarMigrations(grupoMigraciones, { schema, initializeSchema: true });
+      await concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, schema);
+      const cliente = await grupoConexiones.connect();
+      try {
+        await cliente.query("BEGIN");
+        await usarEsquema(cliente, schema);
+        const initialized = await cliente.query(
+          "INSERT INTO app_state_meta (id, revision, updated_at) VALUES (1, 1, NOW()) ON CONFLICT (id) DO NOTHING RETURNING id"
+        );
+        if (initialized.rowCount) {
+          await escribirEstadoInternal(cliente, construirLimpioEstado(), 1);
+        }
+        await cliente.query("COMMIT");
+      } catch (error) {
+        await cliente.query("ROLLBACK");
+        throw error;
+      } finally {
+        cliente.release();
+      }
+    })();
+
+    inicializacionesUsuarios.set(userId, inicializacion);
+    try {
+      await inicializacion;
+    } catch (error) {
+      inicializacionesUsuarios.delete(userId);
+      throw error;
+    }
+  }
+
+  async function leerEstado(esquemaUsuarioActual = null) {
     const cliente = await grupoConexiones.connect();
     try {
       await cliente.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await usarEsquema(cliente, esquemaUsuarioActual);
       const instantanea = await leerEstadoInstantanea(cliente);
       await cliente.query("COMMIT");
       return instantanea;
@@ -89,13 +290,179 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
+  async function leerHistorialFinanciero(esquemaUsuarioActual) {
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await usarEsquema(cliente, esquemaUsuarioActual);
+      const periodos = await cliente.query(
+        `SELECT id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en
+         FROM periodos_financieros
+         WHERE estado = 'cerrado'
+         ORDER BY fecha_inicio DESC, id`
+      );
+      const idsPeriodos = periodos.rows.map((periodo) => periodo.id);
+      const estado = {
+        periodosFinancieros: periodos.rows.map((periodo) => ({
+          id: periodo.id,
+          opcion: periodo.opcion,
+          etiqueta: periodo.etiqueta,
+          inicio: isoFecha(periodo.fecha_inicio),
+          fin: isoFecha(periodo.fecha_fin),
+          estado: periodo.estado,
+          cerradoEn: periodo.cerrado_en?.toISOString() || null
+        })),
+        cobros: [],
+        otrosGastos: [],
+        apartados: []
+      };
+
+      if (idsPeriodos.length) {
+        const cobros = await cliente.query(
+          `SELECT id, periodo_id, fecha, monto, medio, pagador, nota, es_devolucion
+           FROM cobros
+           WHERE periodo_id = ANY($1::text[])
+           ORDER BY sort_order`,
+          [idsPeriodos]
+        );
+        const gastos = await cliente.query(
+          `SELECT gasto.id, gasto.periodo_id, gasto.frecuencia, gasto.fecha_ocurrencia,
+                  gasto.fecha_pago, gasto.estado_pago, gasto.valor, gasto.nota,
+                  categoria.nombre AS categoria_nombre, categoria.tipo AS categoria_tipo
+           FROM otros_gastos AS gasto
+           JOIN categorias_gastos AS categoria ON categoria.id = gasto.categoria_id
+           WHERE gasto.periodo_id = ANY($1::text[])
+           ORDER BY gasto.sort_order`,
+          [idsPeriodos]
+        );
+        const apartados = await cliente.query(
+          `SELECT apartado.id, apartado.nombre, apartado.sort_order
+           FROM apartados AS apartado
+           WHERE apartado.id = 'apa_diezmo'
+              OR lower(trim(apartado.nombre)) = 'diezmo'
+              OR EXISTS (
+                SELECT 1
+                FROM entregas_apartado AS entrega
+                WHERE entrega.apartado_id = apartado.id
+                  AND (
+                    entrega.periodo_id = ANY($1::text[])
+                    OR (
+                      entrega.periodo_id IS NULL
+                      AND EXISTS (
+                        SELECT 1 FROM periodos_financieros AS periodo
+                        WHERE periodo.estado = 'cerrado'
+                          AND entrega.fecha BETWEEN periodo.fecha_inicio AND periodo.fecha_fin
+                      )
+                    )
+                  )
+              )
+           ORDER BY apartado.sort_order`,
+          [idsPeriodos]
+        );
+        const deducciones = await cliente.query(
+          `SELECT deduccion.apartado_id, deduccion.inicio, deduccion.fin, deduccion.monto,
+                  deduccion.sort_order
+           FROM deducciones_apartado AS deduccion
+           JOIN apartados AS apartado ON apartado.id = deduccion.apartado_id
+           WHERE (apartado.id = 'apa_diezmo' OR lower(trim(apartado.nombre)) = 'diezmo')
+             AND EXISTS (
+               SELECT 1 FROM periodos_financieros AS periodo
+               WHERE periodo.estado = 'cerrado'
+                 AND deduccion.inicio >= periodo.fecha_inicio
+                 AND deduccion.fin <= periodo.fecha_fin
+             )
+           ORDER BY deduccion.apartado_id, deduccion.sort_order`
+        );
+        const entregas = await cliente.query(
+          `SELECT entrega.id, entrega.apartado_id, entrega.fecha, entrega.monto,
+                  entrega.periodo_id, entrega.nombre_regla_snapshot, entrega.sort_order
+           FROM entregas_apartado AS entrega
+           WHERE entrega.periodo_id = ANY($1::text[])
+              OR (
+                entrega.periodo_id IS NULL
+                AND EXISTS (
+                  SELECT 1 FROM periodos_financieros AS periodo
+                  WHERE periodo.estado = 'cerrado'
+                    AND entrega.fecha BETWEEN periodo.fecha_inicio AND periodo.fecha_fin
+                )
+              )
+           ORDER BY entrega.apartado_id, entrega.sort_order`,
+          [idsPeriodos]
+        );
+        const deduccionesPorApartado = new Map();
+        for (const deduccion of deducciones.rows) {
+          const filas = deduccionesPorApartado.get(deduccion.apartado_id) || [];
+          filas.push({
+            inicio: isoFecha(deduccion.inicio),
+            fin: isoFecha(deduccion.fin),
+            monto: Number(deduccion.monto)
+          });
+          deduccionesPorApartado.set(deduccion.apartado_id, filas);
+        }
+        const entregasPorApartado = new Map();
+        for (const entrega of entregas.rows) {
+          const filas = entregasPorApartado.get(entrega.apartado_id) || [];
+          filas.push({
+            id: entrega.id,
+            fecha: isoFecha(entrega.fecha),
+            monto: Number(entrega.monto),
+            ...(entrega.periodo_id ? { periodoId: entrega.periodo_id } : {}),
+            nombreRegla: entrega.nombre_regla_snapshot
+          });
+          entregasPorApartado.set(entrega.apartado_id, filas);
+        }
+
+        estado.cobros = cobros.rows.map((pago) => ({
+          id: pago.id,
+          periodoId: pago.periodo_id,
+          fecha: isoFecha(pago.fecha),
+          monto: Number(pago.monto),
+          medio: pago.medio,
+          pagador: pago.pagador,
+          nota: pago.nota,
+          esDevolucion: pago.es_devolucion
+        }));
+        estado.otrosGastos = gastos.rows.map((gasto) => ({
+          id: gasto.id,
+          periodoId: gasto.periodo_id,
+          frecuencia: gasto.frecuencia,
+          categoria: gasto.categoria_nombre,
+          tipo: gasto.categoria_tipo,
+          fecha: isoFecha(gasto.fecha_ocurrencia),
+          fechaOcurrencia: isoFecha(gasto.fecha_ocurrencia),
+          ...(gasto.fecha_pago ? { fechaPago: isoFecha(gasto.fecha_pago) } : {}),
+          estadoPago: gasto.estado_pago,
+          valor: Number(gasto.valor),
+          nota: gasto.nota
+        }));
+        estado.apartados = apartados.rows.map((apartado) => ({
+          id: apartado.id,
+          nombre: apartado.nombre,
+          deducciones: deduccionesPorApartado.get(apartado.id) || [],
+          entregas: entregasPorApartado.get(apartado.id) || []
+        }));
+      }
+
+      await cliente.query("COMMIT");
+      return estado;
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
   async function escribirEstado(estado, {
     expectedRevision: esperadoRevision = null,
-    verifyState: verifyEstado = null
-  } = {}) {
+    verifyState: verifyEstado = null,
+    protectClosedPeriods: protegerPeriodosCerrados = false,
+    allowClosedPeriodDeletion: periodosEliminables = []
+  } = {}, esquemaUsuarioActual = null) {
     const cliente = await grupoConexiones.connect();
     try {
       await cliente.query("BEGIN");
+      await usarEsquema(cliente, esquemaUsuarioActual);
       const actualResultado = await cliente.query(
         "SELECT revision FROM app_state_meta WHERE id = 1 FOR UPDATE"
       );
@@ -108,6 +475,14 @@ export async function crearBaseDatos(baseDatosUrl, {
         conflicto.statusCode = 409;
         conflicto.currentRevision = actualRevision;
         throw conflicto;
+      }
+      if (protegerPeriodosCerrados) {
+        const estadoAnterior = await leerEstadoInstantanea(cliente);
+        verificarCierresPeriodosInmutables(
+          estadoAnterior.state,
+          estado,
+          new Set(periodosEliminables)
+        );
       }
       const siguienteRevision = actualRevision + 1;
       const actualizadoEn = await escribirEstadoInternal(cliente, estado, siguienteRevision);
@@ -125,10 +500,11 @@ export async function crearBaseDatos(baseDatosUrl, {
 
   async function cerrar() {
     await grupoConexiones.end();
+    if (grupoMigraciones !== grupoConexiones) {
+      await grupoMigraciones.end();
+    }
     if (dropEsquemaAlCerrar && esquema !== "public") {
-      const limpieza = new Pool({ connectionString: baseDatosUrl, max: 1 });
-      await limpieza.query(`DROP SCHEMA IF EXISTS "${esquema}" CASCADE`);
-      await limpieza.end();
+      await eliminarEsquemasDePrueba(migrationDatabaseUrl, esquema);
     }
   }
 
@@ -137,24 +513,495 @@ export async function crearBaseDatos(baseDatosUrl, {
     return true;
   }
 
-  async function crearSesionAutenticacion({ tokenHash, csrfToken, email, name, expiresAt }) {
-    await grupoConexiones.query("DELETE FROM sesiones_autenticacion WHERE expira_en <= NOW()");
-    await grupoConexiones.query(
-      `INSERT INTO sesiones_autenticacion (token_hash, csrf_token, correo, nombre, expira_en)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [tokenHash, csrfToken, email, name, expiresAt]
-    );
+  async function listarActividadUsuario(esquemaUsuarioActual, { page, pageSize, search }) {
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      page > 10_000 ||
+      !Number.isSafeInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 100 ||
+      typeof search !== "string" ||
+      search.length > 120
+    ) {
+      throw new Error("Los filtros del historial de actividad no son válidos.");
+    }
+
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await usarEsquema(cliente, esquemaUsuarioActual);
+      const termino = search.trim();
+      const condicion = termino
+        ? `WHERE strpos(
+             lower(concat_ws(' ', usuario, accion, detalle, anterior, nuevo)),
+             lower($1)
+           ) > 0`
+        : "";
+      const parametros = termino ? [termino] : [];
+      const total = await cliente.query(
+        `SELECT COUNT(*)::INTEGER AS total FROM auditoria ${condicion}`,
+        parametros
+      );
+      const desplazamiento = (page - 1) * pageSize;
+      const parametrosPagina = termino
+        ? [termino, pageSize, desplazamiento]
+        : [pageSize, desplazamiento];
+      const registros = await cliente.query(
+        `SELECT id, fecha_hora AS "dateTime", usuario AS "user",
+                accion AS action, detalle AS detail, anterior AS previous,
+                nuevo AS next
+         FROM auditoria
+         ${condicion}
+         ORDER BY sort_order ASC
+         LIMIT $${parametrosPagina.length - 1}
+         OFFSET $${parametrosPagina.length}`,
+        parametrosPagina
+      );
+      await cliente.query("COMMIT");
+      return {
+        entries: registros.rows,
+        total: total.rows[0].total,
+        page,
+        pageSize
+      };
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
   }
 
-  async function obtenerSesionAutenticacion(tokenHash) {
+  async function buscarOCrearUsuarioGoogle({ googleSub, email, name, bootstrapAdmin = false }) {
+    if (typeof googleSub !== "string" || !googleSub.trim()) {
+      throw new Error("Google no devolvió un identificador de cuenta válido.");
+    }
+    const correo = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const nombre = typeof name === "string" && name.trim() ? name.trim() : correo;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      throw new Error("Google no devolvió un correo válido.");
+    }
+
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      const locks = [`fisioclara_google_sub:${googleSub}`, `fisioclara_google_email:${correo}`].sort();
+      for (const lock of locks) {
+        await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lock]);
+      }
+      const existentePorIdentidad = await cliente.query(
+        `SELECT id, correo_google AS email, nombre AS name, google_sub AS "googleSub"
+         FROM usuarios
+         WHERE google_sub = $1
+         FOR UPDATE`,
+        [googleSub]
+      );
+      if (existentePorIdentidad.rowCount) {
+        const usuario = await cliente.query(
+          `UPDATE usuarios
+           SET correo_google = $2,
+               nombre = $3,
+               rol = CASE WHEN $4 THEN 'admin' ELSE rol END,
+               estado_acceso = CASE WHEN $4 THEN 'activo' ELSE estado_acceso END,
+               actualizado_en = NOW()
+           WHERE id = $1
+           RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
+                     rol AS role, estado_acceso AS status`,
+          [existentePorIdentidad.rows[0].id, correo, nombre, bootstrapAdmin]
+        );
+        await cliente.query("COMMIT");
+        return usuario.rows[0];
+      }
+
+      const existentePorCorreo = await cliente.query(
+        `SELECT id, google_sub AS "googleSub"
+         FROM usuarios
+         WHERE lower(correo_google) = $1
+         FOR UPDATE`,
+        [correo]
+      );
+      if (existentePorCorreo.rowCount) {
+        const usuarioExistente = existentePorCorreo.rows[0];
+        if (usuarioExistente.googleSub) {
+          const error = new Error("La cuenta de Google ya está asociada a otra identidad.");
+          error.statusCode = 409;
+          throw error;
+        }
+        const usuario = await cliente.query(
+          `UPDATE usuarios
+           SET google_sub = $2,
+               correo_google = $3,
+               nombre = $4,
+               rol = CASE WHEN $5 THEN 'admin' ELSE rol END,
+               estado_acceso = CASE WHEN $5 THEN 'activo' ELSE estado_acceso END,
+               actualizado_en = NOW()
+           WHERE id = $1
+           RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
+                     rol AS role, estado_acceso AS status`,
+          [usuarioExistente.id, googleSub, correo, nombre, bootstrapAdmin]
+        );
+        await cliente.query("COMMIT");
+        return usuario.rows[0];
+      }
+
+      const usuario = await cliente.query(
+        `INSERT INTO usuarios (correo_google, nombre, google_sub, rol, estado_acceso)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
+                   rol AS role, estado_acceso AS status`,
+        [correo, nombre, googleSub, bootstrapAdmin ? "admin" : "usuario", bootstrapAdmin ? "activo" : "pendiente"]
+      );
+      await cliente.query("COMMIT");
+      return usuario.rows[0];
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function listarUsuariosGoogle() {
     const resultado = await grupoConexiones.query(
-      `SELECT csrf_token, correo, nombre
-       FROM sesiones_autenticacion
-       WHERE token_hash = $1 AND expira_en > NOW()`,
-      [tokenHash]
+      `SELECT usuario.id, usuario.correo_google AS email, usuario.nombre AS name,
+              usuario.rol AS role, usuario.estado_acceso AS status,
+              usuario.creado_en AS "createdAt", sesion.creado_en AS "lastLoginAt"
+       FROM usuarios AS usuario
+       LEFT JOIN sesiones_autenticacion AS sesion ON sesion.usuario_id = usuario.id
+       ORDER BY CASE usuario.estado_acceso
+                  WHEN 'pendiente' THEN 0
+                  WHEN 'activo' THEN 1
+                  ELSE 2
+                END,
+                usuario.creado_en, usuario.id`
     );
-    const fila = resultado.rows[0];
-    return fila ? { csrfToken: fila.csrf_token, email: fila.correo, name: fila.nombre } : null;
+    return resultado.rows;
+  }
+
+  async function obtenerUsuarioGooglePorId(userId) {
+    if (!Number.isSafeInteger(userId) || userId < 1) return null;
+    const resultado = await grupoConexiones.query(
+      `SELECT id, correo_google AS email, nombre AS name,
+              rol AS role, estado_acceso AS status, creado_en AS "createdAt"
+       FROM usuarios
+       WHERE id = $1`,
+      [userId]
+    );
+    return resultado.rows[0] || null;
+  }
+
+  async function tieneEstadoUsuario(userId) {
+    const schema = esquemaUsuario(userId);
+    if (!schema) return true;
+    const resultado = await grupoConexiones.query(
+      "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS has_state",
+      [schema]
+    );
+    return resultado.rows[0].has_state;
+  }
+
+  async function registrarAccesoAdmin({ adminId, userId, action }) {
+    if (
+      !Number.isSafeInteger(adminId) ||
+      adminId < 1 ||
+      !Number.isSafeInteger(userId) ||
+      userId < 1 ||
+      action !== "consultar_datos"
+    ) {
+      const error = new Error("Los datos de auditoría administrativa no son válidos.");
+      error.statusCode = 400;
+      throw error;
+    }
+    const resultado = await grupoConexiones.query(
+      `INSERT INTO auditoria_accesos_admin (admin_usuario_id, usuario_objetivo_id, accion)
+       SELECT $1, $2, $3
+       WHERE EXISTS (
+         SELECT 1 FROM usuarios
+         WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo'
+       )
+       RETURNING id`,
+      [adminId, userId, action]
+    );
+    if (!resultado.rowCount) {
+      const error = new Error("Se requiere una cuenta de administrador activa.");
+      error.statusCode = 403;
+      throw error;
+    }
+  }
+
+  async function listarAccesosAdminUsuario(userId) {
+    const resultado = await grupoConexiones.query(
+      `SELECT registro.accion AS action, registro.creado_en AS "createdAt",
+              administrador.nombre AS "adminName",
+              administrador.correo_google AS "adminEmail"
+       FROM auditoria_accesos_admin AS registro
+       JOIN usuarios AS administrador ON administrador.id = registro.admin_usuario_id
+       WHERE registro.usuario_objetivo_id = $1
+       ORDER BY registro.creado_en DESC, registro.id DESC
+       LIMIT 500`,
+      [userId]
+    );
+    return resultado.rows;
+  }
+
+  async function actualizarEstadoUsuarioGoogle(userId, status, actorId) {
+    if (!Number.isSafeInteger(userId) || userId < 1 || !Number.isSafeInteger(actorId) || actorId < 1) {
+      const error = new Error("El usuario indicado no es válido.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (!["activo", "bloqueado"].includes(status)) {
+      const error = new Error("El estado de acceso solicitado no es válido.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (userId === actorId) {
+      const error = new Error("No puedes cambiar tu propio acceso.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const actor = await grupoConexiones.query(
+      "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo'",
+      [actorId]
+    );
+    if (!actor.rowCount) {
+      const error = new Error("Se requiere una cuenta de administrador activa.");
+      error.statusCode = 403;
+      throw error;
+    }
+    const destino = await grupoConexiones.query(
+      "SELECT id FROM usuarios WHERE id = $1",
+      [userId]
+    );
+    if (!destino.rowCount) return null;
+    if (status === "activo") await asegurarEstadoUsuario(userId);
+
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1))",
+        ["fisioclara_admin_user_access"]
+      );
+      const actorActual = await cliente.query(
+        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        [actorId]
+      );
+      if (!actorActual.rowCount) {
+        const error = new Error("Se requiere una cuenta de administrador activa.");
+        error.statusCode = 403;
+        throw error;
+      }
+      const usuarioActual = await cliente.query(
+        "SELECT id, rol AS role, estado_acceso AS status FROM usuarios WHERE id = $1 FOR UPDATE",
+        [userId]
+      );
+      if (!usuarioActual.rowCount) {
+        await cliente.query("COMMIT");
+        return null;
+      }
+      if (usuarioActual.rows[0].role === "admin" && status === "bloqueado") {
+        const administradoresActivos = await cliente.query(
+          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' AND id <> $1",
+          [userId]
+        );
+        if (administradoresActivos.rows[0].cantidad < 1) {
+          const error = new Error("No se puede bloquear al último administrador activo.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+      const accion = status === "bloqueado"
+        ? "bloquear_usuario"
+        : usuarioActual.rows[0].status === "pendiente"
+          ? "aprobar_usuario"
+          : "reactivar_usuario";
+      const actualizado = await cliente.query(
+        `UPDATE usuarios
+         SET estado_acceso = $2, actualizado_en = NOW()
+         WHERE id = $1
+         RETURNING id, correo_google AS email, nombre AS name,
+                   rol AS role, estado_acceso AS status`,
+        [userId, status]
+      );
+      if (usuarioActual.rows[0].status !== status) {
+        await cliente.query(
+          `INSERT INTO auditoria_accesos_admin (admin_usuario_id, usuario_objetivo_id, accion)
+           VALUES ($1, $2, $3)`,
+          [actorId, userId, accion]
+        );
+      }
+      if (status === "bloqueado") {
+        await cliente.query("DELETE FROM sesiones_autenticacion WHERE usuario_id = $1", [userId]);
+      }
+      await cliente.query("COMMIT");
+      return actualizado.rows[0];
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function eliminarUsuarioGoogle(userId, actorId) {
+    if (!Number.isSafeInteger(userId) || userId < 1 || !Number.isSafeInteger(actorId) || actorId < 1) {
+      const error = new Error("El usuario indicado no es válido.");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (userId === actorId || userId === 1) {
+      const error = new Error("No puedes eliminar tu propia cuenta ni la cuenta principal.");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const cliente = await grupoMigraciones.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1))",
+        ["fisioclara_admin_user_access"]
+      );
+      const actorActual = await cliente.query(
+        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        [actorId]
+      );
+      if (!actorActual.rowCount) {
+        const error = new Error("Se requiere una cuenta de administrador activa.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      const usuarioActual = await cliente.query(
+        "SELECT rol FROM usuarios WHERE id = $1 FOR UPDATE",
+        [userId]
+      );
+      if (!usuarioActual.rowCount) {
+        await cliente.query("COMMIT");
+        return null;
+      }
+      if (usuarioActual.rows[0].rol === "admin") {
+        const error = new Error("Las cuentas administradoras no se pueden eliminar desde este panel.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const schema = esquemaUsuario(userId);
+      if (schema) await cliente.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await cliente.query(
+        `DELETE FROM auditoria_accesos_admin
+         WHERE usuario_objetivo_id = $1 OR admin_usuario_id = $1`,
+        [userId]
+      );
+      await cliente.query("DELETE FROM usuarios WHERE id = $1", [userId]);
+      await cliente.query("COMMIT");
+      return { id: userId, deleted: true };
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function obtenerUsuarioGoogleAutorizado() {
+    const resultado = await grupoConexiones.query(
+      "SELECT id, correo_google AS email, nombre AS name FROM usuarios WHERE id = 1"
+    );
+    return resultado.rows[0] || null;
+  }
+
+  async function asegurarUsuarioGoogleAutorizado(correoInicial) {
+    const existente = await obtenerUsuarioGoogleAutorizado();
+    if (existente) return existente;
+
+    const correos = typeof correoInicial === "string"
+      ? correoInicial.split(",").map((correo) => correo.trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (correos.length === 0) return null;
+    if (correos.length !== 1 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correos[0])) {
+      throw new Error("FISIOCLARA_ALLOWED_EMAIL debe contener un único correo válido para asignar el titular de los datos existentes.");
+    }
+
+    await grupoConexiones.query(
+      `INSERT INTO usuarios (id, correo_google, nombre)
+       VALUES (1, $1, $1)
+       ON CONFLICT DO NOTHING`,
+      [correos[0]]
+    );
+    await grupoConexiones.query(
+      `SELECT setval(
+         pg_get_serial_sequence('usuarios', 'id'),
+         GREATEST(COALESCE((SELECT MAX(id) FROM usuarios), 1), 1),
+         TRUE
+       )`
+    );
+    return obtenerUsuarioGoogleAutorizado();
+  }
+
+  async function crearSesionAutenticacion({ tokenHash, csrfToken, userId, name, expiresAt, tabIdHash }) {
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      const usuario = await cliente.query(
+        `UPDATE usuarios
+         SET nombre = $2, actualizado_en = NOW()
+         WHERE id = $1 AND estado_acceso = 'activo'
+         RETURNING id`,
+        [userId, name]
+      );
+      if (!usuario.rowCount) {
+        const error = new Error("La cuenta está pendiente de aprobación o bloqueada.");
+        error.statusCode = 403;
+        throw error;
+      }
+      await cliente.query("DELETE FROM sesiones_autenticacion WHERE expira_en <= NOW()");
+      await cliente.query(
+        `INSERT INTO sesiones_autenticacion
+           (token_hash, csrf_token, usuario_id, expira_en, tab_id_hash)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (usuario_id) DO UPDATE
+         SET token_hash = EXCLUDED.token_hash,
+             csrf_token = EXCLUDED.csrf_token,
+             creado_en = NOW(),
+             expira_en = EXCLUDED.expira_en,
+             tab_id_hash = EXCLUDED.tab_id_hash`,
+        [tokenHash, csrfToken, userId, expiresAt, tabIdHash ?? null]
+      );
+      await cliente.query("COMMIT");
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function obtenerSesionAutenticacion(tokenHash, tabIdHash) {
+    if (typeof tabIdHash !== "string") return null;
+    await grupoConexiones.query(
+      `UPDATE sesiones_autenticacion
+       SET tab_id_hash = $2
+       WHERE token_hash = $1 AND expira_en > NOW() AND tab_id_hash IS NULL
+       RETURNING token_hash`,
+      [tokenHash, tabIdHash]
+    );
+    const resultado = await grupoConexiones.query(
+      `SELECT sesion.csrf_token AS "csrfToken", usuario.id AS "userId",
+              usuario.correo_google AS email, usuario.nombre AS name,
+              usuario.rol AS role
+       FROM sesiones_autenticacion AS sesion
+       JOIN usuarios AS usuario ON usuario.id = sesion.usuario_id
+       WHERE sesion.token_hash = $1
+         AND sesion.expira_en > NOW()
+         AND sesion.tab_id_hash = $2
+         AND usuario.estado_acceso = 'activo'`,
+      [tokenHash, tabIdHash]
+    );
+    return resultado.rows[0] || null;
   }
 
   async function eliminarSesionAutenticacion(tokenHash) {
@@ -164,13 +1011,77 @@ export async function crearBaseDatos(baseDatosUrl, {
     );
   }
 
+  function paraUsuario(userId) {
+    const schema = esquemaUsuario(userId);
+    return {
+      readState: async () => {
+        await asegurarEstadoUsuario(userId);
+        return leerEstado(schema);
+      },
+      readFinancialHistory: async () => {
+        await asegurarEstadoUsuario(userId);
+        return leerHistorialFinanciero(schema);
+      },
+      writeState: async (estado, options = {}) => {
+        await asegurarEstadoUsuario(userId);
+        return escribirEstado(estado, options, schema);
+      },
+      listActivity: async (options) => {
+        await asegurarEstadoUsuario(userId);
+        return listarActividadUsuario(schema, options);
+      },
+      health: salud
+    };
+  }
+
   return {
     readState: leerEstado,
     writeState: escribirEstado,
     close: cerrar,
     health: salud,
+    ensureAuthorizedGoogleUser: asegurarUsuarioGoogleAutorizado,
+    getAuthorizedGoogleUser: obtenerUsuarioGoogleAutorizado,
+    findOrCreateGoogleUser: buscarOCrearUsuarioGoogle,
+    listGoogleUsers: listarUsuariosGoogle,
+    getGoogleUserById: obtenerUsuarioGooglePorId,
+    hasUserState: tieneEstadoUsuario,
+    logAdminAccess: registrarAccesoAdmin,
+    listAdminAccessHistory: listarAccesosAdminUsuario,
+    updateGoogleUserAccess: actualizarEstadoUsuarioGoogle,
+    deleteGoogleUser: eliminarUsuarioGoogle,
+    ensureUserState: asegurarEstadoUsuario,
+    forUser: paraUsuario,
     createAuthSession: crearSesionAutenticacion,
     getAuthSession: obtenerSesionAutenticacion,
     deleteAuthSession: eliminarSesionAutenticacion
   };
+}
+
+async function concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, esquema) {
+  const [{ rows: migracionUsuario }, { rows: aplicacionUsuario }] = await Promise.all([
+    grupoMigraciones.query("SELECT current_user AS nombre"),
+    grupoConexiones.query("SELECT current_user AS nombre")
+  ]);
+  const usuario = aplicacionUsuario[0]?.nombre;
+  if (!usuario || !migracionUsuario[0]?.nombre) {
+    throw new Error("No se pudieron identificar los usuarios PostgreSQL para configurar sus permisos.");
+  }
+  const usuarioSql = `"${usuario.replaceAll('"', '""')}"`;
+  const esquemaSql = `"${esquema}"`;
+
+  await grupoMigraciones.query(`GRANT USAGE ON SCHEMA ${esquemaSql} TO ${usuarioSql}`);
+  await grupoMigraciones.query(
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
+  );
+  await grupoMigraciones.query(
+    `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
+  );
+  await grupoMigraciones.query(
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
+     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${usuarioSql}`
+  );
+  await grupoMigraciones.query(
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
+     GRANT USAGE, SELECT ON SEQUENCES TO ${usuarioSql}`
+  );
 }

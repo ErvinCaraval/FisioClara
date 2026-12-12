@@ -135,22 +135,11 @@ test("creates a custom expense category through the category manager", () => {
   assert.match(activoPanel.html, /Mensual/);
 });
 
-test("category edits preserve prior recurring expense configuration", () => {
+test("category edits preserve real expenses while updating their category", () => {
   const categoria = { id: "cat-rent", nombre: "Renta", frecuencia: "Mensual", tipo: "Trabajo" };
-  const recurrente = {
-    id: "rec-rent",
-    nombre: "Renta",
-    categoria: "Renta",
-    frecuencia: "Mensual",
-    valor: 1000,
-    fechaInicio: "2025-01-01",
-    estado: "activa"
-  };
   const estado = {
-    meta: { hoyISO: "2025-02-01" },
     categoriasGastos: [categoria],
-    gastosRecurrentes: [recurrente],
-    otrosGastos: [{ id: "expense-1", categoria: "Renta" }]
+    otrosGastos: [{ id: "expense-1", categoria: "Renta", valor: 1000, estadoPago: "pendiente" }]
   };
   let activoPanel;
   const mockAlmacen = {
@@ -193,30 +182,12 @@ test("category edits preserve prior recurring expense configuration", () => {
   activoPanel.querySelector("#nombreCategoriaGasto").value = "Arriendo";
   activoPanel.querySelector("#frecuenciaCategoriaGasto").value = "Mensual";
   activoPanel.querySelector("#tipoCategoriaGasto").value = "Trabajo";
-  activoPanel.querySelector("#valorRecurrenciaGasto").value = "1500";
-  activoPanel.querySelector("#inicioRecurrenciaGasto").value = "2025-02-01";
   activoPanel.querySelector("#btnGuardarCategoriaGasto").handlers.click();
 
-  assert.equal(recurrente.categoria, "Arriendo");
-  assert.equal(recurrente.valor, 1500);
   assert.equal(estado.otrosGastos[0].categoria, "Arriendo");
-  assert.deepEqual(recurrente.historial[0], {
-    fechaEfectiva: "2025-02-01",
-    nombreAnterior: "Renta",
-    categoriaAnterior: "Renta",
-    descripcionAnterior: "",
-    primeraOcurrenciaAnterior: "2025-01-01",
-    fechaInicioAnterior: "2025-01-01",
-    fechaFinAnterior: undefined,
-    valorAnterior: 1000,
-    frecuenciaAnterior: "Mensual",
-    diaVencimientoAnterior: undefined,
-    tipoImporteAnterior: "fijo",
-    estadoAnterior: "activa"
-  });
 });
 
-test("deleting a category preserves expenses and finalizes its recurrence", () => {
+test("deleting a category preserves its recorded expenses", () => {
   const estado = {
     meta: { hoyISO: "2025-02-01" },
     categoriasGastos: [{ id: "cat-rent", nombre: "Arriendo", frecuencia: "Mensual", tipo: "Personal" }],
@@ -227,17 +198,6 @@ test("deleting a category preserves expenses and finalizes its recurrence", () =
       valor: 900000,
       fecha: "2025-01-15"
     }],
-    gastosRecurrentes: [{
-      id: "rec-rent",
-      nombre: "Arriendo",
-      categoria: "Arriendo",
-      frecuencia: "Mensual",
-      valor: 900000,
-      fechaInicio: "2025-01-01",
-      primeraOcurrencia: "2025-01-01",
-      fechaFin: "2025-01-31",
-      estado: "activa"
-    }]
   };
   let html = "";
   let eliminarBoton;
@@ -281,9 +241,7 @@ test("deleting a category preserves expenses and finalizes its recurrence", () =
   });
 
   categoriaModals.openCategoriasGastosModal();
-  assert.match(html, /obligación recurrente configurada/);
-  assert.match(html, /Los gastos registrados se conservarán en el historial/);
-  assert.match(html, /La recurrencia se finalizará desde hoy/);
+  assert.match(html, /Los registros se conservarán; elimina sus programaciones/);
   assert.doesNotMatch(html, /data-delete-categoria-gasto="cat-rent" disabled/);
 
   eliminarBoton.handler();
@@ -293,76 +251,7 @@ test("deleting a category preserves expenses and finalizes its recurrence", () =
   assert.deepEqual(estado.categoriasGastos, []);
   assert.equal(estado.otrosGastos.length, 1);
   assert.equal(estado.otrosGastos[0].categoria, "Arriendo");
-  assert.equal(estado.gastosRecurrentes[0].estado, "finalizada");
-  assert.equal(estado.gastosRecurrentes[0].fechaInicio, "2025-02-01");
-  assert.equal(estado.gastosRecurrentes[0].primeraOcurrencia, "2025-02-01");
-  assert.equal(estado.gastosRecurrentes[0].fechaFin, undefined);
-  assert.equal(estado.gastosRecurrentes[0].historial[0].fechaFinAnterior, "2025-01-31");
   assert.equal(saves, 1);
   assert.ok(auditoria.some(([action]) => action === "Categoría eliminada"));
-  assert.ok(auditoria.some(([action]) => action === "Recurrencia finalizada al eliminar categoría"));
-  assert.match(notifications[0], /conservaron los gastos.*finalizó la recurrencia/i);
-});
-
-test("finalizing a recurrence preserves its supported frequency in historical configuration", () => {
-  const categoria = { id: "cat-rent", nombre: "Arriendo", frecuencia: "Mensual", tipo: "Personal" };
-  const recurrente = {
-    id: "rec-rent",
-    nombre: "Arriendo",
-    categoria: "Arriendo",
-    frecuencia: "Mensual",
-    valor: 900000,
-    fechaInicio: "2025-01-01",
-    primeraOcurrencia: "2025-01-01",
-    estado: "activa"
-  };
-  const estado = {
-    meta: { hoyISO: "2025-02-01" },
-    categoriasGastos: [categoria],
-    gastosRecurrentes: [recurrente],
-    otrosGastos: []
-  };
-  let activoPanel;
-  const mockAbrirPanel = (html, vincular) => {
-    const elements = new Map();
-    activoPanel = {
-      html,
-      querySelector(selector) {
-        if (!elements.has(selector)) {
-          elements.set(selector, {
-            value: selector === "#frecuenciaCategoriaGasto"
-              ? "Ocasional"
-              : selector === "#nombreCategoriaGasto"
-                ? "Arriendo"
-              : selector === "#tipoCategoriaGasto"
-                ? "Personal"
-                : "",
-            handlers: {},
-            addEventListener(evento, manejador) {
-              this.handlers[evento] = manejador;
-            }
-          });
-        }
-        return elements.get(selector);
-      },
-      querySelectorAll() {
-        return [];
-      }
-    };
-    vincular(activoPanel, () => {});
-  };
-  crearCategoriaModals({
-    store: { getState: () => estado, addAudit() {}, saveState() {} },
-    sheetOpener: mockAbrirPanel,
-    templateRenderer: representarPlantilla,
-    toast() {},
-    onRender() {}
-  }).openCategoriaGastoEditor(categoria);
-
-  activoPanel.querySelector("#inicioRecurrenciaGasto").value = "2025-02-01";
-  activoPanel.querySelector("#btnGuardarCategoriaGasto").handlers.click();
-
-  assert.equal(recurrente.frecuencia, "Mensual");
-  assert.equal(recurrente.estado, "finalizada");
-  assert.equal(recurrente.historial[0].frecuenciaAnterior, "Mensual");
+  assert.match(notifications[0], /los gastos registrados se conservaron/i);
 });

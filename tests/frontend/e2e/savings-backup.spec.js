@@ -31,15 +31,15 @@ prueba("configures tithe and savings rules while retaining real rule contributio
 
   await pagina.locator("#btnNewApartado").click();
   await pagina.locator("#apNom").fill("Ahorro QA");
-  await pagina.locator("#apVal").fill("8");
+  await pagina.locator("#apVal").fill("8.25");
   await pagina.locator("#apBase").selectOption("a");
   await pagina.locator("#apDestino").fill("Cuenta QA");
   await pagina.locator("#btnSaveAp").click();
   estado = await esperarForRemotoEstado(solicitud, (remoto) =>
-    remoto.apartados.some((elemento) => elemento.nombre === "Ahorro QA")
+    remoto.apartados.some((elemento) => elemento.nombre === "Ahorro QA" && elemento.valor === 8.25)
   );
   const ahorrosRegla = estado.apartados.find((elemento) => elemento.nombre === "Ahorro QA");
-  expect(ahorrosRegla).toMatchObject({ tipo: "porcentaje", valor: 8, base: "a", destino: "Cuenta QA" });
+  expect(ahorrosRegla).toMatchObject({ tipo: "porcentaje", valor: 8.25, base: "a", destino: "Cuenta QA" });
   const ahorrosMetricasRespuesta = await solicitud.get(`/api/metrics?start=${hoy}&end=${hoy}`);
   const ahorrosMetricas = (await ahorrosMetricasRespuesta.json()).metrics;
   expect(ahorrosMetricas.apartadosDetalle.some((elemento) => elemento.id === ahorrosRegla.id)).toBe(true);

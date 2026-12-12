@@ -1,11 +1,13 @@
-const CACHE_NAME = "fisioclara-491026096d";
+const CACHE_NAME = "fisioclara-7cf9cc831e";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icons/icon.svg",
-  "./assets/app.9cf3d98d05.css",
-  "./assets/app.4451169c2f.js"
+  "./assets/app.e631f1eef3.css",
+  "./assets/app.02dc4605f0.js",
+  "./assets/admin.07feea54ab.css",
+  "./assets/admin.0461d9d645.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -31,6 +33,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
+  if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html") return;
 
   if (request.mode === "navigate") {
     event.respondWith(

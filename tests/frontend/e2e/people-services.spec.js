@@ -81,35 +81,45 @@ prueba("validates, searches, edits and deletes patient records", async ({ page: 
   await pagina.locator('[data-ag-tab="personas"]').click();
   await pagina.locator("#btnNewPersona").click();
 
-  await pagina.locator("#npNom").fill("Paciente E2E");
+  await pagina.locator("#npNom").fill("12345");
+  await pagina.locator("#btnSavePac").click();
+  await expect(pagina.locator("#toast")).toContainText("nombre válido");
+  expect((await leerRemotoEstado(solicitud)).state.pacientes.some((persona) => persona.nombre === "Paciente Ejemplo")).toBe(false);
+
+  await pagina.locator("#npNom").fill("Paciente Ejemplo");
   await pagina.locator("#btnSavePac").click();
   await expect(pagina.locator("#toast")).toContainText("Asigna al menos un servicio");
   await expect(pagina.locator("#modalBackdrop")).not.toHaveClass(/hidden/);
 
   await pagina.locator("[data-person-service]").first().check();
+  await pagina.locator("#npTel").fill("300ABC4567");
+  await pagina.locator("#btnSavePac").click();
+  await expect(pagina.locator("#toast")).toContainText("teléfono válido");
+  expect((await leerRemotoEstado(solicitud)).state.pacientes.some((persona) => persona.nombre === "Paciente Ejemplo")).toBe(false);
+
   await pagina.locator("#npTel").fill("3001234567");
   await pagina.locator("#npDir").fill("Bogotá");
   await pagina.locator("#btnSavePac").click();
 
   const created = await esperarForRemotoEstado(solicitud, (estado) =>
-    estado.pacientes.some((persona) => persona.nombre === "Paciente E2E")
+    estado.pacientes.some((persona) => persona.nombre === "Paciente Ejemplo")
   );
-  const persona = created.pacientes.find((elemento) => elemento.nombre === "Paciente E2E");
+  const persona = created.pacientes.find((elemento) => elemento.nombre === "Paciente Ejemplo");
   expect(persona.servicioIds).toContain(created.servicios[0].id);
   await expect(pagina.locator(`[data-edit-persona="${persona.id}"]`).first()).toBeVisible();
 
-  await pagina.locator("#agPacSearch").fill("Paciente E2E");
+  await pagina.locator("#agPacSearch").fill("Paciente Ejemplo");
   await expect(pagina.locator(`[data-edit-persona="${persona.id}"]`).first()).toBeVisible();
   await pagina.locator("#agPacSearch").fill("No existe");
   await expect(pagina.getByText("No encontramos resultados", { exact: false })).toBeVisible();
   await pagina.locator("#agPacSearch").fill("");
 
   await pagina.locator(`[data-edit-persona="${persona.id}"]`).first().click();
-  await pagina.locator("#npNom").fill("Paciente E2E editado");
+  await pagina.locator("#npNom").fill("Paciente Ejemplo editado");
   await pagina.locator("#npActivo").click();
   await pagina.locator("#btnSavePac").click();
   const actualizado = await esperarForRemotoEstado(solicitud, (estado) =>
-    estado.pacientes.some((elemento) => elemento.id === persona.id && elemento.nombre === "Paciente E2E editado")
+    estado.pacientes.some((elemento) => elemento.id === persona.id && elemento.nombre === "Paciente Ejemplo editado")
   );
   expect(actualizado.pacientes.find((elemento) => elemento.id === persona.id).activo).toBe(false);
 

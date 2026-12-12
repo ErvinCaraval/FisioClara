@@ -107,34 +107,19 @@ test("partial payments leave a balance and refunds cannot exceed the remaining r
   assert.equal(crearDevolucion(pago, 20000, "2025-01-03", "refund-2", movimientos).monto, -20000);
 });
 
-test("grouped payments and refunds preserve each appointment balance", () => {
+test("individual payments and refunds affect only their linked appointment", () => {
   const primeroCita = { id: "oldest", valor: 3000 };
   const segundoCita = { id: "newest", valor: 3000 };
-  const agrupadoPago = {
-    id: "grouped",
-    monto: 5000,
-    asignaciones: [
-      { citaId: primeroCita.id, monto: 3000 },
-      { citaId: segundoCita.id, monto: 2000 }
-    ],
-    medio: "Transferencia",
-    pagador: "Paciente"
-  };
-  assert.equal(obtenerPendienteMonto(primeroCita, [agrupadoPago]), 0);
-  assert.equal(obtenerPendienteMonto(segundoCita, [agrupadoPago]), 1000);
+  const primerPago = { id: "payment-1", citaId: primeroCita.id, monto: 3000, medio: "Transferencia" };
+  const segundoPago = { id: "payment-2", citaId: segundoCita.id, monto: 2000, medio: "Transferencia" };
+  assert.equal(obtenerPendienteMonto(primeroCita, [primerPago, segundoPago]), 0);
+  assert.equal(obtenerPendienteMonto(segundoCita, [primerPago, segundoPago]), 1000);
 
-  const primeroDevolucion = crearDevolucion(agrupadoPago, 4000, "2025-01-02", "refund-group-1", [agrupadoPago]);
-  assert.deepEqual(primeroDevolucion.asignaciones, [
-    { citaId: segundoCita.id, monto: -2000 },
-    { citaId: primeroCita.id, monto: -2000 }
-  ]);
-  assert.equal(obtenerPendienteMonto(primeroCita, [agrupadoPago, primeroDevolucion]), 2000);
-  assert.equal(obtenerPendienteMonto(segundoCita, [agrupadoPago, primeroDevolucion]), 3000);
-  assert.equal(
-    crearDevolucion(agrupadoPago, 1000, "2025-01-03", "refund-group-2", [agrupadoPago, primeroDevolucion]).asignaciones[0]
-      .citaId,
-    primeroCita.id
-  );
+  const devolucion = crearDevolucion(primerPago, 2000, "2025-01-02", "refund-1", [primerPago]);
+  assert.equal(devolucion.citaId, primeroCita.id);
+  assert.equal(devolucion.monto, -2000);
+  assert.equal(obtenerPendienteMonto(primeroCita, [primerPago, devolucion]), 2000);
+  assert.equal(obtenerPendienteMonto(segundoCita, [primerPago, segundoPago, devolucion]), 1000);
 });
 
 test("expense frequency snapshots are preserved when category configuration changes", () => {

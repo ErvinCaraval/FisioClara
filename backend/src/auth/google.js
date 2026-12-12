@@ -6,20 +6,11 @@ const SCOPES = ["openid", "email", "profile"];
 const MAX_PENDING_LOGINS = 500;
 const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
 const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
+const RUTAS_RETORNO_PERMITIDAS = new Set(["/", "/resumen", "/agenda", "/dinero", "/historial", "/admin"]);
 
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
-}
-
-function normalizarCorreosPermitidos(valor) {
-  if (typeof valor !== "string") return [];
-  return valor.split(",").map((correo) => correo.trim().toLowerCase()).filter(Boolean);
-}
-
-export function correoGooglePermitido(correo, listaCorreos) {
-  const correosPermitidos = normalizarCorreosPermitidos(listaCorreos);
-  const correoNormalizado = typeof correo === "string" ? correo.trim().toLowerCase() : "";
-  return correosPermitidos.includes(correoNormalizado);
 }
 
 function leerCookie(req, nombre) {
@@ -39,10 +30,17 @@ function cookieSesion(nombre, token, { secure, maxAge }) {
   ].join("; ");
 }
 
-function redirigir(res, estado, stateCookieName, secureCookies) {
+function normalizarRutaRetorno(ruta) {
+  return RUTAS_RETORNO_PERMITIDAS.has(ruta) ? ruta : "/";
+}
+
+function redirigir(res, estado, stateCookieName, secureCookies, rutaRetorno = "/", sessionCookieName = null) {
   res.writeHead(303, {
-    Location: `/?auth=${estado}`,
-    "Set-Cookie": cookieSesion(stateCookieName, "", { secure: secureCookies, maxAge: 0 }),
+    Location: `${rutaRetorno}?auth=${estado}`,
+    "Set-Cookie": [
+      ...(sessionCookieName ? [cookieSesion(sessionCookieName, "", { secure: secureCookies, maxAge: 0 })] : []),
+      cookieSesion(stateCookieName, "", { secure: secureCookies, maxAge: 0 })
+    ],
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer"
   });
@@ -56,10 +54,7 @@ function compararTokens(tokenRecibido, tokenEsperado) {
   return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
 }
 
-export function crearAutenticacionGoogle(configuracion, db) {
-  const correosPermitidos = normalizarCorreosPermitidos(configuracion.allowedGoogleEmail);
-  const listaCorreosValida = correosPermitidos.length > 0 &&
-    correosPermitidos.every((correo) => PATRON_CORREO.test(correo));
+export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests = null) {
   let redirectUriValida = false;
   try {
     const redirectUri = new URL(configuracion.googleRedirectUri);
@@ -73,11 +68,10 @@ export function crearAutenticacionGoogle(configuracion, db) {
   const oauthConfigurado = Boolean(
     configuracion.googleClientId &&
     configuracion.googleClientSecret &&
-    redirectUriValida &&
-    listaCorreosValida
+    redirectUriValida
   );
   const oauthClient = oauthConfigurado
-    ? new OAuth2Client(
+    ? oauthClientForTests || new OAuth2Client(
         configuracion.googleClientId,
         configuracion.googleClientSecret,
         configuracion.googleRedirectUri
@@ -101,18 +95,40 @@ export function crearAutenticacionGoogle(configuracion, db) {
     }
   }
 
+  async function prepararLogin({ tabId, rutaRetorno }) {
+    limpiarLoginsPendientes();
+    const estado = randomBytes(32).toString("base64url");
+    const nonce = randomBytes(32).toString("base64url");
+    const { codeVerifier, codeChallenge } = await oauthClient.generateCodeVerifierAsync();
+    const tabIdHash = hashToken(tabId);
+    loginsPendientes.set(estado, {
+      nonce,
+      codeVerifier,
+      tabIdHash,
+      rutaRetorno: normalizarRutaRetorno(rutaRetorno),
+      expira: Date.now() + LOGIN_STATE_TTL_MS
+    });
+    const authorizationUrl = oauthClient.generateAuthUrl({
+      access_type: "online",
+      include_granted_scopes: false,
+      prompt: "select_account",
+      scope: SCOPES,
+      state: estado,
+      nonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256"
+    });
+    return { estado, authorizationUrl };
+  }
+
   async function obtenerSesion(req) {
     if (!configuracion.authRequired) return { email: null, name: null };
     const token = leerCookie(req, cookieNombre);
     if (!token || !/^[A-Za-z0-9_-]{40,}$/.test(token)) return null;
+    const idPestana = req.headers["x-fisioclara-tab-id"];
+    if (typeof idPestana !== "string" || !PATRON_ID_PESTANA.test(idPestana)) return null;
     const tokenHash = hashToken(token);
-    const sesion = await db.getAuthSession(tokenHash);
-    if (!sesion) return null;
-    if (!correoGooglePermitido(sesion.email, configuracion.allowedGoogleEmail)) {
-      await db.deleteAuthSession(tokenHash);
-      return null;
-    }
-    return sesion;
+    return db.getAuthSession(tokenHash, hashToken(idPestana));
   }
 
   async function manejarSolicitud(req, res, url) {
@@ -125,9 +141,11 @@ export function crearAutenticacionGoogle(configuracion, db) {
       const sesion = await obtenerSesion(req);
       enviarJson(res, 200, {
         authenticated: Boolean(sesion),
-        configured: oauthConfigurado,
+        configured: Boolean(oauthConfigurado),
         email: sesion?.email || null,
         name: sesion?.name || null,
+        userId: sesion?.userId || null,
+        role: sesion?.role || null,
         csrfToken: sesion?.csrfToken || null
       });
       return true;
@@ -138,27 +156,17 @@ export function crearAutenticacionGoogle(configuracion, db) {
         enviarJson(res, 503, { error: "El inicio de sesión con Google aún no está configurado." });
         return true;
       }
-      limpiarLoginsPendientes();
-      const estado = randomBytes(32).toString("base64url");
-      const nonce = randomBytes(32).toString("base64url");
-      const { codeVerifier, codeChallenge } = await oauthClient.generateCodeVerifierAsync();
-      loginsPendientes.set(estado, {
-        nonce,
-        codeVerifier,
-        expira: Date.now() + LOGIN_STATE_TTL_MS
-      });
-      const urlGoogle = oauthClient.generateAuthUrl({
-        access_type: "online",
-        include_granted_scopes: false,
-        prompt: "select_account",
-        scope: SCOPES,
-        state: estado,
-        nonce,
-        code_challenge: codeChallenge,
-        code_challenge_method: "S256"
+      const idPestana = url.searchParams.get("tabId") || "";
+      if (!PATRON_ID_PESTANA.test(idPestana)) {
+        enviarJson(res, 400, { error: "No se pudo identificar esta pestaña. Recarga la aplicación e inténtalo de nuevo." });
+        return true;
+      }
+      const { estado, authorizationUrl } = await prepararLogin({
+        tabId: idPestana,
+        rutaRetorno: url.searchParams.get("returnTo")
       });
       res.writeHead(302, {
-        Location: urlGoogle,
+        Location: authorizationUrl,
         "Set-Cookie": cookieSesion(stateCookieName, estado, {
           secure: configuracion.secureCookies,
           maxAge: LOGIN_STATE_TTL_MS / 1000
@@ -183,7 +191,7 @@ export function crearAutenticacionGoogle(configuracion, db) {
         return true;
       }
       if (url.searchParams.has("error")) {
-        redirigir(res, "cancelled", stateCookieName, configuracion.secureCookies);
+        redirigir(res, "cancelled", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
         return true;
       }
 
@@ -201,31 +209,52 @@ export function crearAutenticacionGoogle(configuracion, db) {
           audience: configuracion.googleClientId
         });
         const identidad = ticket.getPayload();
-        const correo = identidad?.email?.toLowerCase();
+        const correo = typeof identidad?.email === "string" ? identidad.email.trim().toLowerCase() : "";
         const emisorValido = ["https://accounts.google.com", "accounts.google.com"].includes(identidad?.iss);
         if (
           !identidad?.sub ||
           !identidad.email_verified ||
           !emisorValido ||
           identidad.nonce !== login.nonce ||
-          !correoGooglePermitido(correo, configuracion.allowedGoogleEmail)
+          !PATRON_CORREO.test(correo)
         ) {
-          redirigir(res, "denied", stateCookieName, configuracion.secureCookies);
+          redirigir(res, "denied", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
           return true;
         }
 
+        const usuario = await db.findOrCreateGoogleUser({
+          googleSub: identidad.sub,
+          email: correo,
+          name: identidad.name || correo,
+          bootstrapAdmin: correo === configuracion.adminGoogleEmail
+        });
+        if (usuario.status !== "activo") {
+          const estadoAcceso = usuario.status === "bloqueado" ? "blocked" : "pending";
+          redirigir(
+            res,
+            estadoAcceso,
+            stateCookieName,
+            configuracion.secureCookies,
+            login.rutaRetorno,
+            cookieNombre
+          );
+          return true;
+        }
+        await db.ensureUserState(usuario.id);
         const tokenSesion = randomBytes(32).toString("base64url");
         const csrfToken = randomBytes(32).toString("base64url");
         const expiresAt = new Date(Date.now() + configuracion.sessionTtlSeconds * 1000);
+        const tokenHash = hashToken(tokenSesion);
         await db.createAuthSession({
-          tokenHash: hashToken(tokenSesion),
+          tokenHash,
           csrfToken,
-          email: correo,
-          name: identidad.name || correo,
-          expiresAt
+          userId: usuario.id,
+          name: usuario.name,
+          expiresAt,
+          tabIdHash: login.tabIdHash
         });
         res.writeHead(303, {
-          Location: "/",
+          Location: login.rutaRetorno,
           "Set-Cookie": [
             cookieSesion(cookieNombre, tokenSesion, {
               secure: configuracion.secureCookies,
@@ -242,7 +271,7 @@ export function crearAutenticacionGoogle(configuracion, db) {
         res.end();
       } catch (error) {
         console.error("Falló la autenticación de Google:", error.name || "Error");
-        redirigir(res, "error", stateCookieName, configuracion.secureCookies);
+        redirigir(res, "error", stateCookieName, configuracion.secureCookies, login.rutaRetorno);
       }
       return true;
     }
@@ -251,7 +280,11 @@ export function crearAutenticacionGoogle(configuracion, db) {
       if (configuracion.authRequired) {
         const token = leerCookie(req, cookieNombre);
         const sesion = await obtenerSesion(req);
-        if (sesion && !validarSolicitudProtegida(req, sesion)) {
+        if (!sesion) {
+          enviarJson(res, 401, { error: "Esta sesión pertenece a otra pestaña o ya no está activa." });
+          return true;
+        }
+        if (!validarSolicitudProtegida(req, sesion)) {
           enviarJson(res, 403, { error: "La solicitud no superó la validación de seguridad." });
           return true;
         }

@@ -1,4 +1,12 @@
-import { verificar, verificarSoloKeys, esSeguroMoneyMonto } from "./primitives.js";
+import {
+  verificar,
+  verificarSoloKeys,
+  verificarTexto,
+  verificarBooleano,
+  verificarImporte,
+  esSeguroMoneyMonto,
+  esValidoISOFecha
+} from "./primitives.js";
 
 export function validarPersonas(payload, servicioIds) {
 for (const servicio of payload.servicios) {
@@ -7,11 +15,16 @@ for (const servicio of payload.servicios) {
     new Set(["id", "nombre", "duracionMin", "valor", "recargoDomicilio", "lugar"]),
     "servicios"
   );
-  verificar(typeof servicio.id === "string" && servicio.id.trim(), "Todo servicio debe tener id.");
-  verificar(typeof servicio.nombre === "string" && servicio.nombre.trim(), "Todo servicio debe tener nombre.");
+  verificarTexto(servicio.id, "El id del servicio", { requerido: true });
+  verificarTexto(servicio.nombre, "El nombre del servicio", { requerido: true });
+  verificar(/\p{L}/u.test(servicio.nombre), "El nombre del servicio debe incluir letras.");
   verificar(esSeguroMoneyMonto(servicio.valor) && Number(servicio.valor) > 0, `El servicio "${servicio.nombre}" debe tener valor positivo y seguro.`);
-  verificar(esSeguroMoneyMonto(servicio.recargoDomicilio ?? 0), `Recargo inválido en "${servicio.nombre}".`);
-  verificar(Number(servicio.duracionMin) > 0 && Number(servicio.duracionMin) < 1440, `Duración inválida en "${servicio.nombre}".`);
+  verificarImporte(servicio.recargoDomicilio ?? 0, `Recargo en "${servicio.nombre}"`, { minimo: 0 });
+  verificar(
+    Number.isInteger(servicio.duracionMin) && servicio.duracionMin > 0 && servicio.duracionMin < 1440,
+    `Duración inválida en "${servicio.nombre}".`
+  );
+  if (servicio.lugar !== undefined) verificarTexto(servicio.lugar, `Lugar en "${servicio.nombre}"`);
 }
 
 for (const paciente of payload.pacientes) {
@@ -23,8 +36,29 @@ for (const paciente of payload.pacientes) {
     ]),
     "personas"
   );
-  verificar(typeof paciente.id === "string" && paciente.id.trim(), "Toda persona debe tener id.");
-  verificar(typeof paciente.nombre === "string" && paciente.nombre.trim(), "Toda persona debe tener nombre.");
+  verificarTexto(paciente.id, "El id de la persona", { requerido: true });
+  verificarTexto(paciente.nombre, "El nombre de la persona", { requerido: true });
+  verificar(/\p{L}/u.test(paciente.nombre) && !/\p{N}/u.test(paciente.nombre), "El nombre de la persona debe contener letras y no puede incluir números.");
+  for (const clave of ["iniciales", "telefono", "pagador", "direccion", "nota"]) {
+    if (paciente[clave] !== undefined) verificarTexto(paciente[clave], `${clave} en persona ${paciente.id}`);
+  }
+  if (paciente.iniciales !== undefined) {
+    verificar(paciente.iniciales.length <= 6, `Las iniciales de la persona ${paciente.id} no pueden exceder 6 caracteres.`);
+  }
+  if (paciente.telefono !== undefined && paciente.telefono !== "" && paciente.telefono !== "Sin registrar") {
+    const digitos = paciente.telefono.replace(/[ ().+-]/g, "");
+    verificar(
+      /^\+?[0-9 ().-]+$/.test(paciente.telefono) &&
+        !paciente.telefono.slice(1).includes("+") &&
+        digitos.length >= 7 &&
+        digitos.length <= 15,
+      `El teléfono de la persona ${paciente.id} no tiene un formato válido.`
+    );
+  }
+  if (paciente.activo !== undefined) verificarBooleano(paciente.activo, `El estado activo de la persona ${paciente.id}`);
+  if (paciente.fechaAutorizacion !== undefined && paciente.fechaAutorizacion !== null && paciente.fechaAutorizacion !== "") {
+    verificar(esValidoISOFecha(paciente.fechaAutorizacion), `Fecha de autorización inválida en persona ${paciente.id}.`);
+  }
   if (paciente.servicioIds !== undefined) {
     verificar(Array.isArray(paciente.servicioIds), `Lista de servicios inválida en paciente ${paciente.id}.`);
     verificar(
