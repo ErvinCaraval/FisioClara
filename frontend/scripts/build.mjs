@@ -285,13 +285,13 @@ async function main() {
   await fs.copyFile(path.join(ROOT, "manifest.webmanifest"), path.join(DIST, "manifest.webmanifest"));
   await fs.copyFile(path.join(ROOT, "assets/icons/icon.svg"), path.join(DIST, "assets/icons/icon.svg"));
 
-  const indiceOrigen = await fs.readFile(path.join(ROOT, "index.html"), "utf8");
+  const indiceOrigen = await fs.readFile(path.join(ROOT, "pages/index.html"), "utf8");
   const distIndice = indiceOrigen
-    .replace('href="assets/css/main.css"', `href="${cssRel}"`)
-    .replace('<script type="module" src="src/main.js"></script>', `<script defer src="${jsRel}"></script>`);
+    .replace('href="/assets/css/main.css"', `href="/${cssRel}"`)
+    .replace('<script type="module" src="/src/main.js"></script>', `<script defer src="/${jsRel}"></script>`);
   await fs.writeFile(path.join(DIST, "index.html"), distIndice, "utf8");
 
-  const adminIndiceOrigen = await fs.readFile(path.join(ROOT, "admin.html"), "utf8");
+  const adminIndiceOrigen = await fs.readFile(path.join(ROOT, "pages/admin.html"), "utf8");
   const adminIndice = adminIndiceOrigen
     .replace('href="/assets/css/admin.css"', `href="/${adminCssRel}"`)
     .replace('<script type="module" src="/src/admin.js"></script>', `<script defer src="/${adminJsRel}"></script>`);

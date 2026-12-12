@@ -14,6 +14,21 @@ const MIME_TYPES = {
   ".ico": "image/x-icon"
 };
 
+const SOURCE_ENTRY_PAGES = new Map([
+  ["/index.html", "pages/index.html"],
+  ["/admin.html", "pages/admin.html"]
+]);
+
+async function rutaExiste(archivoRuta) {
+  try {
+    await fs.access(archivoRuta);
+    return true;
+  } catch (error) {
+    if (error?.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 export async function servirStatic(res, staticDir, pathname) {
   const normalizedRuta = pathname === "/" ? "/index.html" : pathname;
   const decodificado = decodeURIComponent(normalizedRuta);
@@ -31,12 +46,20 @@ export async function servirStatic(res, staticDir, pathname) {
     if (stat.isDirectory()) {
       archivoRuta = path.join(archivoRuta, "index.html");
     }
-  } catch {
-    if (path.extname(decodificado)) {
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    const paginaFuente = SOURCE_ENTRY_PAGES.get(decodificado);
+    if (paginaFuente) {
+      archivoRuta = path.resolve(rootResolved, paginaFuente);
+    } else if (path.extname(decodificado)) {
       enviarJson(res, 404, { error: "Archivo no encontrado." });
       return;
+    } else {
+      const indiceRaiz = path.join(rootResolved, "index.html");
+      archivoRuta = await rutaExiste(indiceRaiz)
+        ? indiceRaiz
+        : path.join(rootResolved, SOURCE_ENTRY_PAGES.get("/index.html"));
     }
-    archivoRuta = path.join(rootResolved, "index.html");
   }
 
   try {

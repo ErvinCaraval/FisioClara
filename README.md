@@ -4,7 +4,7 @@ Aplicación web progresiva para gestionar agenda, pacientes, servicios, cobros y
 
 ## Estructura
 
-- `frontend/`: aplicación web por dominios y capas (`domain/`, `controllers/`, `presenters/`, `views/`, `ui/`), además de recursos, plantillas y Service Worker.
+- `frontend/`: páginas de entrada en `pages/`, aplicación JavaScript modular por dominios y capas en `src/` (`domain/`, `controllers/`, `presenters/`, `views/`, `ui/`), recursos en `assets/`, plantillas en `templates/` y Service Worker.
 - `backend/`: API HTTP, validaciones y lógica financiera, separadas por responsabilidades:
   - `src/http/` y `src/routes/`: manejo HTTP, autorización, archivos y endpoints.
   - `src/validation/`: validadores por dominio.
