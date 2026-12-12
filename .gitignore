@@ -4,6 +4,8 @@ database/archive/fisioclara.backup
 backend/node_modules/
 backend/.local-certs/
 frontend/node_modules/
+frontend/dist/
+frontend/.vercel/
 frontend/test-results/
 frontend/playwright-report/
 /test-results/

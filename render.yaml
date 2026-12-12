@@ -1,0 +1,81 @@
+services:
+  - type: web
+    name: fisioclara-api-development
+    runtime: node
+    branch: development
+    region: ohio
+    plan: free
+    buildCommand: npm ci --prefix database && npm ci --prefix backend && npm --prefix database run schema:generate
+    startCommand: node backend/src/server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PG_SCHEMA
+        value: fisioclara_development
+      - key: FISIOCLARA_AUTH_REQUIRED
+        value: "true"
+      - key: FISIOCLARA_SECURE_COOKIES
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fisioclara-db-free
+          property: connectionString
+      - key: DATABASE_MIGRATIONS_URL
+        fromDatabase:
+          name: fisioclara-db-free
+          property: connectionString
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+
+  - type: web
+    name: fisioclara-api-production
+    runtime: node
+    branch: master
+    region: ohio
+    plan: free
+    buildCommand: npm ci --prefix database && npm ci --prefix backend && npm --prefix database run schema:generate
+    startCommand: node backend/src/server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PG_SCHEMA
+        value: fisioclara_production
+      - key: FISIOCLARA_AUTH_REQUIRED
+        value: "true"
+      - key: FISIOCLARA_SECURE_COOKIES
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fisioclara-db-free
+          property: connectionString
+      - key: DATABASE_MIGRATIONS_URL
+        fromDatabase:
+          name: fisioclara-db-free
+          property: connectionString
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+
+databases:
+  - name: fisioclara-db-free
+    databaseName: fisioclara_free
+    user: fisioclara_owner
+    plan: free
+    postgresMajorVersion: "17"
+    region: ohio
+    ipAllowList: []
