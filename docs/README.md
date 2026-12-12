@@ -97,11 +97,7 @@ Además de `DATABASE_URL`, el backend admite estas variables:
 
 Al iniciar, el backend usa `DATABASE_MIGRATIONS_URL` para aplicar las migraciones y concede al rol conectado por `DATABASE_URL` permisos de uso del esquema, lectura/escritura de tablas y uso de secuencias. También configura esos permisos por defecto para las tablas y secuencias que creen futuras migraciones. Para que esto funcione, el rol de migraciones debe poder crear/modificar los objetos del esquema y conceder permisos sobre ellos; no necesita ser superusuario. En producción, el rol de `DATABASE_URL` no debe ser propietario de la base ni tener permisos de superusuario. Si las tablas ya existen y pertenecen a otro rol, transfiere su propiedad al rol de migraciones o concede los permisos necesarios antes de separar las conexiones.
 
-Esta separación limita los permisos usados por las peticiones normales de la aplicación. Como las migraciones se ejecutan al iniciar, ambas conexiones se configuran en el backend; para mantener las credenciales de migración fuera del proceso web, haría falta ejecutar migraciones como un paso separado del despliegue.
-
-## Despliegue
-
-La configuración para desplegar los entornos de desarrollo y producción de demostración en Vercel y Render, con CI y despliegues controlados por GitHub Actions, está en [la guía de despliegue](./docs/deployment.md). Incluye los pasos de OAuth, secretos requeridos y los límites de los planes gratuitos.
+Esta separación limita los permisos usados por las peticiones normales de la aplicación. Como las migraciones se ejecutan al iniciar, ambas conexiones se configuran en el backend; para mantener las credenciales de migración fuera del proceso web, las migraciones deben ejecutarse como una tarea separada.
 
 El primer administrador se activa mediante un enlace seguro de un solo uso. Después de configurar Google, ejecuta desde `backend/`:
 
