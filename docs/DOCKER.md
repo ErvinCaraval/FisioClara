@@ -18,6 +18,7 @@ El frontend nunca usa el nombre interno `backend` como dirección en el navegado
 - `frontend/.dockerignore`: excluye dependencias, builds y secretos.
 - `compose.yaml`: stack completo de desarrollo, con un perfil opcional para el proxy HTTPS local.
 - `compose.production.yaml`: stack de producción con imágenes publicadas y el mismo perfil opcional de proxy local.
+- `database/compose.yaml`: alternativa independiente que inicia PostgreSQL y pgAdmin; no reemplaza los stacks completos.
 
 ## Configuración inicial
 
@@ -27,7 +28,7 @@ Configure las variables de esta sección en el archivo `.env` de la raíz. Si el
 touch .env
 ```
 
-Si `.env` ya existe, consérvelo y agregue las claves necesarias sin sobrescribir sus credenciales. Todos los Compose y los comandos de backend, frontend y pruebas leen este archivo. No confirme `.env`; el repositorio lo excluye mediante `.gitignore`.
+Si `.env` ya existe, consérvelo y agregue las claves necesarias sin sobrescribir sus credenciales. Compose y los procesos de servidor lo leen; las pruebas E2E lo cargan para el backend temporal. No confirme `.env`; el repositorio lo excluye mediante `.gitignore`.
 
 Variables principales:
 
@@ -42,7 +43,7 @@ Variables principales:
 - `DOCKERHUB_USERNAME`: usuario real de Docker Hub, no el correo.
 - `IMAGE_TAG`: etiqueta de las imágenes.
 
-La URL de la aplicación será `http://127.0.0.1:8080`. Para OAuth local, configure y registre en Google Cloud `https://localhost:4173/api/auth/google/callback`. Si esa URI está en `.env`, `run-production.sh` y `run-development.sh` generan un certificado local (autofirmado) y activan el perfil `local-https` del Compose correspondiente, que añade el proxy en el puerto 4173 hacia el frontend y la API. El navegador puede mostrar una advertencia por el certificado local; en producción use un certificado confiable y el dominio HTTPS real.
+Por defecto, el frontend queda en `http://127.0.0.1:8080`. Para OAuth local, configure y registre en Google Cloud `https://localhost:4173/api/auth/google/callback`. Si esa URI está en `.env`, `run-production.sh` y `run-development.sh` generan un certificado local (autofirmado) y activan el perfil `local-https` del Compose correspondiente, que añade el proxy en el puerto 4173 hacia el frontend y la API. El script imprime la URL efectiva. El navegador puede mostrar una advertencia por el certificado local; en producción use un certificado confiable y el dominio HTTPS real.
 
 ## Construcción y ejecución local
 
@@ -55,20 +56,20 @@ Para ejecutar el Compose de desarrollo con el `.env` raíz y construir las imág
 Este iniciador usa el proyecto aislado `fisioclara-dev`, por lo que su volumen de PostgreSQL no comparte los datos de producción. Si `.env` configura el callback HTTPS local, también crea el certificado de prueba y activa el perfil `local-https`. Espera a que los servicios estén listos, imprime el enlace del frontend y deja los contenedores ejecutándose en segundo plano.
 Desconecte producción antes de iniciar desarrollo si ambos usan los puertos predeterminados.
 
-También se puede iniciar directamente:
+También se puede iniciar directamente sin el proxy HTTPS local:
 
 ```sh
 docker compose --env-file .env --project-name fisioclara-dev up --build --detach --wait
 ```
 
-Consulta los logs con `docker compose --env-file .env --project-name fisioclara-dev logs -f` y detén desarrollo con `docker compose --env-file .env --project-name fisioclara-dev down`.
+Si necesita el proxy local, agregue `--profile local-https` al comando `up`. Consulte los logs con `docker compose --env-file .env --project-name fisioclara-dev logs -f`; para incluir el proxy, agregue también `--profile local-https`. Detenga desarrollo con `docker compose --env-file .env --project-name fisioclara-dev --profile local-https down`, que conserva los datos.
 
 Verificaciones:
 
 ```sh
 curl --noproxy '*' http://127.0.0.1:8080/
 curl --noproxy '*' http://127.0.0.1:8080/api/health
-docker compose --env-file .env --project-name fisioclara-dev exec postgres pg_isready -U fisioclara -d fisioclara
+docker compose --env-file .env --project-name fisioclara-dev exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 El backend aplica las migraciones automáticamente al iniciarse. PostgreSQL conserva los datos en `postgres-data`.
@@ -76,11 +77,11 @@ El backend aplica las migraciones automáticamente al iniciarse. PostgreSQL cons
 ## Detención y reconstrucción
 
 ```sh
-docker compose --env-file .env --project-name fisioclara-dev stop
-docker compose --env-file .env --project-name fisioclara-dev start
-docker compose --env-file .env --project-name fisioclara-dev restart
-docker compose --env-file .env --project-name fisioclara-dev down
-docker compose --env-file .env --project-name fisioclara-dev down --volumes
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https stop
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https start
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https restart
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https down
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https down --volumes
 ```
 
 No use `down --volumes` a menos que quiera eliminar definitivamente los datos.
@@ -124,9 +125,10 @@ Autenticación manual con usuario y contraseña:
 docker login
 ```
 
-Configure el usuario en `.env` y construya:
+Configure el usuario en `.env` para Compose y expórtelo en la terminal para los comandos `docker tag`:
 
 ```sh
+export DOCKERHUB_USERNAME=usuario_real
 docker compose build backend frontend
 docker tag fisioclara-backend:latest "$DOCKERHUB_USERNAME/fisioclara-backend:latest"
 docker tag fisioclara-frontend:latest "$DOCKERHUB_USERNAME/fisioclara-frontend:latest"
@@ -154,7 +156,7 @@ docker tag fisioclara-database:latest "$DOCKERHUB_USERNAME/fisioclara-database:$
 docker push "$DOCKERHUB_USERNAME/fisioclara-database:$IMAGE_TAG"
 ```
 
-No publique hasta haber ejecutado `docker compose build` y las pruebas descritas abajo.
+No publique hasta haber ejecutado `docker compose build` y las pruebas indicadas en [README.md](./README.md).
 
 ## Despliegue remoto
 
@@ -162,13 +164,14 @@ En el servidor, copie únicamente estos archivos:
 
 - `compose.production.yaml`
 - `.env`
+- `run-production.sh` (solo si quiere usar el iniciador automático)
 
 Luego:
 
 ```sh
 docker login
-docker compose --env-file .env -f compose.production.yaml pull
-docker compose --env-file .env -f compose.production.yaml up --detach --wait
+docker compose --env-file .env --project-name fisioclara -f compose.production.yaml pull
+docker compose --env-file .env --project-name fisioclara -f compose.production.yaml up --detach --wait
 ```
 
 También se puede automatizar la descarga e inicio en segundo plano con:
@@ -177,7 +180,7 @@ También se puede automatizar la descarga e inicio en segundo plano con:
 ./run-production.sh
 ```
 
-El script `run-production.sh` usa `.env` y `compose.production.yaml`; descarga las imágenes de Docker Hub, no las construye. Espera a que los servicios estén listos, imprime el enlace del frontend y deja los contenedores ejecutándose en segundo plano. Consulta sus logs con `docker compose --env-file .env -f compose.production.yaml logs -f`.
+El script `run-production.sh` usa `.env` y `compose.production.yaml`; descarga las imágenes de Docker Hub, no las construye. Espera a que los servicios estén listos, imprime el enlace del frontend y deja los contenedores ejecutándose en segundo plano. Consulta sus logs con `docker compose --env-file .env --project-name fisioclara -f compose.production.yaml logs -f`.
 
 En producción, defina obligatoriamente:
 
@@ -198,16 +201,16 @@ El servidor no necesita el código fuente ni herramientas de compilación.
 
 ## Persistencia y migraciones
 
-Respaldar el volumen PostgreSQL debe hacerse con `pg_dump`, no copiando archivos mientras PostgreSQL está activo:
+Respalde el volumen PostgreSQL con `pg_dump`, no copiando archivos mientras PostgreSQL está activo. Este ejemplo selecciona producción explícitamente:
 
 ```sh
-docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" > fisioclara.sql
+docker compose --env-file .env --project-name fisioclara -f compose.production.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > fisioclara.sql
 ```
 
-Restaurar:
+Para respaldar desarrollo, use `--project-name fisioclara-dev -f compose.yaml` en lugar de los argumentos de proyecto y archivo de producción. Restaure solo en una base vacía o en una instancia preparada para restauración; conserve y verifique un respaldo antes de reemplazar datos:
 
 ```sh
-docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < fisioclara.sql
+docker compose --env-file .env --project-name fisioclara -f compose.production.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < fisioclara.sql
 ```
 
 Las migraciones se ejecutan desde el backend mediante el código existente de `database/src/migrations.js`.
@@ -217,16 +220,16 @@ Las migraciones se ejecutan desde el backend mediante el código existente de `d
 ### El backend no inicia
 
 ```sh
-docker compose logs backend
-docker compose exec postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml logs backend
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-Compruebe `DATABASE_URL` y `DATABASE_MIGRATIONS_URL`.
+Estos comandos seleccionan desarrollo. Para producción, use `--project-name fisioclara -f compose.production.yaml`. Compruebe `DATABASE_URL` y `DATABASE_MIGRATIONS_URL`.
 
 ### El frontend no comunica con el backend
 
 ```sh
-docker compose logs frontend
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml logs frontend
 curl --noproxy '*' -i http://127.0.0.1:8080/api/health
 ```
 
@@ -235,14 +238,15 @@ Las peticiones deben usar `/api`, no `backend:4175` desde el navegador.
 ### Contenedor reiniciándose
 
 ```sh
-docker compose ps
-docker compose logs --tail=100 backend
-docker compose logs --tail=100 postgres
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml ps
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml logs --tail=100 backend
+docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml logs --tail=100 postgres
 ```
 
 ### Verificación de reinicio y recuperación
 
 ```sh
-docker compose restart backend frontend postgres
-docker compose ps
-docker compose exec postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https -f compose.yaml restart backend frontend postgres
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https -f compose.yaml ps
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https -f compose.yaml exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
