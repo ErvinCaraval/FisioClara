@@ -73,6 +73,7 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
     googleClientId: "google-client-id",
     googleClientSecret: "google-client-secret",
     googleRedirectUri: "https://app.example/api/auth/google/callback",
+    initialAdminEmail: "admin@example.com",
     sessionTtlSeconds: 3600
   }, {
     findOrCreateGoogleUser: async (identity) => {
@@ -121,7 +122,8 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
   assert.deepEqual(calls[0][1], {
     googleSub: "independent-google-account",
     email: "otra@example.com",
-    name: "Otra persona"
+    name: "Otra persona",
+    initialAdminEmail: "admin@example.com"
   });
   assert.equal(calls[1][1], 2);
   assert.equal(calls[2][1].userId, 2);

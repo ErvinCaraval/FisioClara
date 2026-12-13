@@ -10,6 +10,9 @@ export function cargarConfiguracion(overrides = {}) {
   const allowedGoogleEmail = (overrides.allowedGoogleEmail ?? process.env.FISIOCLARA_ALLOWED_EMAIL ?? "")
     .trim()
     .toLowerCase();
+  const initialAdminEmail = (overrides.initialAdminEmail ?? process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL ?? "")
+    .trim()
+    .toLowerCase();
   const httpsKeyFile = overrides.httpsKeyFile ?? process.env.HTTPS_KEY_FILE ?? "";
   const httpsCertFile = overrides.httpsCertFile ?? process.env.HTTPS_CERT_FILE ?? "";
   if (Boolean(httpsKeyFile) !== Boolean(httpsCertFile)) {
@@ -29,6 +32,9 @@ export function cargarConfiguracion(overrides = {}) {
   if (allowedGoogleEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(allowedGoogleEmail)) {
     throw new Error("Los correos de Google configurados deben ser válidos.");
   }
+  if (initialAdminEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(initialAdminEmail)) {
+    throw new Error("FISIOCLARA_INITIAL_ADMIN_EMAIL debe contener un correo válido.");
+  }
   if (!Number.isSafeInteger(sessionTtlSeconds) || sessionTtlSeconds < 300 || sessionTtlSeconds > 7 * 24 * 60 * 60) {
     throw new Error("La duración de la sesión debe estar entre 5 minutos y 7 días.");
   }
@@ -37,9 +43,9 @@ export function cargarConfiguracion(overrides = {}) {
     host: overrides.host || process.env.HOST || "127.0.0.1",
     port: Number(overrides.port ?? process.env.PORT ?? 4175),
     databaseUrl: overrides.databaseUrl ?? process.env.DATABASE_URL,
-    migrationDatabaseUrl: overrides.migrationDatabaseUrl ??
-      process.env.DATABASE_MIGRATIONS_URL ??
-      overrides.databaseUrl ??
+    migrationDatabaseUrl: overrides.migrationDatabaseUrl ||
+      process.env.DATABASE_MIGRATIONS_URL ||
+      overrides.databaseUrl ||
       process.env.DATABASE_URL,
     databaseSchema: overrides.schema ?? process.env.PG_SCHEMA ?? "public",
     dropSchemaOnClose: overrides.dropSchemaOnClose ?? false,
@@ -51,6 +57,7 @@ export function cargarConfiguracion(overrides = {}) {
     googleClientSecret: overrides.googleClientSecret ?? process.env.GOOGLE_CLIENT_SECRET ?? "",
     googleRedirectUri: overrides.googleRedirectUri ?? process.env.GOOGLE_REDIRECT_URI ?? "",
     allowedGoogleEmail,
+    initialAdminEmail,
     secureCookies,
     sessionTtlSeconds,
     maxBodyBytes: Number(overrides.maxBodyBytes ?? 2 * 1024 * 1024)

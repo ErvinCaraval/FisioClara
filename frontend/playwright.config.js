@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "node --env-file-if-exists=../database/.env ../tests/frontend/e2e/server.mjs",
+      command: "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env ../tests/frontend/e2e/server.mjs",
       url: "http://127.0.0.1:4174/api/health",
       reuseExistingServer: false,
       timeout: 30000,

@@ -363,6 +363,56 @@ test("Google sign-ups remain pending until an administrator activates them, and 
   }
 });
 
+test("configured initial admin email activates only its account before any admin exists", async () => {
+  const { database, pool: grupoConexiones } = await crearPruebaBaseDatos();
+  try {
+    const pending = await database.findOrCreateGoogleUser({
+      googleSub: "configured-initial-admin-sub",
+      email: "owner@example.com",
+      name: "Owner"
+    });
+    const setupLink = await database.createInitialAdminSetupLink();
+    const setupLinkHash = createHash("sha256").update(setupLink.token).digest("hex");
+
+    const admin = await database.findOrCreateGoogleUser({
+      googleSub: "configured-initial-admin-sub",
+      email: "OWNER@example.com",
+      name: "Owner",
+      initialAdminEmail: " Owner@Example.com "
+    });
+
+    assert.deepEqual(
+      { id: admin.id, role: admin.role, status: admin.status },
+      { id: pending.id, role: "admin", status: "activo" }
+    );
+    assert.equal(await database.validateInitialAdminSetupLink(setupLinkHash), false);
+
+    const other = await database.findOrCreateGoogleUser({
+      googleSub: "other-first-admin-candidate",
+      email: "other@example.com",
+      name: "Other",
+      initialAdminEmail: "other@example.com"
+    });
+    assert.deepEqual(
+      { role: other.role, status: other.status },
+      { role: "usuario", status: "pendiente" }
+    );
+    await assert.rejects(
+      database.createInitialAdminSetupLink(),
+      (error) => error.statusCode === 409
+    );
+    const savedAdmin = await database.getGoogleUserById(admin.id);
+    assert.equal(savedAdmin.email, "owner@example.com");
+    const setupLinkUse = await grupoConexiones.query(
+      "SELECT consumido_por_usuario_id FROM enlaces_configuracion_admin WHERE id = 1"
+    );
+    assert.equal(Number(setupLinkUse.rows[0].consumido_por_usuario_id), admin.id);
+  } finally {
+    await grupoConexiones.end();
+    await database.close();
+  }
+});
+
 test("Google sign-ins replace prior sessions for the single authorized user, including concurrent logins", async () => {
   const { database, pool: grupoConexiones } = await crearPruebaBaseDatos();
   const crearSesion = (userId) => ({

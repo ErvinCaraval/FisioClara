@@ -315,6 +315,9 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
           email: correo,
           name: identidad.name || correo
         };
+        if (configuracion.initialAdminEmail) {
+          datosIdentidad.initialAdminEmail = configuracion.initialAdminEmail;
+        }
         if (login.adminSetupToken) {
           datosIdentidad.adminSetupTokenHash = hashToken(login.adminSetupToken);
         }

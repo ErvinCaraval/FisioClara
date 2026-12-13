@@ -10,6 +10,11 @@ test("migration database URL defaults to the runtime URL and can be configured s
       cargarConfiguracion({ databaseUrl: "postgres://runtime" }).migrationDatabaseUrl,
       "postgres://runtime"
     );
+    process.env.DATABASE_MIGRATIONS_URL = "";
+    assert.equal(
+      cargarConfiguracion({ databaseUrl: "postgres://runtime" }).migrationDatabaseUrl,
+      "postgres://runtime"
+    );
 
     process.env.DATABASE_MIGRATIONS_URL = "postgres://migrations";
     assert.equal(
@@ -21,18 +26,23 @@ test("migration database URL defaults to the runtime URL and can be configured s
     else process.env.DATABASE_MIGRATIONS_URL = original;
   }
 });
-test("Google authentication does not require an administrator email in environment configuration", () => {
-  const originalAdmin = process.env.FISIOCLARA_ADMIN_EMAIL;
+test("Google authentication allows an optional initial administrator email", () => {
+  const originalInitialAdmin = process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL;
   const originalOwner = process.env.FISIOCLARA_ALLOWED_EMAIL;
   try {
-    delete process.env.FISIOCLARA_ADMIN_EMAIL;
+    delete process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL;
     delete process.env.FISIOCLARA_ALLOWED_EMAIL;
     const config = cargarConfiguracion();
     assert.equal(config.authRequired, true);
-    assert.equal("adminGoogleEmail" in config, false);
+    assert.equal(config.initialAdminEmail, "");
+
+    process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL = " Admin@Example.com ";
+    assert.equal(cargarConfiguracion().initialAdminEmail, "admin@example.com");
+    process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL = "invalid-email";
+    assert.throws(() => cargarConfiguracion(), /FISIOCLARA_INITIAL_ADMIN_EMAIL/);
   } finally {
-    if (originalAdmin === undefined) delete process.env.FISIOCLARA_ADMIN_EMAIL;
-    else process.env.FISIOCLARA_ADMIN_EMAIL = originalAdmin;
+    if (originalInitialAdmin === undefined) delete process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL;
+    else process.env.FISIOCLARA_INITIAL_ADMIN_EMAIL = originalInitialAdmin;
     if (originalOwner === undefined) delete process.env.FISIOCLARA_ALLOWED_EMAIL;
     else process.env.FISIOCLARA_ALLOWED_EMAIL = originalOwner;
   }

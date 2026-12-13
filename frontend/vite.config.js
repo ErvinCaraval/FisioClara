@@ -6,7 +6,7 @@ import { defineConfig, loadEnv } from "vite";
 const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
 const templateRoot = path.resolve(frontendRoot, "templates");
 const backendRoot = path.resolve(frontendRoot, "../backend");
-const databaseEnvRoot = path.resolve(frontendRoot, "../database");
+const envRoot = path.resolve(frontendRoot, "..");
 
 function serveRawHtmlTemplates(request, response, next) {
   if (!request.url || (request.method !== "GET" && request.method !== "HEAD")) {
@@ -108,17 +108,17 @@ function routeApplicationPages(mode) {
 }
 
 export default defineConfig(({ mode }) => {
-  const backendEnv = loadEnv(mode, databaseEnvRoot, ["HTTPS_KEY_FILE", "HTTPS_CERT_FILE", "PORT"]);
+  const backendEnv = loadEnv(mode, envRoot, ["HTTPS_KEY_FILE", "HTTPS_CERT_FILE", "PORT"]);
   const hasHttpsKey = Boolean(backendEnv.HTTPS_KEY_FILE);
   const hasHttpsCertificate = Boolean(backendEnv.HTTPS_CERT_FILE);
   if (hasHttpsKey !== hasHttpsCertificate) {
-    throw new Error("HTTPS_KEY_FILE y HTTPS_CERT_FILE deben configurarse juntos en database/.env.");
+    throw new Error("HTTPS_KEY_FILE y HTTPS_CERT_FILE deben configurarse juntos en .env.");
   }
 
   const isTestMode = mode === "test";
   if (!isTestMode && !hasHttpsKey) {
     throw new Error(
-      "El frontend requiere HTTPS. Configura HTTPS_KEY_FILE y HTTPS_CERT_FILE en database/.env."
+      "El frontend requiere HTTPS. Configura HTTPS_KEY_FILE y HTTPS_CERT_FILE en .env."
     );
   }
 

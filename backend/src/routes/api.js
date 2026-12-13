@@ -48,6 +48,12 @@ export async function manejarApiSolicitud({
 }) {
   const pathname = url.pathname;
   if (pathname.startsWith("/api/")) {
+    if (pathname === "/api/health" && req.method === "GET") {
+      await db.health();
+      enviarJson(res, 200, { ok: true, storage: "postgresql" });
+      return;
+    }
+
     if (await auth.handleRequest(req, res, url)) return;
 
     let sesion = null;
@@ -170,12 +176,6 @@ export async function manejarApiSolicitud({
     const procesarGastosUsuario = procesarGastosRecurrentes
       ? () => procesarGastosRecurrentes(sesion?.userId)
       : null;
-
-    if (pathname === "/api/health" && req.method === "GET") {
-      await dbUsuario.health();
-      enviarJson(res, 200, { ok: true, storage: "postgresql" });
-      return;
-    }
 
     if (pathname === "/api/state" && req.method === "GET") {
       const instantanea = procesarGastosUsuario

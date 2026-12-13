@@ -1,0 +1,11 @@
+.git
+.github
+.vscode
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/.local-certs
+**/test-results
+**/playwright-report
+**/*.backup
