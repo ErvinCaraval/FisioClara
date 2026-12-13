@@ -6,11 +6,11 @@ FisioClara es una aplicación web progresiva para administrar la agenda de una c
 
 ### Desarrollo
 
-1. Instala Docker Engine con Docker Compose y crea el archivo `.env` en la raíz. Consulta [docs/DOCKER.md](./docs/DOCKER.md) para las variables necesarias; no compartas ni confirmes ese archivo.
+1. Instala Docker Engine con Docker Compose y crea el archivo `.env` en la raíz. Consulta [DOCKER.md](./DOCKER.md) para las variables necesarias; no compartas ni confirmes ese archivo.
 2. Desde la raíz, ejecuta:
 
    ```sh
-   ./run-development.sh
+   ./scripts/run-development.sh
    ```
 
 El script construye las imágenes, inicia los servicios en segundo plano, espera a que estén listos y muestra el enlace del frontend. Si el callback de Google OAuth es `https://localhost:4173/api/auth/google/callback`, también configura el proxy HTTPS local.
@@ -18,13 +18,13 @@ El script construye las imágenes, inicia los servicios en segundo plano, espera
 Para ver los logs:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara-dev -f compose.yaml logs -f
+docker compose --env-file .env --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f
 ```
 
 Para detener desarrollo sin borrar los datos:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara-dev --profile local-https down
+docker compose --env-file .env --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down
 ```
 
 ### Producción
@@ -32,16 +32,16 @@ docker compose --env-file .env --project-name fisioclara-dev --profile local-htt
 Configura en `.env` las credenciales de Docker Hub, PostgreSQL y OAuth con un dominio HTTPS real. Desde la raíz, ejecuta:
 
 ```sh
-./run-production.sh
+./scripts/run-production.sh
 ```
 
 El script descarga las imágenes publicadas, inicia los servicios en segundo plano, espera a que estén listos y muestra el enlace del frontend. Para consultar logs:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara -f compose.production.yaml logs -f
+docker compose --env-file .env --project-name fisioclara -f docker/compose/compose.production.yaml logs -f
 ```
 
-Publica nuevas imágenes con `./publish-dockerhub.sh`. Para eliminar los contenedores y los volúmenes de datos de ambos entornos existe `./remove-fisioclara.sh`; pide confirmación y borra los datos de forma irreversible.
+Publica nuevas imágenes con `./scripts/publish-dockerhub.sh`. Para eliminar los contenedores y los volúmenes de datos de ambos entornos existe `./scripts/remove-fisioclara.sh`; pide confirmación y borra los datos de forma irreversible.
 
 ## Arquitectura
 
@@ -57,10 +57,12 @@ El frontend envía las llamadas al mismo origen bajo `/api`; Nginx o Vite las re
 | `backend/` | API HTTP, autenticación, autorización, validación y cálculos financieros del servidor. |
 | `database/` | Esquema relacional, migraciones y adaptador de PostgreSQL. |
 | `tests/` | Pruebas unitarias por componente y pruebas E2E de Playwright. |
+| `docker/compose/` | Manifiestos Compose de desarrollo, producción y PostgreSQL/pgAdmin independiente. |
 | `docker/` | Configuración Nginx del proxy HTTPS local. |
+| `scripts/` | Iniciadores de entornos, publicación de imágenes y limpieza. |
 | `docs/` | Guías funcionales, técnicas, de desarrollo y despliegue. |
 
-El Compose de desarrollo (`compose.yaml`) construye desde el código local. El de producción (`compose.production.yaml`) usa imágenes publicadas. El perfil opcional `local-https` habilita el proxy para OAuth local; los scripts lo activan cuando corresponde. La persistencia de PostgreSQL queda aislada por proyecto Compose.
+El Compose de desarrollo (`docker/compose/compose.yaml`) construye desde el código local. El de producción (`docker/compose/compose.production.yaml`) usa imágenes publicadas. Todos los manifiestos Compose están en `docker/compose/` y los iniciadores en `scripts/`. El perfil opcional `local-https` habilita el proxy para OAuth local; los scripts lo activan cuando corresponde. La persistencia de PostgreSQL queda aislada por proyecto Compose.
 
 ## Desarrollo y verificaciones
 
@@ -94,5 +96,4 @@ No hay un `package.json` agregador en la raíz; cada componente define sus propi
 
 ## Documentación
 
-- [docs/README.md](./docs/README.md): módulos, funciones de la aplicación, configuración, API, persistencia, migraciones y pruebas.
-- [docs/DOCKER.md](./docs/DOCKER.md): Compose, variables de entorno, HTTPS local, publicación, despliegue, respaldos y solución de problemas.
+- [DOCKER.md](./DOCKER.md): Compose, variables de entorno, HTTPS local, publicación, despliegue, respaldos y solución de problemas.

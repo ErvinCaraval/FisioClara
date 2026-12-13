@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+COMPOSE_FILE="$ROOT/docker/compose/compose.yaml"
 cd "$ROOT"
 
 if [ -f "$ROOT/.env" ]; then
@@ -39,7 +41,7 @@ printf '%s' "$DOCKERHUB_PASSWORD" | docker login \
 unset DOCKERHUB_PASSWORD
 
 echo "Construyendo las imagenes..."
-docker compose build postgres backend frontend
+docker compose --env-file "$ROOT/.env" --project-name fisioclara -f "$COMPOSE_FILE" build postgres backend frontend
 
 DATABASE_IMAGE="$DOCKERHUB_USERNAME/fisioclara-database:$IMAGE_TAG"
 BACKEND_IMAGE="$DOCKERHUB_USERNAME/fisioclara-backend:$IMAGE_TAG"

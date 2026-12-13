@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 ENV_FILE="$ROOT/.env"
-PRODUCTION_COMPOSE_FILE="$ROOT/compose.production.yaml"
-DEVELOPMENT_COMPOSE_FILE="$ROOT/compose.yaml"
+PRODUCTION_COMPOSE_FILE="$ROOT/docker/compose/compose.production.yaml"
+DEVELOPMENT_COMPOSE_FILE="$ROOT/docker/compose/compose.yaml"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Error: Docker no esta instalado o no esta disponible en PATH." >&2

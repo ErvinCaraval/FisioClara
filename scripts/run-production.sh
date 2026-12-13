@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 ENV_FILE="$ROOT/.env"
-COMPOSE_FILE="$ROOT/compose.production.yaml"
+COMPOSE_FILE="$ROOT/docker/compose/compose.production.yaml"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Error: Docker no esta instalado o no esta disponible en PATH." >&2
@@ -11,12 +12,12 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "Error: falta el .env de la raiz. Creelo y configure sus valores de produccion; consulte DOCKER.md." >&2
+  echo "Error: falta el .env de la raiz. Creelo y configure sus valores de produccion; consulte docs/DOCKER.md." >&2
   exit 1
 fi
 
 if [ ! -f "$COMPOSE_FILE" ]; then
-  echo "Error: no se encontro compose.production.yaml." >&2
+  echo "Error: no se encontro docker/compose/compose.production.yaml." >&2
   exit 1
 fi
 
