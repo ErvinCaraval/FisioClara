@@ -8,3 +8,5 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 /test-results/
+.env
+.env.*

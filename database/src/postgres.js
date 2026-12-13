@@ -151,10 +151,10 @@ export async function crearBaseDatos(baseDatosUrl, {
   dropSchemaOnClose: dropEsquemaAlCerrar = false
 } = {}) {
   if (!baseDatosUrl) {
-    throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en database/.env.");
+    throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en el .env de la raíz del proyecto.");
   }
   if (!migrationDatabaseUrl) {
-    throw new Error("Falta DATABASE_MIGRATIONS_URL. Configura la conexión PostgreSQL para migraciones.");
+    throw new Error("Falta DATABASE_MIGRATIONS_URL. Configura la conexión PostgreSQL para migraciones en el .env de la raíz del proyecto.");
   }
   verificarEsquemaNombre(esquema);
 
@@ -640,12 +640,39 @@ export async function crearBaseDatos(baseDatosUrl, {
     if (!resultado.rowCount) throw errorEnlaceAdminInicial();
   }
 
-  async function buscarOCrearUsuarioGoogle({ googleSub, email, name, adminSetupTokenHash = null }) {
+  async function invalidarEnlaceAdminInicial(cliente, usuarioIdConsumidor) {
+    await cliente.query(
+      `UPDATE enlaces_configuracion_admin
+       SET consumido_en = NOW(),
+           consumido_por_usuario_id = $1
+       WHERE id = 1 AND consumido_en IS NULL AND consumido_por_usuario_id IS NULL`,
+      [usuarioIdConsumidor]
+    );
+  }
+
+  async function finalizarConfiguracionAdminInicial(cliente, tokenHash, usuarioIdConsumidor) {
+    if (tokenHash) {
+      await consumirEnlaceAdminInicial(cliente, tokenHash, usuarioIdConsumidor);
+      return;
+    }
+    await invalidarEnlaceAdminInicial(cliente, usuarioIdConsumidor);
+  }
+
+  async function buscarOCrearUsuarioGoogle({
+    googleSub,
+    email,
+    name,
+    adminSetupTokenHash = null,
+    initialAdminEmail = ""
+  }) {
     if (typeof googleSub !== "string" || !googleSub.trim()) {
       throw new Error("Google no devolvió un identificador de cuenta válido.");
     }
     const correo = typeof email === "string" ? email.trim().toLowerCase() : "";
     const nombre = typeof name === "string" && name.trim() ? name.trim() : correo;
+    const correoAdminInicial = typeof initialAdminEmail === "string"
+      ? initialAdminEmail.trim().toLowerCase()
+      : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
       throw new Error("Google no devolvió un correo válido.");
     }
@@ -676,6 +703,12 @@ export async function crearBaseDatos(baseDatosUrl, {
         );
         if (administradorActivo.rowCount) throw errorEnlaceAdminInicial();
         activarAdminInicial = true;
+      } else if (correoAdminInicial && correo === correoAdminInicial) {
+        await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_admin_setup"]);
+        const administradorActivo = await cliente.query(
+          "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+        );
+        activarAdminInicial = !administradorActivo.rowCount;
       }
       const existentePorIdentidad = await cliente.query(
         `SELECT id, correo_google AS email, nombre AS name, google_sub AS "googleSub"
@@ -698,7 +731,7 @@ export async function crearBaseDatos(baseDatosUrl, {
           [existentePorIdentidad.rows[0].id, correo, nombre, activarAdminInicial]
         );
         if (activarAdminInicial) {
-          await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+          await finalizarConfiguracionAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
         }
         await cliente.query("COMMIT");
         return usuario.rows[0];
@@ -732,7 +765,7 @@ export async function crearBaseDatos(baseDatosUrl, {
           [usuarioExistente.id, googleSub, correo, nombre, activarAdminInicial]
         );
         if (activarAdminInicial) {
-          await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+          await finalizarConfiguracionAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
         }
         await cliente.query("COMMIT");
         return usuario.rows[0];
@@ -746,7 +779,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         [correo, nombre, googleSub, activarAdminInicial ? "admin" : "usuario", activarAdminInicial ? "activo" : "pendiente"]
       );
       if (activarAdminInicial) {
-        await consumirEnlaceAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
+        await finalizarConfiguracionAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
       }
       await cliente.query("COMMIT");
       return usuario.rows[0];

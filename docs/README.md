@@ -27,17 +27,15 @@ Aplicación web progresiva para gestionar agenda, pacientes, servicios, cobros y
 
 ### PostgreSQL y pgAdmin
 
-Configura las credenciales locales en `database/.env`. El archivo está excluido de Git: no lo compartas ni lo subas al repositorio. Debe incluir `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` y `PGADMIN_PORT`. `DATABASE_MIGRATIONS_URL` es opcional y, si no se define, usa `DATABASE_URL`. Mantén los datos de conexión de `DATABASE_URL` sincronizados con las variables de PostgreSQL.
+Toda la configuración local se guarda en el `.env` de la raíz del proyecto, que está excluido de Git. Si todavía no existe, créalo en la raíz y configura allí las variables descritas en esta sección y en `DOCKER.md`; si ya existe, conserva sus credenciales y agrega las claves necesarias. Backend, frontend, pruebas y Compose leen este mismo archivo. `DATABASE_MIGRATIONS_URL` es opcional y, si no se define, usa `DATABASE_URL`. Mantén los datos de conexión de `DATABASE_URL` sincronizados con las variables de PostgreSQL.
 
-Desde la raíz del proyecto:
+Desde la raíz del proyecto, inicia PostgreSQL y pgAdmin con:
 
 ```sh
-cd database
-npm install
-docker compose up -d
+docker compose --env-file .env -f database/compose.yaml up -d
 ```
 
-PostgreSQL queda disponible en `127.0.0.1:5433` desde el host y pgAdmin en [http://127.0.0.1:5050](http://127.0.0.1:5050). En pgAdmin, registra PostgreSQL usando el host `postgres`, puerto `5432` y las credenciales configuradas en `.env`.
+PostgreSQL queda disponible en `127.0.0.1:5433` desde el host y pgAdmin en [http://127.0.0.1:5050](http://127.0.0.1:5050). En pgAdmin, registra PostgreSQL usando el host `postgres`, puerto `5432` y las credenciales del `.env` de la raíz.
 
 Las opciones de periodo (`1d`, `7d`, `15d`, `1m`, `3m`, `6m`, `1y`) se centralizan en `opciones_periodo`. `periodos_financieros` conserva los rangos concretos de fechas y sus vínculos con cobros, gastos y entregas de apartados.
 
@@ -53,7 +51,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
 chmod 600 backend/.local-certs/localhost-key.pem
 ```
 
-En `database/.env`, configura `HTTPS_KEY_FILE=.local-certs/localhost-key.pem`, `HTTPS_CERT_FILE=.local-certs/localhost-cert.pem` y `GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callback`. Reinicia ambos servidores y abre [https://localhost:4173](https://localhost:4173). El certificado local es autofirmado y el navegador mostrará una advertencia; no uses este certificado para producción. Agrega esa URI de retorno HTTPS en el cliente OAuth de Google Cloud.
+En el `.env` de la raíz, configura `HTTPS_KEY_FILE=.local-certs/localhost-key.pem`, `HTTPS_CERT_FILE=.local-certs/localhost-cert.pem` y `GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callback`. Reinicia ambos servidores y abre [https://localhost:4173](https://localhost:4173). El certificado local es autofirmado y el navegador mostrará una advertencia; no uses este certificado para producción. Agrega esa URI de retorno HTTPS en el cliente OAuth de Google Cloud.
 
 ### Backend
 
@@ -63,7 +61,7 @@ npm install
 npm start
 ```
 
-El backend usa `database/.env` para conectarse a PostgreSQL y atiende únicamente la API en el puerto `4175` (o el valor de `PORT`). No sirve páginas ni archivos estáticos del frontend. La URL que imprime al iniciar es la dirección del backend, no la interfaz de usuario.
+El backend usa el `.env` de la raíz para conectarse a PostgreSQL y atiende únicamente la API en el puerto `4175` (o el valor de `PORT`). No sirve páginas ni archivos estáticos del frontend. La URL que imprime al iniciar es la dirección del backend, no la interfaz de usuario.
 
 La interfaz y sus rutas viven en el servidor del frontend: `/resumen`, `/agenda`, `/dinero`, `/historial` y `/admin`. El frontend reenvía las peticiones `/api` al backend bajo el mismo origen.
 
@@ -75,7 +73,7 @@ El frontend tiene un servidor de desarrollo propio. Inicia PostgreSQL y el backe
 npm run dev
 ```
 
-Abre [https://localhost:4173](https://localhost:4173). Vite requiere `HTTPS_KEY_FILE` y `HTTPS_CERT_FILE` en `database/.env` y no inicia el frontend si faltan; usa el certificado configurado y reenvía `/api` al backend para que el login, la sesión, la sincronización y las métricas sigan usando PostgreSQL. Las rutas `/agenda`, `/dinero`, `/historial` y `/admin` también se pueden abrir directamente.
+Abre [https://localhost:4173](https://localhost:4173). Vite requiere `HTTPS_KEY_FILE` y `HTTPS_CERT_FILE` en el `.env` de la raíz y no inicia el frontend si faltan; usa el certificado configurado y reenvía `/api` al backend para que el login, la sesión, la sincronización y las métricas sigan usando PostgreSQL. Las rutas `/agenda`, `/dinero`, `/historial` y `/admin` también se pueden abrir directamente.
 
 Si el backend usa otra dirección, define `FISIOCLARA_API_PROXY_TARGET` antes de iniciar el servidor frontend. Para login Google en este modo local, configura y registra exactamente `https://localhost:4173/api/auth/google/callback`.
 
@@ -91,6 +89,7 @@ Además de `DATABASE_URL`, el backend admite estas variables:
 - `HOST`: interfaz HTTP; predeterminada `127.0.0.1`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI`: credenciales y URL de retorno OAuth del servidor.
 - `FISIOCLARA_ALLOWED_EMAIL`: correo Google del titular de los datos existentes. Se usa para vincular esos datos con la cuenta correcta al activar el acceso multiusuario; no limita el registro de otras cuentas verificadas.
+- `FISIOCLARA_INITIAL_ADMIN_EMAIL`: correo Google verificado que puede convertirse en el primer administrador cuando todavía no haya uno activo. Los demás registros siguen pendientes.
 - `FISIOCLARA_AUTH_REQUIRED`: requiere autenticación Google; activado por defecto. Solo se puede desactivar explícitamente para pruebas o desarrollo aislado.
 - `FISIOCLARA_ACCESS_KEY`: clave Bearer alternativa solo cuando se desactiva explícitamente el login Google.
 - `FISIOCLARA_SECURE_COOKIES`: fuerza el atributo `Secure`; se activa automáticamente con `NODE_ENV=production`.
@@ -99,15 +98,15 @@ Al iniciar, el backend usa `DATABASE_MIGRATIONS_URL` para aplicar las migracione
 
 Esta separación limita los permisos usados por las peticiones normales de la aplicación. Como las migraciones se ejecutan al iniciar, ambas conexiones se configuran en el backend; para mantener las credenciales de migración fuera del proceso web, las migraciones deben ejecutarse como una tarea separada.
 
-El primer administrador se activa mediante un enlace seguro de un solo uso. Después de configurar Google, ejecuta desde `backend/`:
+Para evitar un enlace de activación manual, configura `FISIOCLARA_INITIAL_ADMIN_EMAIL` con el correo exacto de la persona administradora antes de su primer acceso. Cuando esa cuenta inicie sesión con Google y el correo esté verificado, se activa como administradora solo si no existe ya otro administrador activo. Los demás usuarios siguen requiriendo aprobación. El proceso es transaccional y de un solo uso. Como alternativa de recuperación, si no se configuró el correo inicial, se puede generar un enlace de instalación seguro:
 
 ```sh
 npm run admin:setup-link
 ```
 
-Entrega el enlace HTTPS que imprime directamente al dueño de la clínica. Vence en 24 horas y se consume cuando la persona inicia sesión con Google; PostgreSQL registra qué usuario lo consumió mediante una clave foránea. Si esa cuenta se elimina, la referencia se anula. No se puede generar si ya existe un administrador activo. A partir de entonces, los administradores pueden dar o quitar el rol desde `/admin`; solo se puede promover una cuenta activa, y el sistema protege al último administrador y no permite cambiar el propio rol.
+Entrega el enlace HTTPS que imprime directamente a la persona administradora; vence en 24 horas y se consume en el inicio de sesión verificado. No se puede generar si ya existe un administrador activo. Después del primer administrador, las cuentas se gestionan desde `/admin`; solo se puede promover una cuenta activa, el sistema protege al último administrador y no permite cambiar el propio rol.
 
-El acceso se hace con **Continuar con Google** (OpenID Connect); FisioClara nunca solicita ni almacena la contraseña de Google. Crea un cliente OAuth de tipo aplicación web, registra como URI de redirección exacta el valor de `GOOGLE_REDIRECT_URI` y configura `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` en `database/.env`. Las cuentas Google con correo verificado pueden solicitar acceso; cada identidad estable queda asociada a un usuario propio, pero no recibe acceso hasta que un administrador la apruebe. La administración se encuentra en la página separada `/admin`: el administrador puede aprobar, bloquear y reactivar cuentas, asignar o retirar el rol de administrador, y consultar únicamente el historial financiero de cada espacio. El detalle usa el mismo formato y cálculos de **Historial de períodos**, con gráficos y movimientos archivados; el backend consulta y devuelve solo los campos financieros necesarios para esa vista. Los accesos administrativos al historial y las decisiones de acceso se registran en PostgreSQL. El bloqueo revoca las sesiones existentes; no se puede bloquear la propia cuenta ni al último administrador activo. En producción usa exclusivamente HTTPS. La sesión se guarda en PostgreSQL como hash de un token aleatorio, se entrega en una cookie `HttpOnly`, `SameSite=Lax` y `Secure` cuando HTTPS está activo, y las escrituras API requieren token CSRF. Cada usuario tiene una sesión activa vinculada a la pestaña que inició el acceso; iniciar sesión otra vez con la misma cuenta invalida su sesión anterior, pero no la de otros usuarios. Para cambiar de cuenta, cierra sesión y vuelve a entrar con Google; Google permite escoger la cuenta. El login solicita solo identidad y correo; el permiso de Google Calendar se agregará como autorización separada.
+El acceso se hace con **Continuar con Google** (OpenID Connect); FisioClara nunca solicita ni almacena la contraseña de Google. Crea un cliente OAuth de tipo aplicación web, registra como URI de redirección exacta el valor de `GOOGLE_REDIRECT_URI` y configura `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` en el `.env` de la raíz. Las cuentas Google con correo verificado pueden solicitar acceso; cada identidad estable queda asociada a un usuario propio, pero no recibe acceso hasta que un administrador la apruebe. La administración se encuentra en la página separada `/admin`: el administrador puede aprobar, bloquear y reactivar cuentas, asignar o retirar el rol de administrador, y consultar únicamente el historial financiero de cada espacio. El detalle usa el mismo formato y cálculos de **Historial de períodos**, con gráficos y movimientos archivados; el backend consulta y devuelve solo los campos financieros necesarios para esa vista. Los accesos administrativos al historial y las decisiones de acceso se registran en PostgreSQL. El bloqueo revoca las sesiones existentes; no se puede bloquear la propia cuenta ni al último administrador activo. En producción usa exclusivamente HTTPS. La sesión se guarda en PostgreSQL como hash de un token aleatorio, se entrega en una cookie `HttpOnly`, `SameSite=Lax` y `Secure` cuando HTTPS está activo, y las escrituras API requieren token CSRF. Cada usuario tiene una sesión activa vinculada a la pestaña que inició el acceso; iniciar sesión otra vez con la misma cuenta invalida su sesión anterior, pero no la de otros usuarios. Para cambiar de cuenta, cierra sesión y vuelve a entrar con Google; Google permite escoger la cuenta. El login solicita solo identidad y correo; el permiso de Google Calendar se agregará como autorización separada.
 
 Los datos actuales de una instalación existente permanecen en su esquema PostgreSQL y deben quedar vinculados al titular (`FISIOCLARA_ALLOWED_EMAIL`). Configura ese correo antes del primer acceso multiusuario. Cada cuenta adicional recibe un esquema PostgreSQL independiente, inicializado al autenticarse; las consultas API y el procesamiento de gastos recurrentes se ejecutan dentro del esquema correspondiente a la sesión. En instalaciones nuevas sin titular configurado, ninguna cuenta adopta datos heredados sin asignación. Si el correo titular ya quedó registrado en otro espacio, el servidor avisa y no combina ni reasigna datos automáticamente. El almacenamiento local del navegador también usa una clave separada por usuario.
 
