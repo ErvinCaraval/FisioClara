@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-ENV_FILE="$ROOT/.env"
+ENV_FILE="$ROOT/.env.docker.production"
 COMPOSE_FILE="$ROOT/docker/compose/compose.production.yaml"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -12,7 +12,7 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "Error: falta el .env de la raiz. Creelo y configure sus valores de produccion; consulte docs/DOCKER.md." >&2
+  echo "Error: falta .env.docker.production en la raiz. Configure sus valores de produccion; consulte docs/DOCKER.md." >&2
   exit 1
 fi
 
@@ -40,6 +40,15 @@ read_env_value() {
 cd "$ROOT"
 COMPOSE_OPTIONS=()
 LOCAL_HTTPS_ENABLED=false
+IMAGE_TAG=$(read_env_value IMAGE_TAG "")
+if [ -z "$IMAGE_TAG" ] || [ "$IMAGE_TAG" = "latest" ]; then
+  echo "Error: configure IMAGE_TAG con una etiqueta de release fija; no se permite latest." >&2
+  exit 1
+fi
+if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]]; then
+  echo "Error: IMAGE_TAG contiene caracteres no válidos." >&2
+  exit 1
+fi
 if grep -Fqx 'GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callback' "$ENV_FILE"; then
   if ! command -v openssl >/dev/null 2>&1; then
     echo "Error: OpenSSL es necesario para crear el certificado HTTPS local." >&2

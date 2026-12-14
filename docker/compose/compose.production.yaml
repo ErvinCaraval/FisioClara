@@ -2,14 +2,14 @@ name: fisioclara
 
 services:
   postgres:
-    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env}/${DATABASE_IMAGE:-fisioclara-database}:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env.docker.production}/${DATABASE_IMAGE:-fisioclara-database}:${IMAGE_TAG:?Set a fixed IMAGE_TAG in .env.docker.production}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fisioclara}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker.production}
       POSTGRES_DB: ${POSTGRES_DB:-fisioclara}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-fisioclara_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env.docker.production}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,14 +20,14 @@ services:
       start_period: 10s
 
   backend:
-    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env}/${BACKEND_IMAGE:-fisioclara-backend}:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env.docker.production}/${BACKEND_IMAGE:-fisioclara-backend}:${IMAGE_TAG:?Set a fixed IMAGE_TAG in .env.docker.production}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 4175
       PG_SCHEMA: ${PG_SCHEMA:-public}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-fisioclara}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fisioclara}
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-fisioclara_app}:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-fisioclara}
       DATABASE_MIGRATIONS_URL: postgresql://${POSTGRES_USER:-fisioclara}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fisioclara}
       FISIOCLARA_AUTH_REQUIRED: ${FISIOCLARA_AUTH_REQUIRED:-true}
       FISIOCLARA_ALLOWED_EMAIL: ${FISIOCLARA_ALLOWED_EMAIL:-}
@@ -49,7 +49,7 @@ services:
       start_period: 20s
 
   frontend:
-    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env}/${FRONTEND_IMAGE:-fisioclara-frontend}:${IMAGE_TAG:-latest}
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env.docker.production}/${FRONTEND_IMAGE:-fisioclara-frontend}:${IMAGE_TAG:?Set a fixed IMAGE_TAG in .env.docker.production}
     restart: unless-stopped
     depends_on:
       backend:

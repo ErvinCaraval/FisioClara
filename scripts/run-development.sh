@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-ENV_FILE="$ROOT/.env"
+ENV_FILE="$ROOT/.env.docker.development"
 COMPOSE_FILE="$ROOT/docker/compose/compose.yaml"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -12,7 +12,7 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "Error: falta el .env de la raiz. Consulte docs/DOCKER.md." >&2
+  echo "Error: falta .env.docker.development en la raiz. Consulte docs/DOCKER.md." >&2
   exit 1
 fi
 

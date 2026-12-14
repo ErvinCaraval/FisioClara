@@ -108,6 +108,7 @@ prueba("calculates the master prompt benchmark in PostgreSQL, API metrics and th
     deducciones: []
   });
 
+  revision = (await leerRemotoEstado(solicitud)).revision;
   const guardar = await solicitud.put("/api/state", { data: { state: estado, expectedRevision: revision } });
   expect(guardar.ok(), `State save failed: ${await guardar.text()}`).toBeTruthy();
   const reconciliation = await solicitud.post("/api/tithe/reconcile", { data: {} });

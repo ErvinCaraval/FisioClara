@@ -7,6 +7,13 @@ import { mapearGastoEstado } from "./read/expenses.js";
 import { mapearPagoEstado } from "./read/payments.js";
 import { mapearAhorrosEstado } from "./read/savings.js";
 
+/**
+ * Lee el estado relacional completo y lo convierte a la forma de dominio.
+ * @param {Object} cliente Conexión PostgreSQL con el search_path del tenant activo.
+ * @returns {Promise<{revision:number,updatedAt:string,state:Object}>} Instantánea completa.
+ * @throws {Error} Propaga errores de PostgreSQL.
+ * @sideeffect Realiza consultas de solo lectura.
+ */
 export async function leerEstadoInstantanea(cliente) {
   const metaResultado = await cliente.query(
     "SELECT revision, updated_at, demo_data_version, state_schema_version FROM app_state_meta WHERE id = 1"

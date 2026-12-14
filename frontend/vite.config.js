@@ -112,13 +112,13 @@ export default defineConfig(({ mode }) => {
   const hasHttpsKey = Boolean(backendEnv.HTTPS_KEY_FILE);
   const hasHttpsCertificate = Boolean(backendEnv.HTTPS_CERT_FILE);
   if (hasHttpsKey !== hasHttpsCertificate) {
-    throw new Error("HTTPS_KEY_FILE y HTTPS_CERT_FILE deben configurarse juntos en .env.");
+    throw new Error("HTTPS_KEY_FILE y HTTPS_CERT_FILE deben configurarse juntos en .env.development.");
   }
 
   const isTestMode = mode === "test";
   if (!isTestMode && !hasHttpsKey) {
     throw new Error(
-      "El frontend requiere HTTPS. Configura HTTPS_KEY_FILE y HTTPS_CERT_FILE en .env."
+      "El frontend requiere HTTPS. Configura HTTPS_KEY_FILE y HTTPS_CERT_FILE en .env.development."
     );
   }
 
@@ -141,6 +141,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     root: frontendRoot,
+    cacheDir: process.env.FISIOCLARA_VITE_CACHE_DIR || (isTestMode ? "/tmp/fisioclara-vite-cache" : undefined),
     plugins: [routeApplicationPages(mode)],
     server: {
       host: "127.0.0.1",

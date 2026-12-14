@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { crearSolicitudManejador } from "../../backend/src/router.js";
+import { crearLimitadorTasa, crearSolicitudManejador } from "../../backend/src/router.js";
+
+test("rate limiter allows the configured burst and blocks within the window", () => {
+  let now = 1_000;
+  const limiter = crearLimitadorTasa({
+    maximo: 2,
+    ventanaMs: 60_000,
+    ahora: () => now
+  });
+
+  assert.equal(limiter.permitir("cliente").permitido, true);
+  assert.equal(limiter.permitir("cliente").permitido, true);
+  assert.equal(limiter.permitir("cliente").permitido, false);
+
+  now += 60_000;
+  assert.equal(limiter.permitir("cliente").permitido, true);
+});
 
 test("the backend does not serve frontend routes", async () => {
   const manejar = crearSolicitudManejador({

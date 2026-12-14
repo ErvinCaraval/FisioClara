@@ -6,7 +6,7 @@ FisioClara es una aplicación web progresiva para administrar la agenda de una c
 
 ### Desarrollo
 
-1. Instala Docker Engine con Docker Compose y crea el archivo `.env` en la raíz. Consulta [DOCKER.md](./DOCKER.md) para las variables necesarias; no compartas ni confirmes ese archivo.
+1. Instala Docker Engine con Docker Compose y crea `.env.development` en la raíz a partir de `.env.example`. Consulta [DOCKER.md](./DOCKER.md) para las variables necesarias; no compartas ni confirmes ese archivo.
 2. Desde la raíz, ejecuta:
 
    ```sh
@@ -18,18 +18,18 @@ El script construye las imágenes, inicia los servicios en segundo plano, espera
 Para ver los logs:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f
+docker compose --env-file .env.development --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f
 ```
 
 Para detener desarrollo sin borrar los datos:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down
+docker compose --env-file .env.development --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down
 ```
 
 ### Producción
 
-Configura en `.env` las credenciales de Docker Hub, PostgreSQL y OAuth con un dominio HTTPS real. Desde la raíz, ejecuta:
+Configura `.env.production` a partir de `.env.example` y define las credenciales de Docker Hub, PostgreSQL y OAuth con un dominio HTTPS real. Usa credenciales diferentes a las de desarrollo. Desde la raíz, ejecuta:
 
 ```sh
 ./scripts/run-production.sh
@@ -38,7 +38,7 @@ Configura en `.env` las credenciales de Docker Hub, PostgreSQL y OAuth con un do
 El script descarga las imágenes publicadas, inicia los servicios en segundo plano, espera a que estén listos y muestra el enlace del frontend. Para consultar logs:
 
 ```sh
-docker compose --env-file .env --project-name fisioclara -f docker/compose/compose.production.yaml logs -f
+docker compose --env-file .env.production --project-name fisioclara -f docker/compose/compose.production.yaml logs -f
 ```
 
 Publica nuevas imágenes con `./scripts/publish-dockerhub.sh`. Para eliminar los contenedores y los volúmenes de datos de ambos entornos existe `./scripts/remove-fisioclara.sh`; pide confirmación y borra los datos de forma irreversible.
@@ -86,7 +86,7 @@ npm --prefix frontend run build
 
 Las pruebas de `database` y `backend` se conectan a PostgreSQL; ejecútalas contra una base de pruebas desechable, nunca contra producción. Las pruebas unitarias del frontend y el build no requieren la base activa.
 
-Las pruebas E2E requieren PostgreSQL accesible con la configuración de `.env` y Chromium disponible:
+Las pruebas E2E requieren PostgreSQL accesible con la configuración de `.env.development` y Chromium disponible:
 
 ```sh
 npm --prefix frontend run test:e2e

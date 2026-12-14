@@ -1,0 +1,44 @@
+# Esquema y migraciones de PostgreSQL
+
+Las migraciones SQL en `database/migrations/` son la fuente de verdad para las modificaciones de una base existente. Los módulos en `database/schema/` representan el esquema base utilizado para iniciar bases nuevas y para el arranque inicial de la aplicación.
+
+`database/schema.sql` no se escribe manualmente. Se genera con PostgreSQL 17 mediante `pg_dump --schema-only` después de aplicar el esquema base y todas las migraciones en una base Docker vacía.
+
+## Generar el esquema
+
+Desde la raíz:
+
+```sh
+npm --prefix database run schema:generate
+```
+
+La generación levanta un contenedor PostgreSQL 17 temporal, aplica los módulos base y las migraciones dentro de transacciones, ejecuta `pg_dump --schema-only --no-owner --no-privileges --no-comments --schema=public` y reemplaza `database/schema.sql`.
+
+El contenedor temporal se elimina aunque la generación falle. No se debe usar una base de datos real.
+
+## Verificar el esquema
+
+```sh
+npm --prefix database run schema:check
+```
+
+El comando falla si `database/schema.sql` difiere del resultado generado por PostgreSQL 17.
+
+GitHub Actions ejecuta esta comprobación en pull requests y en cambios a `main`.
+
+## Crear una migración
+
+No modifiques migraciones que ya hayan sido aplicadas. Crea un archivo nuevo con el siguiente formato:
+
+```text
+database/migrations/YYYYMMDD_descripcion.sql
+```
+
+Suma la nueva versión al arreglo `migrationVersions` de `database/src/migrations.js`. Envuelve SQL incompatible con otras transacciones en el patrón existente y verifica que pueda ejecutarse contra una base vacía.
+
+Después de crear la migración:
+
+1. Ejecuta `npm --prefix database run schema:generate`.
+2. Revisa el cambio generado en `database/schema.sql`.
+3. Ejecuta `npm --prefix database test`.
+4. Confirma que `npm --prefix database run schema:check` termina correctamente.

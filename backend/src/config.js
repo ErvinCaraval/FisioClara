@@ -4,6 +4,13 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVIDOR_ROOT = path.resolve(__dirname, "..");
 
+/**
+ * Construye y valida la configuración efectiva del servidor.
+ * @param {Object} overrides Valores explícitos usados por pruebas o arranque.
+ * @returns {Object} Configuración normalizada para HTTP, OAuth, sesiones y PostgreSQL.
+ * @throws {Error} Si la configuración combina valores incompatibles o contiene formatos inválidos.
+ * @sideeffect Lee variables de entorno y resuelve rutas HTTPS relativas al backend.
+ */
 export function cargarConfiguracion(overrides = {}) {
   const isProduction = process.env.NODE_ENV === "production";
   const authRequired = overrides.authRequired ?? process.env.FISIOCLARA_AUTH_REQUIRED !== "false";

@@ -7,6 +7,14 @@ import { crearSolicitudManejador } from "./router.js";
 import { crearAutenticacionGoogle } from "./auth/google.js";
 import { crearProcesadorGastosRecurrentes } from "./finance/recurring-expenses.js";
 
+/**
+ * Arranca la aplicación HTTP/HTTPS y todos sus recursos externos locales.
+ * @param {Object} overrides Configuración parcial usada por pruebas o por el iniciador.
+ * @returns {Promise<{server: Object, db: Object, config: Object, url: string, close: Function}>}
+ *   Recursos iniciados y función idempotente de cierre.
+ * @throws {Error} Si falla la configuración, PostgreSQL, TLS o el puerto.
+ * @sideeffect Abre PostgreSQL, crea un temporizador de recurrencias y escucha en un puerto.
+ */
 export function inicioServidor(overrides = {}) {
   return (async () => {
     const configuracion = cargarConfiguracion(overrides);
