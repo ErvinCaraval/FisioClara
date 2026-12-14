@@ -1,6 +1,8 @@
 database/.env*
 database/node_modules/
 database/archive/fisioclara.backup
+database/archive/*-shm
+database/archive/*-wal
 backend/node_modules/
 backend/.local-certs/
 frontend/node_modules/
@@ -10,3 +12,4 @@ frontend/playwright-report/
 /test-results/
 .env
 .env.*
+!.env.example

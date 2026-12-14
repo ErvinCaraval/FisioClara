@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-ENV_FILE="$ROOT/.env"
-COMPOSE_FILE="$ROOT/compose.yaml"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+ENV_FILE="$ROOT/.env.docker.production"
+COMPOSE_FILE="$ROOT/docker/compose/compose.production.yaml"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Error: Docker no esta instalado o no esta disponible en PATH." >&2
@@ -11,12 +12,12 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$ENV_FILE" ]; then
-  echo "Error: falta el .env de la raiz. Consulte DOCKER.md." >&2
+  echo "Error: falta .env.docker.production en la raiz. Configure sus valores de produccion; consulte docs/DOCKER.md." >&2
   exit 1
 fi
 
 if [ ! -f "$COMPOSE_FILE" ]; then
-  echo "Error: no se encontro compose.yaml." >&2
+  echo "Error: no se encontro docker/compose/compose.production.yaml." >&2
   exit 1
 fi
 
@@ -39,6 +40,15 @@ read_env_value() {
 cd "$ROOT"
 COMPOSE_OPTIONS=()
 LOCAL_HTTPS_ENABLED=false
+IMAGE_TAG=$(read_env_value IMAGE_TAG "")
+if [ -z "$IMAGE_TAG" ] || [ "$IMAGE_TAG" = "latest" ]; then
+  echo "Error: configure IMAGE_TAG con una etiqueta de release fija; no se permite latest." >&2
+  exit 1
+fi
+if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]]; then
+  echo "Error: IMAGE_TAG contiene caracteres no válidos." >&2
+  exit 1
+fi
 if grep -Fqx 'GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callback' "$ENV_FILE"; then
   if ! command -v openssl >/dev/null 2>&1; then
     echo "Error: OpenSSL es necesario para crear el certificado HTTPS local." >&2
@@ -61,20 +71,25 @@ if grep -Fqx 'GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callbac
   LOCAL_HTTPS_ENABLED=true
 fi
 
-COMPOSE=(docker compose --env-file "$ENV_FILE" --project-name fisioclara-dev -f "$COMPOSE_FILE" "${COMPOSE_OPTIONS[@]}")
+COMPOSE=(docker compose --env-file "$ENV_FILE" --project-name fisioclara -f "$COMPOSE_FILE" "${COMPOSE_OPTIONS[@]}")
 
-echo "Validando configuracion de desarrollo..."
+echo "Validando configuracion de produccion..."
 "${COMPOSE[@]}" config --quiet
 
 if [ "$LOCAL_HTTPS_ENABLED" = true ]; then
   APP_URL="https://localhost:$(read_env_value LOCAL_HTTPS_PORT 4173)"
 else
-  APP_URL="http://localhost:$(read_env_value FRONTEND_PORT 8080)"
+  GOOGLE_REDIRECT_URI=$(read_env_value GOOGLE_REDIRECT_URI "")
+  if [[ "$GOOGLE_REDIRECT_URI" =~ ^https?://[^/]+ ]]; then
+    APP_URL=$(printf '%s' "$GOOGLE_REDIRECT_URI" | sed -E 's#^(https?://[^/]+).*#\1#')
+  else
+    APP_URL="http://localhost:$(read_env_value FRONTEND_PORT 8080)"
+  fi
 fi
 
-"${COMPOSE[@]}" up --build --detach --wait --wait-timeout 120
+"${COMPOSE[@]}" up --pull always --detach --wait --wait-timeout 120
 
-echo "Desarrollo iniciado en segundo plano."
+echo "Produccion iniciada en segundo plano."
 echo "Enlace para ingresar desde el frontend: $APP_URL"
 echo "Estado de los servicios:"
 "${COMPOSE[@]}" ps

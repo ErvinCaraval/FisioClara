@@ -67,6 +67,15 @@ function compararTokens(tokenRecibido, tokenEsperado) {
   return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
 }
 
+/**
+ * Crea el componente de autenticación Google, sesiones y protección CSRF.
+ * @param {Object} configuracion Configuración OAuth y de sesiones.
+ * @param {Object} db Adaptador de usuarios y sesiones PostgreSQL.
+ * @param {Object|null} oauthClientForTests Cliente OAuth reemplazable por pruebas.
+ * @returns {{handleRequest: Function, getSession: Function, validateProtectedRequest: Function}}
+ * @throws {Error} Puede rechazar configuración inválida en las rutas.
+ * @sideeffect Conserva estados OAuth temporales y crea/elimina sesiones en PostgreSQL.
+ */
 export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests = null) {
   let redirectUriValida = false;
   try {

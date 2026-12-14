@@ -145,16 +145,24 @@ async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
   }
 }
 
+/**
+ * Crea el adaptador PostgreSQL, aplica migraciones y retorna operaciones por tenant.
+ * @param {string} baseDatosUrl URL de conexión de runtime.
+ * @param {{migrationDatabaseUrl?: string, schema?: string, dropSchemaOnClose?: boolean}} opciones Roles y esquema.
+ * @returns {Promise<Object>} Adaptador con operaciones de estado, usuarios y sesiones.
+ * @throws {Error} Si falta conexión, el esquema es inválido o falla la inicialización.
+ * @sideeffect Crea/escalona esquemas, ejecuta migraciones y abre pools.
+ */
 export async function crearBaseDatos(baseDatosUrl, {
   migrationDatabaseUrl = baseDatosUrl,
   schema: esquema = "public",
   dropSchemaOnClose: dropEsquemaAlCerrar = false
 } = {}) {
   if (!baseDatosUrl) {
-    throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en el .env de la raíz del proyecto.");
+    throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en el archivo de entorno del proyecto.");
   }
   if (!migrationDatabaseUrl) {
-    throw new Error("Falta DATABASE_MIGRATIONS_URL. Configura la conexión PostgreSQL para migraciones en el .env de la raíz del proyecto.");
+    throw new Error("Falta DATABASE_MIGRATIONS_URL. Configura la conexión PostgreSQL para migraciones en el archivo de entorno del proyecto.");
   }
   verificarEsquemaNombre(esquema);
 
@@ -1294,7 +1302,7 @@ async function concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, 
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
   );
   await grupoMigraciones.query(
-    `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
+    `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
   );
   await grupoMigraciones.query(
     `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
@@ -1302,6 +1310,6 @@ async function concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, 
   );
   await grupoMigraciones.query(
     `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
-     GRANT USAGE, SELECT ON SEQUENCES TO ${usuarioSql}`
+     GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${usuarioSql}`
   );
 }

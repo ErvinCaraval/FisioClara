@@ -37,6 +37,13 @@ function obtenerCobroOrigen(pago) {
     : null;
 }
 
+/**
+ * Enruta una solicitud `/api`, aplica autenticación/autorización y ejecuta el endpoint.
+ * @param {{req: Object, res: Object, url: URL, db: Object, config: Object, auth: Object, procesarGastosRecurrentes?: Function}} opciones Contexto HTTP.
+ * @returns {Promise<void>} Resuelve después de escribir la respuesta.
+ * @throws {Error} Errores HTTP con `statusCode` y conflictos con `currentRevision`.
+ * @sideeffect Lee o modifica PostgreSQL y puede registrar auditoría administrativa.
+ */
 export async function manejarApiSolicitud({
   req,
   res,

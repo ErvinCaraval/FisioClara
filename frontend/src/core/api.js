@@ -3,6 +3,12 @@ const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
 let tokenCsrf = null;
 let idPestana = null;
 
+/**
+ * Configura el token CSRF enviado en mutaciones.
+ * @param {string|null} token Token de la sesión actual.
+ * @returns {void}
+ * @sideeffect Actualiza el estado privado del cliente API.
+ */
 export function establecerTokenCsrf(token) {
   tokenCsrf = typeof token === "string" ? token : null;
 }
