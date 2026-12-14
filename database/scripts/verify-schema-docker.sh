@@ -25,14 +25,23 @@ docker run -d \
   -e POSTGRES_DB=fisioclara_verify \
   postgres:17-alpine >/dev/null
 
+DATABASE_READY=false
 for _ in $(seq 1 60); do
-  if docker exec "$CONTAINER_NAME" pg_isready -U fisioclara_verify -d fisioclara_verify >/dev/null 2>&1; then
+  if docker exec "$CONTAINER_NAME" pg_isready \
+    --host=127.0.0.1 \
+    --username=fisioclara_verify \
+    --dbname=fisioclara_verify >/dev/null 2>&1; then
+    DATABASE_READY=true
     break
   fi
   sleep 1
 done
 
-docker exec "$CONTAINER_NAME" pg_isready -U fisioclara_verify -d fisioclara_verify >/dev/null
+if [[ "$DATABASE_READY" != true ]]; then
+  echo "Error: PostgreSQL no estuvo disponible por TCP después de 60 segundos." >&2
+  docker logs "$CONTAINER_NAME" >&2
+  exit 1
+fi
 
 for module in 00_core.sql 10_appointments.sql 20_payments_expenses.sql 30_savings_audit.sql 40_auth.sql; do
   docker exec -i "$CONTAINER_NAME" psql \
