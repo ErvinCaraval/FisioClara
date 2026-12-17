@@ -211,7 +211,7 @@ test("closed-period API deletion persists only appointments still awaiting care"
   assert.deepEqual(persistido.options.allowClosedPeriodDeletion, [periodo.id]);
 });
 
-test("admin user endpoints enforce the administrator role and CSRF before changing access", async () => {
+test("admin users endpoints enforce the administrator role and CSRF before changing access", async () => {
   const llamadas = [];
   const cambiosRol = [];
   const auth = {
