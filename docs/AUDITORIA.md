@@ -1,4 +1,4 @@
-# Auditoría de seguridad - Fase 1
+# Auditoría de seguridad - Fase 1v
 
 Fecha: 2026-12-13
 
@@ -6,28 +6,28 @@ Estado: Auditoría read-only completada parcialmente. No se modificó código ni
 
 ## Resumen ejecutivo
 
-| # | Severity | File | Lines | Vulnerability | Confidence |
-|---|----------|------|-------|---------------|------------|
-| 1 | 🟡 MEDIUM | docker/compose/compose.production.yaml | 8-10, 30-31 | El rol PostgreSQL usado por la aplicación puede conservar privilegios de superusuario. | 9/10 |
-| 2 | 🟡 MEDIUM | docker/compose/compose.production.yaml | 11-12 | PostgreSQL se publica al host en el Compose de producción. | 9/10 |
-| 3 | 🟡 MEDIUM | docker/compose/compose.production.yaml, scripts/publish-dockerhub.sh, scripts/run-production.sh | 5,23,52 / 16,46-60 / 81 | Las imágenes de producción pueden usar etiquetas mutables como `latest`. | 8/10 |
-| 4 | 🟡 MEDIUM | database/archive/ | Historial Git | Los artefactos históricos de PostgreSQL pueden haber contenido sensible; la sensibilidad no está confirmada. | 6/10 |
-| 5 | ⚪ LOW | frontend/nginx.conf | 1-26 | Cabeceras de navegador incompletas: falta CSP, HSTS y Permissions-Policy. | 7/10 |
-| 6 | ⚪ LOW | backend/src/routes/api.js, backend/src/router.js | Archivos completos | No se confirmó un límite global de peticiones por cliente/IP. | 6/10 |
+| # | Severity  | File                                                                                            | Lines                   | Vulnerability                                                                                                  | Confidence |
+| - | --------- | ----------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1 | 🟡 MEDIUM | docker/compose/compose.production.yaml                                                          | 8-10, 30-31             | El rol PostgreSQL usado por la aplicación puede conservar privilegios de superusuario.                        | 9/10       |
+| 2 | 🟡 MEDIUM | docker/compose/compose.production.yaml                                                          | 11-12                   | PostgreSQL se publica al host en el Compose de producción.                                                    | 9/10       |
+| 3 | 🟡 MEDIUM | docker/compose/compose.production.yaml, scripts/publish-dockerhub.sh, scripts/run-production.sh | 5,23,52 / 16,46-60 / 81 | Las imágenes de producción pueden usar etiquetas mutables como `latest`.                                   | 8/10       |
+| 4 | 🟡 MEDIUM | database/archive/                                                                               | Historial Git           | Los artefactos históricos de PostgreSQL pueden haber contenido sensible; la sensibilidad no está confirmada. | 6/10       |
+| 5 | ⚪ LOW    | frontend/nginx.conf                                                                             | 1-26                    | Cabeceras de navegador incompletas: falta CSP, HSTS y Permissions-Policy.                                      | 7/10       |
+| 6 | ⚪ LOW    | backend/src/routes/api.js, backend/src/router.js                                                | Archivos completos      | No se confirmó un límite global de peticiones por cliente/IP.                                                | 6/10       |
 
 No se confirmó una vulnerabilidad crítica ni alta explotable en el código revisado.
 
 ## Tabla detallada
 
-| ID | severidad | archivo y línea | problema | cómo se explotaría | solución | estado |
-|---|---|---|---|---|---|---|
-| FC-01 | MEDIA | `docker/compose/compose.production.yaml:8-10,30-31`; `database/Dockerfile`; `database/docker-entrypoint-initdb.d/002-create-app-role.sh`; `database/src/postgres.js:1292-1306` | El runtime compartía el usuario PostgreSQL de administración y no existía una cuenta separada. | Una vulnerabilidad futura que permitiera SQL arbitrario podía elevarse a todos los esquemas y datos. | Separar usuario de migración y runtime; crear rol no superusuario sin DDL y conceder solo CRUD, USAGE y UPDATE de secuencias. | CORREGIDO. Probado con rol `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`; el rol runtime no pudo crear tablas y sí leyó datos. |
-| FC-02 | MEDIA | `docker/compose/compose.production.yaml:11-12`; `docker/compose/compose.yaml:19-20` | PostgreSQL se publicaba al host. | Si el firewall permitía el puerto, atacantes podían llegar directamente al servicio PostgreSQL. | Retirar `ports` en producción y fijar desarrollo a `127.0.0.1`. | CORREGIDO. Validado con `docker compose config`: producción sin puertos y desarrollo con bind loopback. |
-| FC-03 | MEDIA | `docker/compose/compose.production.yaml:5,23,52`; `scripts/publish-dockerhub.sh:16,46-60`; `scripts/run-production.sh:81` | Las etiquetas predeterminadas podían ser `latest` y el despliegue usaba `--pull always`. | Una imagen reemplazada publicada con la misma etiqueta podía desplegarse sin cambiar la configuración local. | Exigir `IMAGE_TAG` fijo, rechazar `latest` y validar el patrón de etiqueta. | CORREGIDO. `bash -n`, Compose y prueba de rechazo de `latest` pasaron. |
-| FC-04 | MEDIA potencial | `database/archive/` y historial Git | Se encontraron rutas históricas de artefactos auxiliares de PostgreSQL. El contenido actual no se inspeccionó. | Si esos archivos contienen datos reales o páginas sensibles, pueden conservarlos fuera de la base activa. | Si contienen datos sensibles, purgar el historial, rotar credenciales y restringir acceso al repositorio. | Presencia histórica CONFIRMADA. Sensibilidad y contenido NO VERIFICADOS. |
-| FC-05 | BAJA | `frontend/nginx.conf:1-26` | No se encontró CSP, HSTS ni Permissions-Policy. X-Content-Type-Options, X-Frame-Options y Referrer-Policy sí están presentes. | Una XSS futura tendría menos mitigación defensiva y el navegador podría aceptar encabezados inseguros en HTTPS mal configurado. | Añadir una CSP compatible con los scripts externos y estilos dinámicos existentes; configurar HSTS y Permissions-Policy en el proxy/HTTPS. | CORREGIDO. Configuración Nginx validada con `nginx -t` en red Docker. |
-| FC-06 | BAJA potencial | `backend/src/routes/api.js`; `backend/src/router.js` | No había protección global de tasa por dirección/IP o usuario. | Automatización podía repetir autenticaciones o mutaciones y agotar recursos. | Añadir límites por operación y usuario/IP, con respuestas 429. | CORREGIDO. Prueba unitaria pasó; API permite 600/min y OAuth 20/10min. `/api/auth/session` usa el límite API general. |
-| FC-07 | BAJA potencial | `backend/src/http/authorization.js:1-7` | En modo sin autenticación la clave de acceso puede enviarse en autorización o cabecera personalizada. | Si se usa una clave débil o se filtra, se obtendría acceso a las rutas sin Google. | Solo permitir clave en desarrollo o mediante secreto administrado; producción bloqueada por configuración existente. | CONFIRMADO el mecanismo. Riesgo operativo NO VERIFICADO. |
+| ID    | severidad       | archivo y línea                                                                                                                                                                       | problema                                                                                                                         | cómo se explotaría                                                                                                               | solución                                                                                                                                    | estado                                                                                                                               |
+| ----- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| FC-01 | MEDIA           | `docker/compose/compose.production.yaml:8-10,30-31`; `database/Dockerfile`; `database/docker-entrypoint-initdb.d/002-create-app-role.sh`; `database/src/postgres.js:1292-1306` | El runtime compartía el usuario PostgreSQL de administración y no existía una cuenta separada.                                | Una vulnerabilidad futura que permitiera SQL arbitrario podía elevarse a todos los esquemas y datos.                              | Separar usuario de migración y runtime; crear rol no superusuario sin DDL y conceder solo CRUD, USAGE y UPDATE de secuencias.               | CORREGIDO. Probado con rol `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`; el rol runtime no pudo crear tablas y sí leyó datos. |
+| FC-02 | MEDIA           | `docker/compose/compose.production.yaml:11-12`; `docker/compose/compose.yaml:19-20`                                                                                                | PostgreSQL se publicaba al host.                                                                                                 | Si el firewall permitía el puerto, atacantes podían llegar directamente al servicio PostgreSQL.                                  | Retirar `ports` en producción y fijar desarrollo a `127.0.0.1`.                                                                         | CORREGIDO. Validado con `docker compose config`: producción sin puertos y desarrollo con bind loopback.                           |
+| FC-03 | MEDIA           | `docker/compose/compose.production.yaml:5,23,52`; `scripts/publish-dockerhub.sh:16,46-60`; `scripts/run-production.sh:81`                                                        | Las etiquetas predeterminadas podían ser `latest` y el despliegue usaba `--pull always`.                                    | Una imagen reemplazada publicada con la misma etiqueta podía desplegarse sin cambiar la configuración local.                     | Exigir `IMAGE_TAG` fijo, rechazar `latest` y validar el patrón de etiqueta.                                                             | CORREGIDO. `bash -n`, Compose y prueba de rechazo de `latest` pasaron.                                                           |
+| FC-04 | MEDIA potencial | `database/archive/` y historial Git                                                                                                                                                  | Se encontraron rutas históricas de artefactos auxiliares de PostgreSQL. El contenido actual no se inspeccionó.                 | Si esos archivos contienen datos reales o páginas sensibles, pueden conservarlos fuera de la base activa.                         | Si contienen datos sensibles, purgar el historial, rotar credenciales y restringir acceso al repositorio.                                    | Presencia histórica CONFIRMADA. Sensibilidad y contenido NO VERIFICADOS.                                                            |
+| FC-05 | BAJA            | `frontend/nginx.conf:1-26`                                                                                                                                                           | No se encontró CSP, HSTS ni Permissions-Policy. X-Content-Type-Options, X-Frame-Options y Referrer-Policy sí están presentes. | Una XSS futura tendría menos mitigación defensiva y el navegador podría aceptar encabezados inseguros en HTTPS mal configurado. | Añadir una CSP compatible con los scripts externos y estilos dinámicos existentes; configurar HSTS y Permissions-Policy en el proxy/HTTPS. | CORREGIDO. Configuración Nginx validada con `nginx -t` en red Docker.                                                             |
+| FC-06 | BAJA potencial  | `backend/src/routes/api.js`; `backend/src/router.js`                                                                                                                               | No había protección global de tasa por dirección/IP o usuario.                                                                | Automatización podía repetir autenticaciones o mutaciones y agotar recursos.                                                     | Añadir límites por operación y usuario/IP, con respuestas 429.                                                                            | CORREGIDO. Prueba unitaria pasó; API permite 600/min y OAuth 20/10min. `/api/auth/session` usa el límite API general.            |
+| FC-07 | BAJA potencial  | `backend/src/http/authorization.js:1-7`                                                                                                                                              | En modo sin autenticación la clave de acceso puede enviarse en autorización o cabecera personalizada.                          | Si se usa una clave débil o se filtra, se obtendría acceso a las rutas sin Google.                                               | Solo permitir clave en desarrollo o mediante secreto administrado; producción bloqueada por configuración existente.                       | CONFIRMADO el mecanismo. Riesgo operativo NO VERIFICADO.                                                                             |
 
 ## Resultados corroborados y límites
 
@@ -58,11 +58,11 @@ No se confirmó una vulnerabilidad crítica ni alta explotable en el código rev
 
 `npm audit --omit=dev --audit-level=low --json` reportó cero vulnerabilidades en los paquetes backend, frontend y database al momento de la ejecución:
 
-| Paquete | Información | Baja | Media | Alta | Crítica |
-|---|---:|---:|---:|---:|---:|
-| backend | 0 | 0 | 0 | 0 | 0 |
-| frontend | 0 | 0 | 0 | 0 | 0 |
-| database | 0 | 0 | 0 | 0 | 0 |
+| Paquete  | Información | Baja | Media | Alta | Crítica |
+| -------- | -----------: | ---: | ----: | ---: | -------: |
+| backend  |            0 |    0 |     0 |    0 |        0 |
+| frontend |            0 |    0 |     0 |    0 |        0 |
+| database |            0 |    0 |     0 |    0 |        0 |
 
 Esto NO verifica imágenes base, paquetes transitorios excluidos por el omitido o futuros advisories.
 
@@ -76,36 +76,38 @@ Esto NO verifica imágenes base, paquetes transitorios excluidos por el omitido 
 
 ## OWASP Top 10 aplicado
 
-| Área | Resultado |
-|---|---|
-| Pérdida de control de acceso | Controles de sesión y rol encontrados; aislamiento por usuario requiere revisión activa en toda la API. |
-| Fallos criptográficos | Cookies seguras, hashes y PKCE encontrados; permisos reales y TLS externo NO VERIFICADOS. |
-| Inyección | No se confirmó SQLi en el código directamente revisado; validación de esquema e consultas parametrizadas son relevantes. |
-| Diseño inseguro | Límites de peticiones y separación de roles no confirmados. |
-| Configuración insegura | PostgreSQL publicado, rol superusuario posible y cabeceras incompletas. |
-| Componentes vulnerables | Auditorías npm sin vulnerabilidades informadas. |
-| Autenticación | Google OAuth y sesión tienen controles robustos; mitigación de enumeración y bloqueo operativo requieren revisión. |
-| Integridad de software/datos | Etiquetas mutables e integridad de imágenes NO VERIFICADAS de extremo a extremo. |
-| Registro y monitoreo | Telemetría central y alertas NO VERIFICADAS. |
-| SSRF | No se encontraron clientes HTTP controlados por entrada del usuario en el backend revisado; NO VERIFICADO exhaustivamente. |
+| Área                         | Resultado                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Pérdida de control de acceso | Controles de sesión y rol encontrados; aislamiento por usuario requiere revisión activa en toda la API.                   |
+| Fallos criptográficos        | Cookies seguras, hashes y PKCE encontrados; permisos reales y TLS externo NO VERIFICADOS.                                   |
+| Inyección                    | No se confirmó SQLi en el código directamente revisado; validación de esquema e consultas parametrizadas son relevantes. |
+| Diseño inseguro              | Límites de peticiones y separación de roles no confirmados.                                                               |
+| Configuración insegura       | PostgreSQL publicado, rol superusuario posible y cabeceras incompletas.                                                     |
+| Componentes vulnerables       | Auditorías npm sin vulnerabilidades informadas.                                                                            |
+| Autenticación                | Google OAuth y sesión tienen controles robustos; mitigación de enumeración y bloqueo operativo requieren revisión.      |
+| Integridad de software/datos  | Etiquetas mutables e integridad de imágenes NO VERIFICADAS de extremo a extremo.                                           |
+| Registro y monitoreo          | Telemetría central y alertas NO VERIFICADAS.                                                                               |
+| SSRF                          | No se encontraron clientes HTTP controlados por entrada del usuario en el backend revisado; NO VERIFICADO exhaustivamente.  |
 
 ## OWASP API Security Top 10 aplicado
 
-| Área | Resultado |
-|---|---|
-| API1 Broken Object Level Authorization | Sesiones resuelven usuario y esquemas propios; se requieren pruebas de acceso cruzado adicionales. |
-| API2 Broken Authentication | Controles OAuth/sesión encontrados; protección operativa NO VERIFICADA. |
-| API3 Excessive Data Exposure | Administrador registra acceso a historial seleccionado; revisión del payload pendiente. |
-| API4 Lack of Resources & Rate Limiting | Sin límite confirmado. |
-| API5 Broken Function Level Authorization | Endpoints administrativos revisados exigen rol; pendiente revisar todas las rutas. |
-| API6 Unrestricted Sensitive Business Flows | Validación de revisiones y protecciones financieras encontradas; abuso operativo NO VERIFICADO. |
-| API7 SSRF | No confirmado en las rutas abiertas directamente. |
-| API8 Security Misconfiguration | PostgreSQL expuesto y sin separación estricta de roles. |
-| API9 Improper Inventory Management | Inventario creado en Fase 0. |
-| API10 Unsafe Consumption of APIs | Google OAuth validado; consumo externo limitado. |
+| Área                                      | Resultado                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| API1 Broken Object Level Authorization     | Sesiones resuelven usuario y esquemas propios; se requieren pruebas de acceso cruzado adicionales. |
+| API2 Broken Authentication                 | Controles OAuth/sesión encontrados; protección operativa NO VERIFICADA.                          |
+| API3 Excessive Data Exposure               | Administrador registra acceso a historial seleccionado; revisión del payload pendiente.           |
+| API4 Lack of Resources & Rate Limiting     | Sin límite confirmado.                                                                            |
+| API5 Broken Function Level Authorization   | Endpoints administrativos revisados exigen rol; pendiente revisar todas las rutas.                 |
+| API6 Unrestricted Sensitive Business Flows | Validación de revisiones y protecciones financieras encontradas; abuso operativo NO VERIFICADO.   |
+| API7 SSRF                                  | No confirmado en las rutas abiertas directamente.                                                  |
+| API8 Security Misconfiguration             | PostgreSQL expuesto y sin separación estricta de roles.                                           |
+| API9 Improper Inventory Management         | Inventario creado en Fase 0.                                                                       |
+| API10 Unsafe Consumption of APIs           | Google OAuth validado; consumo externo limitado.                                                   |
+
 ## Archivos no revisados
 
 La revisión individual completa de los 231 archivos no pudo certificar apertura uno por uno en esta fase. Por ello, el seguimiento conserva estos archivos como NO REVISADOS hasta completar la auditoría. La entrega no afirma que fueron revisados.
+
 - `.dockerignore` — NO REVISADO
 - `.gitignore` — NO REVISADO
 - `backend/.dockerignore` — NO REVISADO
