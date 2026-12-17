@@ -224,3 +224,30 @@ test("buildFinanceCsv outputs UTF-8 BOM, summary metrics, and dated movements", 
   assert.match(mensualCSV, /"Frecuencia aplicada","Mensual"/);
   assert.match(mensualCSV, /"Gastos del período","10000"/);
 });
+
+test("csvCell and construirFinanceCSV handle leading-whitespace formulas, non-finite numbers, refunds, and payer detail", () => {
+  assert.equal(csvCell("  =HYPERLINK()"), `"'  =HYPERLINK()"`);
+  assert.equal(csvCell(Number.NaN), `""`);
+  assert.equal(csvCell(Number.POSITIVE_INFINITY), `""`);
+
+  const estado = {
+    citas: [],
+    cobros: [
+      { id: "c1", fecha: "2026-12-03", monto: 120000, medio: "Efectivo", pagador: "María López", nota: "Abono" },
+      { id: "d1", fecha: "2026-12-04", monto: -30000, medio: "Efectivo", pagador: "María López", nota: "Devolución parcial", esDevolucion: true }
+    ],
+    otrosGastos: [],
+    categoriasGastos: [],
+    apartados: []
+  };
+
+  const csv = construirFinanceCSV(estado, { start: "2026-12-01", end: "2026-12-31" }, "1m", {
+    ingresos: 90000,
+    totalGastos: 0,
+    gananciaAntesDiezmo: 90000,
+    diezmoMonto: 0,
+    saldoDisponible: 90000
+  });
+  assert.match(csv, /"2026-12-03","Ingreso","María López · Abono","","","Efectivo","120000"/);
+  assert.match(csv, /"2026-12-04","Devolución","María López · Devolución parcial","","","Efectivo","-30000"/);
+});

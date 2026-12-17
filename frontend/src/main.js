@@ -91,6 +91,10 @@ function actualizarSincronizacionInsignia({ status: estado, message: mensaje }) 
   if (etiqueta) etiqueta.textContent = cortoLabels[estado] || "Local";
 }
 
+/**
+ * Inicializa la aplicación principal: verifica sesión Google/CSRF, carga plantillas, sincroniza el almacén y monta el router.
+ * @returns {Promise<void>} Promesa resuelta tras completar o abortar el arranque inicial.
+ */
 export async function bootstrapAplicacion() {
   setupGlobalErrorLimite();
 

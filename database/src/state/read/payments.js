@@ -1,5 +1,10 @@
 import { isoFecha } from "../mapping.js";
 
+/**
+ * Mapea cobros, devoluciones y su cita vinculada desde PostgreSQL.
+ * @param {{payments: Object, allocationsByPayment: Map}} datos
+ * @returns {{cobros: Array<Object>}} Lista de cobros del estado.
+ */
 export function mapearPagoEstado({ payments: pagos, allocationsByPayment: asignacionesPorPago }) {
   return {
     cobros: pagos.rows.map((row) => {

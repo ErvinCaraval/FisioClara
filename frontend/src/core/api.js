@@ -14,6 +14,11 @@ export function establecerTokenCsrf(token) {
   tokenCsrf = typeof token === "string" ? token : null;
 }
 
+/**
+ * Registra el identificador único de la pestaña actual para validaciones de sesión y bloqueo optimista.
+ * @param {string} id Identificador alfanumérico de 32 a 64 caracteres.
+ * @returns {void}
+ */
 export function establecerIdPestana(id) {
   if (typeof id !== "string" || !PATRON_ID_PESTANA.test(id)) {
     throw new Error("El identificador de esta pestaña no es válido.");
@@ -59,6 +64,10 @@ async function solicitudJson(url, opciones = {}, tiempoEsperaMs = PREDETERMINADO
   }
 }
 
+/**
+ * Verifica si el servidor backend responde correctamente en `/api/health`.
+ * @returns {Promise<boolean>} `true` si el backend está disponible y sano.
+ */
 export async function comprobarSalud() {
   try {
     const datos = await solicitudJson("./api/health", { method: "GET" }, SALUD_TIEMPOESPERA_MS);
@@ -68,10 +77,20 @@ export async function comprobarSalud() {
   }
 }
 
+/**
+ * Obtiene el estado completo del usuario autenticado desde el backend.
+ * @returns {Promise<object>} Respuesta con estado, revisión y metadatos de sesión.
+ */
 export function obtenerRemotoEstado() {
   return solicitudJson("./api/state", { method: "GET" });
 }
 
+/**
+ * Envía el estado completo del usuario al backend con control optimista de revisión.
+ * @param {object} estado Estado normalizado de la aplicación.
+ * @param {number} esperadoRevision Revisión esperada en servidor.
+ * @returns {Promise<object>} Respuesta con la nueva revisión persistida.
+ */
 export function enviarRemotoEstado(estado, esperadoRevision) {
   return solicitudJson("./api/state", {
     method: "PUT",
@@ -79,6 +98,12 @@ export function enviarRemotoEstado(estado, esperadoRevision) {
   });
 }
 
+/**
+ * Solicita al servidor la eliminación transaccional de períodos cerrados y sus movimientos dependientes.
+ * @param {string[]} ids Identificadores de períodos cerrados a eliminar.
+ * @param {number} esperadoRevision Revisión esperada en servidor.
+ * @returns {Promise<object>} Resultado con estado actualizado e IDs de citas eliminadas.
+ */
 export function eliminarRemotoPeriodosCerrados(ids, esperadoRevision) {
   return solicitudJson("./api/periods/closed/delete", {
     method: "POST",
@@ -86,6 +111,11 @@ export function eliminarRemotoPeriodosCerrados(ids, esperadoRevision) {
   });
 }
 
+/**
+ * Restaura una copia de seguridad JSON en el almacenamiento remoto del servidor.
+ * @param {object} estado Respaldo validado de la aplicación.
+ * @returns {Promise<object>} Estado restaurado y nueva revisión.
+ */
 export function restaurarRemotoRespaldo(estado) {
   return solicitudJson("./api/backup/restore", {
     method: "POST",
@@ -93,14 +123,30 @@ export function restaurarRemotoRespaldo(estado) {
   });
 }
 
+/**
+ * Restablece el estado remoto del usuario a un estado limpio inicial.
+ * @returns {Promise<object>} Nuevo estado vacío y revisión inicializada.
+ */
 export function restablecerRemotoEstado() {
   return solicitudJson("./api/state/reset", { method: "POST", body: "{}" });
 }
 
+/**
+ * Ejecuta la reconciliación de deducciones de diezmo pendientes en el servidor.
+ * @returns {Promise<object>} Estado actualizado y detalle de la conciliación.
+ */
 export function conciliarRemotoDiezmo() {
   return solicitudJson("./api/tithe/reconcile", { method: "POST", body: "{}" });
 }
 
+/**
+ * Consulta métricas financieras calculadas en el servidor para un rango de fechas.
+ * @param {string} inicio Fecha inicial ISO (`YYYY-MM-DD`).
+ * @param {string} fin Fecha final ISO (`YYYY-MM-DD`).
+ * @param {string|null} [periodo] Opción o etiqueta del período seleccionado.
+ * @param {string} [criterio] Criterio de cálculo (`pago` o `devengado`).
+ * @returns {Promise<object>} Métricas agregadas calculadas por el servidor.
+ */
 export function obtenerRemotoMetricas(inicio, fin, periodo = null, criterio = "pago") {
   const params = new URLSearchParams({ start: inicio, end: fin });
   if (periodo) params.set("period", periodo);
@@ -108,6 +154,12 @@ export function obtenerRemotoMetricas(inicio, fin, periodo = null, criterio = "p
   return solicitudJson(`./api/metrics?${params.toString()}`, { method: "GET" });
 }
 
+/**
+ * Solicita al servidor la validación y cálculo previo de una fórmula matemática de gasto.
+ * @param {string} expression Expresión matemática ingresada por el usuario.
+ * @param {Record<string, number>} variables Valores numéricos de las variables de la expresión.
+ * @returns {Promise<object>} Resultado redondeado e instantánea estructurada de la fórmula.
+ */
 export function previsualizarFormulaGastoRemota(expression, variables) {
   return solicitudJson("./api/expenses/formula/preview", {
     method: "POST",
@@ -115,6 +167,12 @@ export function previsualizarFormulaGastoRemota(expression, variables) {
   });
 }
 
+/**
+ * Obtiene proyecciones financieras calculadas en el servidor sobre períodos cerrados.
+ * @param {number|string} periodos Cantidad de períodos recientes a analizar.
+ * @param {number} [horizonte] Número de períodos futuros a proyectar.
+ * @returns {Promise<object>} Proyecciones estimadas y nivel de confianza.
+ */
 export function obtenerRemotoProyecciones(periodos, horizonte = 3) {
   const params = new URLSearchParams({
     periods: String(periodos),
@@ -123,14 +181,28 @@ export function obtenerRemotoProyecciones(periodos, horizonte = 3) {
   return solicitudJson(`./api/finance/projections?${params.toString()}`, { method: "GET" });
 }
 
+/**
+ * Cierra la sesión autenticada actual en el servidor.
+ * @returns {Promise<object>} Confirmación de cierre de sesión.
+ */
 export function cerrarSesion() {
   return solicitudJson("./api/auth/logout", { method: "POST", body: "{}" });
 }
 
+/**
+ * Lista los usuarios registrados para el portal de administración.
+ * @returns {Promise<object>} Colección de usuarios y metadatos de acceso.
+ */
 export function obtenerUsuariosAdmin() {
   return solicitudJson("./api/admin/users", { method: "GET" });
 }
 
+/**
+ * Actualiza el estado de aprobación o bloqueo de un usuario desde administración.
+ * @param {number|string} userId Identificador del usuario.
+ * @param {string} status Nuevo estado (`pendiente`, `activo`, `bloqueado`).
+ * @returns {Promise<object>} Usuario actualizado.
+ */
 export function actualizarEstadoUsuarioAdmin(userId, status) {
   return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}`, {
     method: "PATCH",
@@ -138,6 +210,12 @@ export function actualizarEstadoUsuarioAdmin(userId, status) {
   });
 }
 
+/**
+ * Cambia el rol administrativo o estándar de un usuario existente.
+ * @param {number|string} userId Identificador del usuario.
+ * @param {string} role Nuevo rol (`admin` o `usuario`).
+ * @returns {Promise<object>} Usuario actualizado.
+ */
 export function actualizarRolUsuarioAdmin(userId, role) {
   return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}/role`, {
     method: "PATCH",
@@ -145,12 +223,22 @@ export function actualizarRolUsuarioAdmin(userId, role) {
   });
 }
 
+/**
+ * Elimina permanentemente un usuario y su esquema tenant desde el panel administrativo.
+ * @param {number|string} userId Identificador del usuario a eliminar.
+ * @returns {Promise<object>} Confirmación de eliminación.
+ */
 export function eliminarUsuarioAdmin(userId) {
   return solicitudJson(`./api/admin/users/${encodeURIComponent(userId)}`, {
     method: "DELETE"
   });
 }
 
+/**
+ * Obtiene el historial financiero de un usuario específico para auditoría administrativa.
+ * @param {number|string} userId Identificador del usuario consultado.
+ * @returns {Promise<object>} Estado financiero de solo lectura del usuario.
+ */
 export function obtenerHistorialFinancieroUsuarioAdmin(userId) {
   return solicitudJson(
     `./api/admin/users/${encodeURIComponent(userId)}/financial-history`,

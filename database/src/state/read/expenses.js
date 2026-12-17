@@ -1,5 +1,10 @@
 import { isoFecha } from "../mapping.js";
 
+/**
+ * Convierte gastos registrados y programaciones recurrentes con sus ocurrencias.
+ * @param {{otherExpenses: Object, recurringExpenses: Object, recurringOccurrences: Object}} datos
+ * @returns {{otrosGastos: Array<Object>, gastosRecurrentes: Array<Object>}} Colecciones de gastos.
+ */
 export function mapearGastoEstado({
   otherExpenses: otroGastos,
   recurringExpenses: gastosRecurrentes,

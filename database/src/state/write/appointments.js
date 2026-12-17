@@ -1,5 +1,12 @@
 import { alternativoIdentificador } from "../mapping.js";
 
+/**
+ * Persiste series de citas, días semanales, citas y servicios vinculados.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @param {Set<string>} servicioIds Catálogo vigente de IDs de servicios.
+ * @returns {Promise<Set<string>>} Conjunto de IDs de citas persistidas.
+ */
 export async function escribirCitas(cliente, estado, servicioIds) {
   const citaIds = new Set((estado.citas || []).map((cita) => cita.id));
   for (const series of estado.seriesCitas || []) {

@@ -12,6 +12,12 @@ const CONFIGURACION_CALENDARIO = Object.freeze({
   customEnd: null
 });
 
+/**
+ * Cambia la opción de duración del período y restaura sus ajustes guardados por opción.
+ * @param {object} configuracion Configuración mutable del selector de período.
+ * @param {string} opcion Identificador de opción (`7d`, `15d`, `1m`, `3m`, `1y`).
+ * @returns {boolean} `true` si la opción es válida y fue aplicada.
+ */
 export function seleccionarOpcionPeriodo(configuracion, opcion) {
   if (!PERIODO_OPCIONES.some((elemento) => elemento.id === opcion)) return false;
   guardarAjustePeriodo(configuracion);
@@ -24,6 +30,11 @@ export function seleccionarOpcionPeriodo(configuracion, opcion) {
   return true;
 }
 
+/**
+ * Persiste los ajustes actuales del selector dentro de `ajustesPorPeriodo[opcion]`.
+ * @param {object} configuracion Configuración mutable del selector de período.
+ * @returns {void}
+ */
 export function guardarAjustePeriodo(configuracion) {
   if (!PERIODO_OPCIONES.some((elemento) => elemento.id === configuracion.opcion)) return;
   if (
@@ -42,6 +53,12 @@ export function guardarAjustePeriodo(configuracion) {
   };
 }
 
+/**
+ * Compara dos mapas de ajustes por opción de período para detectar diferencias de configuración.
+ * @param {object} [primero] Primer mapa `ajustesPorPeriodo`.
+ * @param {object} [segundo] Segundo mapa `ajustesPorPeriodo`.
+ * @returns {boolean} `true` si ambas configuraciones son equivalentes.
+ */
 export function mismosAjustesPorPeriodo(primero = {}, segundo = {}) {
   return PERIODO_OPCIONES.every(({ id }) => {
     const ajustePrimero = primero[id];
@@ -53,6 +70,12 @@ export function mismosAjustesPorPeriodo(primero = {}, segundo = {}) {
   });
 }
 
+/**
+ * Renderiza el diálogo de personalización de período con los valores actuales y estado de bloqueo.
+ * @param {object} [configuracion] Configuración activa del selector.
+ * @param {object} [opciones] Estado de bloqueo (`locked`, `lockMessage`).
+ * @returns {string} HTML del diálogo modal de personalización.
+ */
 export function representarPersonalizacionPeriodo(configuracion = {}, { locked = false, lockMessage = "" } = {}) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
   return representarPlantilla("periodCustomization", {
@@ -69,6 +92,13 @@ export function representarPersonalizacionPeriodo(configuracion = {}, { locked =
   });
 }
 
+/**
+ * Vincula los eventos del diálogo modal de personalización de período (calendario, anclado y rango).
+ * @param {HTMLElement} container Contenedor raíz de la vista actual.
+ * @param {object} configuracion Configuración de período a modificar.
+ * @param {object} opciones Callbacks (`guardar`, `representar`, `locked`, `onApply`).
+ * @returns {void}
+ */
 export function vincularConfiguracionPeriodo(
   container,
   configuracion,
@@ -165,6 +195,15 @@ export function vincularConfiguracionPeriodo(
   });
 }
 
+/**
+ * Desplaza el selector de período al bloque anterior, siguiente o actual (`today`).
+ * @param {object} configuracion Configuración del selector desplazado.
+ * @param {object} configuracionReferencia Configuración donde se actualiza `fechaReferencia`.
+ * @param {object} rango Rango actual resuelto con límites `prev*` y `next*`.
+ * @param {string} paso Dirección del desplazamiento (`prev`, `next` o `today`).
+ * @param {string} hoyISO Fecha actual ISO (`YYYY-MM-DD`).
+ * @returns {void}
+ */
 export function moverPeriodoConfigurado(configuracion, configuracionReferencia, rango, paso, hoyISO) {
   if (configuracion.modoPeriodo === "rango") {
     const longitud = diferenciaDiasISO(configuracion.customStart, configuracion.customEnd) + 1;

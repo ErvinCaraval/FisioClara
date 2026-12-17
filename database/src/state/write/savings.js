@@ -1,5 +1,12 @@
 import { alternativoIdentificador, optionalFecha } from "../mapping.js";
 
+/**
+ * Persiste apartados, diezmo, versiones de configuración, deducciones y entregas reales.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @returns {Promise<void>}
+ * @throws {Error} Si una deducción referencia una configuración inexistente.
+ */
 export async function escribirAhorros(cliente, estado) {
   for (const [indice, elemento] of (estado.apartados || []).entries()) {
     const elementoIdentificador = alternativoIdentificador(elemento, "apartado", indice);

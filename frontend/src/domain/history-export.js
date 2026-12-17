@@ -258,6 +258,11 @@ function crearZIP(archivos) {
   return resultado;
 }
 
+/**
+ * Construye un libro Excel (`.xlsx`) en memoria con el resumen de períodos cerrados y el detalle de movimientos.
+ * @param {object[]} periodos Colección de períodos cerrados del historial.
+ * @returns {Uint8Array} Archivo XLSX binario listo para descarga.
+ */
 export function construirHistorialXLSX(periodos) {
   const hojas = [
     {

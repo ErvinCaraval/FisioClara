@@ -438,6 +438,11 @@ function representarAnalisis(modelo) {
   };
 }
 
+/**
+ * Renderiza el HTML completo de la sección Dinero a partir del view-model generado.
+ * @param {object} modelo Modelo de datos construido por `crearMoneyModelo`.
+ * @returns {string} HTML de la vista Dinero.
+ */
 export function representarMoneyVista(modelo) {
   const labels = MONEY_PESTANA_LABELS;
   const tabs = Object.entries(labels).map(([identificador, etiqueta]) => ({

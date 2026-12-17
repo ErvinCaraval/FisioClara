@@ -5,6 +5,12 @@ function esFechaHoraAuditoriaValida(valor) {
   return Boolean(coincidencia && esValidoISOFecha(coincidencia[1]));
 }
 
+/**
+ * Valida las categorías de gastos (estructura de claves) y los registros de auditoría.
+ * @param {Object} payload Estado completo a validar.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si algún registro de auditoría es inválido.
+ */
 export function validarAuditoria(payload) {
 for (const categoria of payload.categoriasGastos) {
   verificarSoloKeys(categoria, new Set(["id", "nombre", "frecuencia", "tipo"]), "categorías de gastos");

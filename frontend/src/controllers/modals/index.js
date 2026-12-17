@@ -20,14 +20,19 @@ import {
 } from "./savings.js";
 import { abrirServicioModal } from "./services.js";
 
+/**
+ * Construye la fachada de acciones de apertura para todos los modales de la aplicación.
+ * @param {{onRender: Function}} opciones Callback para refrescar la vista principal tras guardar.
+ * @returns {Object} Métodos para abrir cada modal de dominio.
+ */
 export function crearModalActions({ onRender: alRepresentar }) {
-  const abrirPersona = (personaIdentificador, alGuardadoRetrollamada) =>
-    abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, { onRender: alRepresentar });
+  const abrirPersona = (personaIdentificador, alGuardadoRetrollamada, opciones = {}) =>
+    abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, { onRender: alRepresentar, ...opciones });
 
   const abrirCita = (citaIdentificador, predeterminadoFecha) =>
     abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       onRender: alRepresentar,
-      onCreatePerson: (despuesGuardar) => abrirPersona(null, despuesGuardar)
+      onCreatePerson: (despuesGuardar) => abrirPersona(null, despuesGuardar, { stack: true })
     });
 
   return {

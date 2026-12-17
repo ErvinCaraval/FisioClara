@@ -22,6 +22,11 @@ let solicitudSeleccion = 0;
 let canalSesion = null;
 const historialSoloLectura = crearHistorialControlador({ store: {}, readOnly: true });
 
+/**
+ * Renderiza en HTML el historial financiero de un usuario para inspección administrativa.
+ * @param {object} estado Estado financiero del usuario.
+ * @returns {string} HTML generado del historial en modo solo lectura.
+ */
 export function representarHistorialUsuario(estado) {
   const contenedor = { innerHTML: "" };
   historialSoloLectura.render(contenedor, estado);
@@ -49,6 +54,14 @@ function mostrarToast(mensaje) {
   mostrarToast.temporizador = window.setTimeout(() => toast.classList.add("hidden"), 3500);
 }
 
+/**
+ * Genera los botones de acción disponibles para una fila de usuario en el panel administrativo.
+ * @param {string} status Estado actual del usuario (`pendiente`, `activo`, `bloqueado`).
+ * @param {boolean} isSelf Indica si la fila corresponde al administrador autenticado.
+ * @param {number|string} userId Identificador del usuario.
+ * @param {string} role Rol actual del usuario (`admin` o `usuario`).
+ * @returns {string} HTML de acciones renderizadas.
+ */
 export function etiquetasAccion(status, isSelf, userId, role) {
   return representarPlantilla("adminUserActions", {
     userId,

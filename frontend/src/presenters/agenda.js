@@ -12,6 +12,12 @@ const ESTADO_FILTRAR_OPCIONES = [
   { id: "por_cobrar", label: "Por cobrar" }
 ];
 
+/**
+ * Prepara el modelo de presentación para la pestaña activa de Agenda (`citas`, `personas` o `servicios`).
+ * @param {Object} estado Estado de la aplicación.
+ * @param {{tab: string, viewMode?: string, selectedDate?: string, personSearch?: string, estadoFiltrar?: string}} opciones
+ * @returns {Object} Modelo listo para `representarAgendaVista`.
+ */
 export function crearAgendaModelo(estado, { tab: pestana, viewMode: vistaModo, selectedDate: seleccionadoFecha, personSearch: personaBuscar, estadoFiltrar = "todas" }) {
   const hoyISO = estado.meta.hoyISO;
   const counts = {
@@ -25,13 +31,16 @@ export function crearAgendaModelo(estado, { tab: pestana, viewMode: vistaModo, s
   }
 
   if (pestana === "personas") {
-    const consulta = (personaBuscar || "").toLowerCase();
+    const consulta = (personaBuscar || "").trim().toLowerCase();
+    const consultaDigitos = consulta.replace(/[\s()-]/g, "");
     const personas = estado.pacientes
       .filter(
         (persona) =>
+          !consulta ||
           persona.nombre.toLowerCase().includes(consulta) ||
           (persona.direccion || "").toLowerCase().includes(consulta) ||
-          (persona.telefono || "").includes(personaBuscar || "")
+          (persona.telefono || "").toLowerCase().includes(consulta) ||
+          (consultaDigitos.length > 0 && (persona.telefono || "").replace(/[\s()-]/g, "").includes(consultaDigitos))
       )
       .map((persona) => {
         const citaCantidad = estado.citas.filter((cita) => cita.pacienteId === persona.id).length;

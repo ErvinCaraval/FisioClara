@@ -1,5 +1,12 @@
 import { alternativoIdentificador, optionalFecha } from "../mapping.js";
 
+/**
+ * Persiste programaciones de gastos recurrentes.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @param {Function} categoriaIdentificadorFor Resolutor asíncrono de ID de categoría por nombre.
+ * @returns {Promise<void>}
+ */
 export async function escribirGastosRecurrentes(cliente, estado, categoriaIdentificadorFor) {
   for (const [indice, gasto] of (estado.gastosRecurrentes || []).entries()) {
     const categoriaIdentificador = await categoriaIdentificadorFor(gasto.categoria);
@@ -17,6 +24,13 @@ export async function escribirGastosRecurrentes(cliente, estado, categoriaIdenti
   }
 }
 
+/**
+ * Persiste gastos individuales, su estado de pago y la instantánea de fórmula si existe.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @param {Function} categoriaIdentificadorFor Resolutor asíncrono de ID de categoría por nombre/tipo.
+ * @returns {Promise<void>}
+ */
 export async function escribirGastos(cliente, estado, categoriaIdentificadorFor) {
   for (const [indice, gasto] of (estado.otrosGastos || []).entries()) {
     const categoriaIdentificador = await categoriaIdentificadorFor(gasto.categoria, gasto.tipo);
@@ -38,6 +52,12 @@ export async function escribirGastos(cliente, estado, categoriaIdentificadorFor)
   }
 }
 
+/**
+ * Persiste el registro de ocurrencias generadas u omitidas por cada gasto recurrente.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @returns {Promise<void>}
+ */
 export async function escribirOcurrenciasGastosRecurrentes(cliente, estado) {
   for (const gasto of estado.gastosRecurrentes || []) {
     for (const ocurrencia of gasto.ocurrencias || []) {

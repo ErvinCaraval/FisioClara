@@ -1,6 +1,11 @@
 const TIMEZONE = "America/Bogota";
 export const ESTADO_ESQUEMA_VERSION = 12;
 
+/**
+ * Obtiene la fecha calendario actual en zona horaria America/Bogota.
+ * @param {Date} [ahora] Fecha de referencia opcional.
+ * @returns {string} Fecha ISO en formato `YYYY-MM-DD`.
+ */
 export function obtenerHoyISO(ahora = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TIMEZONE,
@@ -12,6 +17,11 @@ export function obtenerHoyISO(ahora = new Date()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+/**
+ * Construye un estado inicial limpio para un nuevo usuario o reinicio de datos.
+ * @param {string} [hoyISO] Fecha ISO actual usada como referencia por defecto.
+ * @returns {Object} Estado inicial con catálogos vacíos, servicio base y regla de diezmo.
+ */
 export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
   return {
     categoriasGastos: [],

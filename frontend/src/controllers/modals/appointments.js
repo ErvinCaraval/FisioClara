@@ -4,6 +4,7 @@ import { formatearCOP } from "../../core/formatters.js";
 import { agregarDiasISO, formatearFechaCorto } from "../../core/periods.js";
 import { obtenerAlmacen } from "../../core/store.js";
 import { representarPlantilla } from "../../core/templates.js";
+import { esValidoISOFecha } from "../../domain/dates.js";
 import {
   obtenerCitaConflicts,
   obtenerCitaDuracion,
@@ -64,6 +65,13 @@ function construirServicioOpcionesDatos(servicios, persona, seleccionadoServicio
   };
 }
 
+/**
+ * Abre el modal para agendar una nueva cita o editar una existente (individual o en serie).
+ * @param {string|null} citaIdentificador ID de la cita a editar o `null` para crear una nueva.
+ * @param {string} [predeterminadoFecha] Fecha ISO inicial sugerida.
+ * @param {{onRender?: Function, onCreatePerson?: Function|null}} [opciones]
+ * @returns {void}
+ */
 export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
   onRender: alRepresentar = () => {},
   onCreatePerson: alCrearPersona = null
@@ -261,8 +269,14 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       const finModo = panel.querySelector('input[name="citRecEnd"]:checked')?.value;
       const cantidadEntrada = panel.querySelector("#citRecCount");
       const finFechaEntrada = panel.querySelector("#citRecEndDate");
-      if (cantidadEntrada) cantidadEntrada.disabled = finModo !== "count";
-      if (finFechaEntrada) finFechaEntrada.disabled = finModo !== "date";
+      if (cantidadEntrada) {
+        cantidadEntrada.readOnly = finModo !== "count";
+        cantidadEntrada.setAttribute("aria-disabled", String(finModo !== "count"));
+      }
+      if (finFechaEntrada) {
+        finFechaEntrada.readOnly = finModo !== "date";
+        finFechaEntrada.setAttribute("aria-disabled", String(finModo !== "date"));
+      }
       if (esRepeating) {
         actualizarRecurrenciaVistaPrevia();
       } else {
@@ -279,6 +293,20 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
     recurrenciaFields?.addEventListener("change", (evento) => {
       if (evento.target.matches("[data-cit-weekday]")) recurrenciaDiasSemanaTouched = true;
       actualizarRecurrenciaFields();
+    });
+    panel.querySelector("#citRecCount")?.addEventListener("focus", () => {
+      const radio = panel.querySelector('input[name="citRecEnd"][value="count"]');
+      if (radio && !radio.checked) {
+        radio.checked = true;
+        actualizarRecurrenciaFields();
+      }
+    });
+    panel.querySelector("#citRecEndDate")?.addEventListener("focus", () => {
+      const radio = panel.querySelector('input[name="citRecEnd"][value="date"]');
+      if (radio && !radio.checked) {
+        radio.checked = true;
+        actualizarRecurrenciaFields();
+      }
     });
     panel.querySelector("#citRecStatusScope")?.addEventListener("change", actualizarRecurrenciaVistaPrevia);
     panel.querySelector("#citRecStatus")?.addEventListener("change", actualizarRecurrenciaVistaPrevia);
@@ -355,16 +383,15 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       const ini = panel.querySelector("#citInicio").value;
       const servicioIds = obtenerSeleccionadoServicioIds();
       const editAlcance = panel.querySelector("#citEditScope")?.value || "one";
-      const editedSeriesIds = existente?.serieId
-        ? new Set(
-            estado.citas
-              .filter(
-                (cita) =>
-                  cita.serieId === existente.serieId &&
-                  (editAlcance === "all" || (editAlcance === "future" && cita.fecha >= existente.fecha))
-              )
-              .map((cita) => cita.id)
+      const destinoSerieCitas = existente?.serieId
+        ? estado.citas.filter(
+            (cita) =>
+              cita.serieId === existente.serieId &&
+              (editAlcance === "all" || (editAlcance === "future" && cita.fecha >= existente.fecha))
           )
+        : [];
+      const editedSeriesIds = existente?.serieId
+        ? new Set(destinoSerieCitas.map((cita) => cita.id))
         : new Set([existente?.id].filter(Boolean));
       const citasAComprobar = estado.citas.filter((cita) => !editedSeriesIds.has(cita.id));
       const conservarExistenteDuracion = Boolean(
@@ -373,9 +400,19 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       const anteriorIntervalo = conservarExistenteDuracion
         ? obtenerCitaIntervalo(existente, estado.servicios)
         : null;
+      const duracionObjetivo = anteriorIntervalo
+        ? anteriorIntervalo.end - anteriorIntervalo.start
+        : obtenerCitaDuracion(estado.servicios, servicioIds);
       const conservadoFin = anteriorIntervalo
-        ? obtenerFinHora(ini, anteriorIntervalo.end - anteriorIntervalo.start)
+        ? obtenerFinHora(ini, duracionObjetivo)
         : undefined;
+      const finCalculado = conservadoFin ?? obtenerFinHora(ini, duracionObjetivo);
+      const cuadro = panel.querySelector("#citConflictBox");
+      if (ini && servicioIds.length > 0 && !finCalculado) {
+        cuadro.textContent = "La cita termina después de la medianoche; ajusta la hora o los servicios.";
+        cuadro.classList.remove("hidden");
+        return;
+      }
       const candidato = {
         fecha: f,
         inicio: ini,
@@ -383,16 +420,30 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
         fin: conservadoFin,
         estado: panel.querySelector("#citEstado")?.value || existente?.estado || "programada"
       };
-      const fechas = recurrenciaEl?.checked ? obtenerFechasRecurrencia() || [] : [f];
-      const overlap = recurrenciaEl?.checked
-        ? obtenerCitaSerieConflicts(citasAComprobar, fechas, candidato, estado.servicios, estadoParaFecha)
+      let fechas = [f];
+      if (recurrenciaEl?.checked) {
+        fechas = obtenerFechasRecurrencia() || [];
+      } else if (existente?.serieId && editAlcance !== "one" && esValidoISOFecha(f)) {
+        const desplazamientoDias = Math.round(
+          (Date.parse(`${f}T00:00:00Z`) - Date.parse(`${existente.fecha}T00:00:00Z`)) / 86_400_000
+        );
+        fechas = destinoSerieCitas.map((cita) => agregarDiasISO(cita.fecha, desplazamientoDias));
+      }
+      const esRevisionMultiple = recurrenciaEl?.checked || (existente?.serieId && editAlcance !== "one");
+      const overlap = esRevisionMultiple
+        ? obtenerCitaSerieConflicts(
+            citasAComprobar,
+            fechas,
+            candidato,
+            estado.servicios,
+            recurrenciaEl?.checked ? estadoParaFecha : () => candidato.estado
+          )
         : obtenerCitaConflicts(citasAComprobar, candidato, estado.servicios, existente?.id);
-      const cuadro = panel.querySelector("#citConflictBox");
       if (overlap.length) {
         const fechasConflicto = [...new Set(overlap.map((conflicto) => conflicto.fecha))]
           .slice(0, 3)
           .map(formatearFechaCorto);
-        cuadro.textContent = recurrenciaEl?.checked
+        cuadro.textContent = esRevisionMultiple
           ? `La serie se cruza con otras citas el ${fechasConflicto.join(", ")}${overlap.length > 3 ? ` y ${overlap.length - 3} más` : ""}.`
           : `Ese horario se cruza con otra cita del ${formatearFechaCorto(f)}.`;
         cuadro.classList.remove("hidden");
@@ -420,9 +471,36 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       }
     };
 
+    const seleccionarPacienteEnFormulario = (paciente) => {
+      if (!paciente) return;
+      const selectorPaciente = panel.querySelector("#citPac");
+      if (!selectorPaciente) return;
+      if (![...selectorPaciente.options].some((opt) => opt.value === paciente.id)) {
+        const opcion = document.createElement("option");
+        opcion.value = paciente.id;
+        opcion.textContent = paciente.nombre;
+        selectorPaciente.append(opcion);
+      }
+      selectorPaciente.classList.remove("hidden");
+      selectorPaciente.closest(".field-group")?.querySelector(".callout-warn")?.remove();
+      selectorPaciente.value = paciente.id;
+      servicioSeleccionTouched = true;
+      panel.querySelector("#citLugar").value = paciente.direccion || "Domicilio";
+      const siguienteOpciones = construirServicioOpcionesDatos(
+        estado.servicios,
+        paciente,
+        paciente.servicioIds?.slice(0, 1) || []
+      );
+      panel.querySelector("#citServices").innerHTML = representarPlantilla("modal-appointment-services", siguienteOpciones);
+      actualizarCitaQuote();
+      actualizarRecurrenciaVistaPrevia();
+    };
+
     const abrirNuevoPersonaFlow = () => {
       if (alCrearPersona) {
-        alCrearPersona(() => abrirCitaModal(citaIdentificador, predeterminadoFecha, { onRender: alRepresentar, onCreatePerson: alCrearPersona }));
+        alCrearPersona((nuevoPaciente) => {
+          seleccionarPacienteEnFormulario(nuevoPaciente);
+        });
       }
     };
 
@@ -465,13 +543,13 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
     });
 
     panel.querySelector("#citFecha").addEventListener("change", () => {
-      if (!recurrenciaDiasSemanaTouched) {
+      if (!recurrenciaDiasSemanaTouched && esValidoISOFecha(recurrenciaFechaEl.value)) {
         const seleccionadoDiaSemana = diaSemanaForFecha(recurrenciaFechaEl.value);
         panel.querySelectorAll("[data-cit-weekday]").forEach((entrada) => {
           entrada.checked = Number(entrada.value) === seleccionadoDiaSemana;
         });
       }
-      if (recurrenciaFinFechaEl && recurrenciaFinFechaEl.value < recurrenciaFechaEl.value) {
+      if (recurrenciaFinFechaEl && esValidoISOFecha(recurrenciaFechaEl.value) && recurrenciaFinFechaEl.value < recurrenciaFechaEl.value) {
         recurrenciaFinFechaEl.value = agregarDiasISO(recurrenciaFechaEl.value, 28);
       }
       actualizarRecurrenciaVistaPrevia();

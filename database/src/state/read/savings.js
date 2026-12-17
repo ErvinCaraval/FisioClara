@@ -1,5 +1,10 @@
 import { isoFecha } from "../mapping.js";
 
+/**
+ * Mapea apartados, diezmo, versiones de configuración, deducciones y entregas.
+ * @param {{apartados: Object, configsByApartado: Map, deductionsByApartado: Map, deliveriesByApartado: Map}} datos
+ * @returns {{apartados: Array<Object>}} Reglas de apartados y su historial.
+ */
 export function mapearAhorrosEstado({
   apartados,
   configsByApartado: configsPorApartado,

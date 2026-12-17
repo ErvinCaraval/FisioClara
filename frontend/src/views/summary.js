@@ -3,6 +3,11 @@ import { formatearFechaCorto } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 
+/**
+ * Renderiza el HTML completo de la vista Resumen general (tarjetas, KPIs y citas de hoy).
+ * @param {object} modelo Parámetros y métricas construidas por `crearResumenModelo`.
+ * @returns {string} HTML renderizado de Resumen.
+ */
 export function representarResumenVista({
   periodOptions: periodoOpciones,
   config: configuracion,

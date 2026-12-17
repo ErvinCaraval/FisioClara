@@ -7,6 +7,13 @@ function origenLegadoDevolucion(pago) {
     : null;
 }
 
+/**
+ * Persiste cobros, devoluciones vinculadas y sus asignaciones a citas.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @param {Set<string>} citaIds Conjunto de IDs de citas existentes.
+ * @returns {Promise<void>}
+ */
 export async function escribirPagos(cliente, estado, citaIds) {
   const pagos = estado.cobros || [];
   for (const [indice, pago] of pagos.entries()) {

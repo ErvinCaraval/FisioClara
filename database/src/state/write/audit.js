@@ -1,5 +1,11 @@
 import { alternativoIdentificador } from "../mapping.js";
 
+/**
+ * Persiste hasta las 500 entradas más recientes del historial de auditoría.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @returns {Promise<void>}
+ */
 export async function escribirAudits(cliente, estado) {
   for (const [indice, auditoria] of (estado.auditoria || []).slice(0, 500).entries()) {
     await cliente.query(

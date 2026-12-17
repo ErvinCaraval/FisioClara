@@ -28,3 +28,5 @@ Las migraciones se encuentran en `database/migrations/` y son inmutables una vez
 | `20261228_add_admin_access_audit.sql` | Añade auditoría de acceso administrativo. |
 | `20261229_admin_bootstrap_and_role_management.sql` | Añade bootstrap y roles de administrador. |
 | `20261230_admin_setup_link_consumer.sql` | Vincula enlaces de configuración inicial al usuario consumidor. |
+| `20261231_period_customization_lock.sql` | Añade bloqueo de personalización del período en configuración. |
+| `20270101_expense_formula_snapshots.sql` | Añade instantáneas estructuradas `calculo_formula` y su restricción CHECK en `otros_gastos`. |

@@ -182,6 +182,14 @@ function evaluarNodo(nodo, variables) {
   return izquierdo / derecho;
 }
 
+/**
+ * Valida y evalúa de forma segura una expresión aritmética con variables para gastos.
+ * Soporta `+`, `-`, `*`, `/`, `^`, paréntesis, `raiz(x)` y `porcentaje(base, tasa)`.
+ * @param {string} expression Expresión textual de la fórmula.
+ * @param {Record<string, number>} variables Mapa de variables no negativas requeridas por la fórmula.
+ * @returns {number} Importe entero redondeado en pesos (> 0).
+ * @throws {Error} Error HTTP `400` si la sintaxis, variables o resultado son inválidos.
+ */
 export function evaluarFormulaGasto(expression, variables) {
   if (!variables || typeof variables !== "object" || Array.isArray(variables)) {
     throw errorFormula("Las variables de la fórmula deben ser un objeto.");

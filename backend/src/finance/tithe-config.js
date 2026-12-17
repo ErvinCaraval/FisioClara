@@ -1,5 +1,11 @@
 import { agregarDiasISO } from "./calendar.js";
 
+/**
+ * Calcula los límites `[start, end]` del intervalo calendario de diezmo que contiene a `fechaISO`.
+ * @param {string} frecuencia Frecuencia configurada (`Diario`, `Semanal`, `Mensual`, etc.).
+ * @param {string} fechaISO Fecha de referencia `YYYY-MM-DD`.
+ * @returns {{start: string, end: string}} Rango inclusivo del intervalo.
+ */
 export function primeroDiezmoIntervalo(frecuencia, fechaISO) {
   const [y, m, d] = fechaISO.split("-").map(Number);
   if (frecuencia === "Diario") return { start: fechaISO, end: fechaISO };
@@ -34,6 +40,12 @@ export function primeroDiezmoIntervalo(frecuencia, fechaISO) {
   return { start: `${y}-01-01`, end: `${y}-12-${ultimo}` };
 }
 
+/**
+ * Resuelve la versión de configuración de diezmo vigente para una fecha dada.
+ * @param {Object} diezmo Objeto apartado del diezmo con `configuraciones` históricas.
+ * @param {string} fechaISO Fecha objetivo `YYYY-MM-DD`.
+ * @returns {Object} Configuración aplicable en esa fecha.
+ */
 export function obtenerDiezmoConfiguracion(diezmo, fechaISO) {
   const configs = Array.isArray(diezmo.configuraciones) ? diezmo.configuraciones : [];
   return configs
@@ -42,6 +54,13 @@ export function obtenerDiezmoConfiguracion(diezmo, fechaISO) {
     .at(-1) || diezmo;
 }
 
+/**
+ * Calcula el importe del diezmo según el tipo de regla (`porcentaje` o `fijo`).
+ * @param {number} base Ganancia neta base para reglas porcentuales.
+ * @param {"porcentaje"|"fijo"} tipo Modalidad de la regla.
+ * @param {number} valor Porcentaje o monto fijo configurado.
+ * @returns {number} Importe entero redondeado en pesos.
+ */
 export function calcularMontoDiezmo(base, tipo, valor) {
   const valorConfigurado = Number(valor);
   if (!Number.isFinite(valorConfigurado) || valorConfigurado <= 0) return 0;

@@ -8,10 +8,23 @@ export const PERIODO_FRECUENCIA_POR_OPCION = {
   "1y": "Anual"
 };
 
+/**
+ * Evalúa si una fecha ISO pertenece a un intervalo inclusivo `[inicioISO, finISO]`.
+ * @param {string} fechaISO Fecha objetivo `YYYY-MM-DD`.
+ * @param {string} inicioISO Límite inferior inclusivo.
+ * @param {string} finISO Límite superior inclusivo.
+ * @returns {boolean}
+ */
 export function enRango(fechaISO, inicioISO, finISO) {
   return fechaISO >= inicioISO && fechaISO <= finISO;
 }
 
+/**
+ * Desplaza una fecha ISO una cantidad entera de días en calendario UTC.
+ * @param {string} iso Fecha base `YYYY-MM-DD`.
+ * @param {number} delta Días a sumar (positivos o negativos).
+ * @returns {string} Fecha resultante `YYYY-MM-DD`.
+ */
 export function agregarDiasISO(iso, delta) {
   const [year, month, day] = iso.split("-").map(Number);
   const fecha = new Date(0);
@@ -20,11 +33,24 @@ export function agregarDiasISO(iso, delta) {
   return `${String(fecha.getUTCFullYear()).padStart(4, "0")}-${String(fecha.getUTCMonth() + 1).padStart(2, "0")}-${String(fecha.getUTCDate()).padStart(2, "0")}`;
 }
 
+/**
+ * Suma meses a una fecha ISO ajustando el día al último día válido del mes destino.
+ * @param {string} iso Fecha base `YYYY-MM-DD`.
+ * @param {number} meses Meses a sumar o restar.
+ * @returns {string} Fecha resultante `YYYY-MM-DD`.
+ */
 export function agregarMesesClamped(iso, meses) {
   const [year, month, day] = iso.split("-").map(Number);
   return fechaEnMes(year, month + meses, day);
 }
 
+/**
+ * Construye una fecha válida en el año/mes indicados acotando el día al fin de mes.
+ * @param {number} ano Año completo.
+ * @param {number} mes Mes base 1 (acepta desbordes positivos/negativos).
+ * @param {number} dia Día del mes deseado.
+ * @returns {string} Fecha `YYYY-MM-DD`.
+ */
 export function fechaEnMes(ano, mes, dia) {
   const totalMeses = ano * 12 + mes - 1;
   const destinoAno = Math.floor(totalMeses / 12);
@@ -36,6 +62,14 @@ export function fechaEnMes(ano, mes, dia) {
   return `${String(destinoAno).padStart(4, "0")}-${String(destinoMes).padStart(2, "0")}-${String(Math.min(dia, maxDia)).padStart(2, "0")}`;
 }
 
+/**
+ * Calcula la primera ocurrencia esperada de una programación recurrente desde su fecha de inicio.
+ * @param {string} frecuencia Frecuencia de recurrencia.
+ * @param {string} inicioISO Fecha de inicio `YYYY-MM-DD`.
+ * @param {number|null} vencimientoDia Día de vencimiento opcional para modo calendario.
+ * @param {"calendario"|"anclado"} [modoIntervalo] Modo de cálculo temporal.
+ * @returns {string} Primera fecha de ocurrencia `YYYY-MM-DD`.
+ */
 export function primeroRecurrenteOcurrencia(frecuencia, inicioISO, vencimientoDia, modoIntervalo = "calendario") {
   if (modoIntervalo === "anclado") return inicioISO;
   if (frecuencia === "Quincenal") {
@@ -54,6 +88,16 @@ export function primeroRecurrenteOcurrencia(frecuencia, inicioISO, vencimientoDi
   return ocurrencia < inicioISO ? fechaEnMes(ano, mes + intervalo, vencimientoDia) : ocurrencia;
 }
 
+/**
+ * Calcula la siguiente fecha de ocurrencia tras `fechaISO` para una programación recurrente.
+ * @param {string} frecuencia Frecuencia de recurrencia.
+ * @param {string} fechaISO Fecha de la ocurrencia actual.
+ * @param {string} anclaISO Fecha ancla inicial de la programación.
+ * @param {number|null} [vencimientoDia] Día fijo de calendario opcional.
+ * @param {"calendario"|"anclado"} [modoIntervalo] Modo de cálculo.
+ * @param {number} [intervalo] Cantidad de ciclos entre ocurrencias en modo anclado.
+ * @returns {string|null} Siguiente fecha ISO o `null` si la frecuencia/intervalo es inválido.
+ */
 export function siguienteRecurrenteOcurrencia(
   frecuencia,
   fechaISO,

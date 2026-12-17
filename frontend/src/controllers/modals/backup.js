@@ -4,14 +4,19 @@ import { representarPlantilla } from "../../core/templates.js";
 import { confirmarDialog, abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
+/**
+ * Abre el modal para exportar, restaurar desde JSON o restablecer los datos locales/remotos.
+ * @param {{onRender?: Function}} [opciones]
+ * @returns {void}
+ */
 export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
-  const estado = almacen.getState();
 
   abrirPanel(representarPlantilla("modal-backup", {}), (panel, cerrar) => {
     panel.querySelector("#btnModalExportJson").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
-      descargarBlob(blob, `fisioclara-respaldo-${estado.meta.hoyISO}.json`);
+      const estadoActual = almacen.getState();
+      const blob = new Blob([JSON.stringify(estadoActual, null, 2)], { type: "application/json" });
+      descargarBlob(blob, `fisioclara-respaldo-${estadoActual.meta.hoyISO}.json`);
       cerrar();
       mostrarToast("Respaldo descargado");
     });
@@ -22,13 +27,18 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
     const estadoVisual = panel.querySelector("#backupStatus");
     const restaurarBoton = panel.querySelector("#btnModalRestoreJson");
 
+    const actualizarEstadoVisual = (mensaje, tono = "neutral") => {
+      estadoVisual.textContent = mensaje;
+      estadoVisual.classList.toggle("val-rose", tono === "error");
+    };
+
     archivoEntrada.addEventListener("change", () => {
       const actualLeerIdentificador = ++respaldoLeerIdentificador;
       respaldoARestaurar = null;
       restaurarBoton.disabled = true;
       const archivo = archivoEntrada.files?.[0];
       if (!archivo) {
-        estadoVisual.textContent = "Aún no has seleccionado un archivo.";
+        actualizarEstadoVisual("Aún no has seleccionado un archivo.");
         return;
       }
 
@@ -38,21 +48,24 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
         try {
           const analizado = JSON.parse(String(reader.result || ""));
           respaldoARestaurar = almacen.validateBackup(analizado);
-          estadoVisual.textContent = [
+          actualizarEstadoVisual([
             "Respaldo válido:",
             `${respaldoARestaurar.pacientes.length} pacientes`,
             `${respaldoARestaurar.citas.length} citas`,
             `${respaldoARestaurar.cobros.length} cobros`,
             `${respaldoARestaurar.otrosGastos.length} gastos`
-          ].join(" · ");
+          ].join(" · "));
           restaurarBoton.disabled = false;
         } catch (error) {
-          estadoVisual.textContent = `No se puede restaurar este archivo: ${error.message}`;
+          actualizarEstadoVisual(`No se puede restaurar este archivo: ${error.message}`, "error");
         }
       });
       reader.addEventListener("error", () => {
         if (actualLeerIdentificador !== respaldoLeerIdentificador) return;
-        estadoVisual.textContent = `No se pudo leer el archivo: ${reader.error?.message || "error de lectura"}`;
+        actualizarEstadoVisual(
+          `No se pudo leer el archivo: ${reader.error?.message || "error de lectura"}`,
+          "error"
+        );
       });
       reader.readAsText(archivo);
     });
@@ -65,18 +78,15 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
         confirmLabel: "Sí, restaurar",
         danger: true
       });
-      if (!aceptado) {
-        abrirRespaldoModal({ onRender: alRepresentar });
-        return;
-      }
+      if (!aceptado) return;
       try {
         almacen.restoreBackup(respaldoARestaurar);
       } catch (error) {
         mostrarToast(`No se pudo restaurar el respaldo: ${error.message}`);
         return;
       }
+      cerrar();
       mostrarToast("Respaldo restaurado");
-      alRepresentar();
     });
 
     panel.querySelector("#btnModalResetData").addEventListener("click", async () => {
@@ -87,13 +97,16 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
         confirmLabel: "Sí, restablecer todo",
         danger: true
       });
-      if (!aceptado) {
-        abrirRespaldoModal({ onRender: alRepresentar });
+      if (!aceptado) return;
+      try {
+        almacen.resetToCleanState();
+      } catch (error) {
+        mostrarToast(`No se pudieron restablecer los datos: ${error.message}`);
         return;
       }
-      almacen.resetToCleanState();
+      cerrar();
       mostrarToast("Datos registrados borrados");
-      alRepresentar();
     });
+    void alRepresentar;
   });
 }

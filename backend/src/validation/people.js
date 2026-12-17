@@ -8,6 +8,13 @@ import {
   esValidoISOFecha
 } from "./primitives.js";
 
+/**
+ * Valida el catálogo de servicios y la lista de pacientes junto con sus servicios asignados.
+ * @param {Object} payload Estado completo a validar.
+ * @param {Set<string>} servicioIds IDs válidos de servicios.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` ante formatos, importes o referencias inválidas.
+ */
 export function validarPersonas(payload, servicioIds) {
 for (const servicio of payload.servicios) {
   verificarSoloKeys(

@@ -5,6 +5,11 @@ function formatearRango(rango) {
   return `${formatearCOP(rango.minimo)} – ${formatearCOP(rango.maximo)}`;
 }
 
+/**
+ * Adapta los datos de proyecciones financieras del servidor al formato esperado por la plantilla de Dinero.
+ * @param {object} modelo Submodelo de proyecciones generado por `crearMoneyModelo`.
+ * @returns {object} Propiedades listas para renderizado HTML.
+ */
 export function representarProyecciones(modelo) {
   const datos = modelo.projectionData;
   const historicos = (datos?.historical || []).slice(-8).reverse();

@@ -1,6 +1,14 @@
 import { representarPlantilla } from "../core/templates.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 
+const ETIQUETAS_ESTADO_CITA = {
+  programada: "Programada",
+  confirmada: "Confirmada",
+  realizada: "Realizada",
+  cancelada: "Cancelada",
+  no_asistio: "No asistió"
+};
+
 function mapearCitaRow(modelo, { appointment: cita, personName: personaNombre, serviceSummary: servicioResumen, paymentReceived: pagoRecibido, paymentBalance: pagoSaldo }) {
   const estado = cita.estado;
   const estadoInsigniaClass =
@@ -29,7 +37,7 @@ function mapearCitaRow(modelo, { appointment: cita, personName: personaNombre, s
     paymentBadgeClass: pagoSaldo > 0 ? "badge-teal" : "badge-green",
     paymentStatus: pagoSaldo > 0 ? `Abono ${modelo.formatCOP(pagoRecibido)}` : "Cobrada",
     badgeClass: estadoInsigniaClass,
-    status: estado.replace("_", " "),
+    status: ETIQUETAS_ESTADO_CITA[estado] || estado.replace("_", " "),
     dimmed: esDimmed,
     canComplete: estado === "programada" || estado === "confirmada",
     canCollect: estado === "realizada" && pagoSaldo > 0,
@@ -37,6 +45,11 @@ function mapearCitaRow(modelo, { appointment: cita, personName: personaNombre, s
   };
 }
 
+/**
+ * Renderiza el HTML completo de la sección Agenda desde su modelo de presentación.
+ * @param {Object} modelo Modelo devuelto por `crearAgendaModelo`.
+ * @returns {string} HTML listo para montar.
+ */
 export function representarAgendaVista(modelo) {
   const tabs = [
     { id: "citas", label: "Citas", count: modelo.counts.citas },
@@ -76,7 +89,7 @@ export function representarAgendaVista(modelo) {
       duracion: servicio.duracionMin,
       lugar: servicio.lugar,
       valor: modelo.formatCOP(servicio.valor),
-      hasSurcharge: Boolean(servicio.recargoDomicilio),
+      hasSurcharge: /domicilio/i.test(String(servicio.lugar || "")) && Boolean(servicio.recargoDomicilio),
       surcharge: modelo.formatCOP(servicio.recargoDomicilio)
     })),
     search: modelo.search || "",

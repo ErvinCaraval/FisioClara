@@ -4,6 +4,12 @@ import { resolverPeriodoRango } from "../core/periods.js";
 import { obtenerCitaServicioIds } from "../domain/appointments.js";
 import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
 
+/**
+ * Formatea una fecha ISO como encabezado corto de día (prefijando `"Hoy · "` si coincide con `hoyISO`).
+ * @param {string} iso Fecha objetivo (`YYYY-MM-DD`).
+ * @param {string} hoyISO Fecha actual ISO (`YYYY-MM-DD`).
+ * @returns {string} Encabezado legible del día.
+ */
 export function formatearDiaHeading(iso, hoyISO) {
   const [ano, mes, dia] = iso.split("-").map(Number);
   const fecha = new Date(Date.UTC(ano, mes - 1, dia, 12));
@@ -17,6 +23,12 @@ export function formatearDiaHeading(iso, hoyISO) {
   return iso === hoyISO ? `Hoy · ${limpio}` : limpio;
 }
 
+/**
+ * Construye el view-model de la vista Resumen combinando estado local y métricas del servidor.
+ * @param {object} estado Estado normalizado de la aplicación.
+ * @param {object|null} [servidorMetricas] Métricas devueltas por `/api/metrics`, o `null` si falló la consulta.
+ * @returns {object} Modelo de vista de Resumen.
+ */
 export function crearResumenModelo(estado, servidorMetricas = null) {
   const configuracion = estado.config.selectorGlobal;
   const hoyISO = estado.meta.hoyISO;

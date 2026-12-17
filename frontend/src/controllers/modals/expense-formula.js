@@ -17,6 +17,12 @@ function obtenerVariables(expression) {
   return variables;
 }
 
+/**
+ * Configura el editor interactivo de fórmulas matemáticas dentro del modal de gastos.
+ * @param {HTMLElement} panel Contenedor del modal activo.
+ * @param {object} [opciones] Dependencias y estado inicial (`almacen`, `inputMonto`, `formulaInicial`).
+ * @returns {{getSnapshot: Function, applyIfPending: Function, cleanup: Function}} Controles del editor de fórmulas.
+ */
 export function configurarEditorFormulaGasto(panel, { almacen, inputMonto, formulaInicial = null } = {}) {
   const expressionInput = panel.querySelector("#expenseFormulaExpression");
   const variablesContainer = panel.querySelector("#expenseFormulaVariables");

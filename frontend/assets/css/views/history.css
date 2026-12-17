@@ -629,14 +629,9 @@
     white-space: nowrap;
   }
 
-  .history-period-pending {
-    margin: 0 16px 16px;
-  }
-
-  .history-period-tithe {
-    margin: 0 16px 16px;
-  }
-
+  .history-period-pending,
+  .history-period-tithe,
+  .history-period-savings,
   .history-period-after-close {
     margin: 0 16px 16px;
   }

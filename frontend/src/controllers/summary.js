@@ -10,6 +10,11 @@ import {
   seleccionarOpcionPeriodo
 } from "../core/period-config.js";
 
+/**
+ * Crea el controlador de la vista Resumen, encargado de consultar métricas y manejar acciones rápidas.
+ * @param {object} opciones Dependencias del controlador (`store`, `modals`, `navigate`, `onRender`).
+ * @returns {{render: Function, bind: Function}} API del controlador de resumen.
+ */
 export function crearResumenControlador({ store: almacen = obtenerAlmacen(), modals, navigate: navegar, onRender: alRepresentar }) {
   async function cargarMetricas(inicio, fin, opcion) {
     if (typeof almacen.fetchMetrics !== "function") return null;

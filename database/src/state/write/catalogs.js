@@ -1,5 +1,11 @@
 import { alternativoIdentificador, optionalFecha } from "../mapping.js";
 
+/**
+ * Persiste categorías de gastos, servicios y pacientes con sus servicios asignados.
+ * @param {import("pg").PoolClient} cliente Cliente PostgreSQL transaccional.
+ * @param {Object} estado Estado de aplicación.
+ * @returns {Promise<{categoryIdFor: Function, serviceIds: Set<string>}>} Resolutor de categorías y conjunto de servicios.
+ */
 export async function escribirCatalogs(cliente, estado) {
   const categoriaMapear = new Map();
   const categoriaIds = new Set();

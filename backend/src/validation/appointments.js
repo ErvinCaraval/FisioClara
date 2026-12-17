@@ -27,6 +27,14 @@ function fechaPerteneceASerie(series, fechaISO) {
   );
 }
 
+/**
+ * Valida series recurrentes y citas, incluyendo horarios, integridad de referencias y no solapamiento.
+ * @param {Object} payload Estado completo a validar.
+ * @param {Set<string>} pacienteIds IDs válidos de pacientes.
+ * @param {Set<string>} citaSeriesIds IDs válidos de series de citas.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si alguna serie o cita incumple las reglas de dominio.
+ */
 export function validarCitas(payload, pacienteIds, citaSeriesIds) {
   const citaSeries = payload.seriesCitas || [];
   const duracionPorServicio = new Map(

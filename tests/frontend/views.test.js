@@ -1283,3 +1283,40 @@ test("agenda status filter buttons render the selected appointment subset", () =
   });
   assert.doesNotMatch(representarAgendaVista(modeloSinPendientes), /btnAgendaCobroAgrupado/);
 });
+
+test("agenda view formats no_asistio clearly and limits domicilio surcharge indicator to domicilio services", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-10" },
+    config: { selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-10" } },
+    servicios: [
+      { id: "srv_consultorio", nombre: "Fisioterapia consultorio", valor: 90000, recargoDomicilio: 20000, duracionMin: 60, lugar: "Consultorio" },
+      { id: "srv_domicilio", nombre: "Fisioterapia domicilio", valor: 100000, recargoDomicilio: 15000, duracionMin: 60, lugar: "Domicilio" }
+    ],
+    pacientes: [
+      { id: "pac_1", nombre: "Ana Belén", tel: "3001112233" },
+      { id: "pac_2", nombre: "Bruno Rojas", tel: "3004445566" }
+    ],
+    citas: [
+      { id: "c_no", pacienteId: "pac_1", servicioIds: ["srv_consultorio"], fecha: "2026-12-10", inicio: "09:00", fin: "10:00", valor: 90000, estado: "no_asistio" },
+      { id: "c_dom", pacienteId: "pac_2", servicioIds: ["srv_domicilio"], fecha: "2026-12-10", inicio: "10:30", fin: "11:30", valor: 115000, estado: "confirmada" }
+    ],
+    cobros: []
+  };
+
+  const citasHtml = representarAgendaVista(crearAgendaModelo(estado, {
+    tab: "citas",
+    viewMode: "1m",
+    selectedDate: "2026-12-10"
+  }));
+  assert.match(citasHtml, /No asistió/);
+  assert.doesNotMatch(citasHtml, />no_asistio</);
+
+  const serviciosHtml = representarAgendaVista(crearAgendaModelo(estado, {
+    tab: "servicios",
+    viewMode: "1m",
+    selectedDate: "2026-12-10"
+  }));
+  const cardConsultorio = serviciosHtml.match(/data-edit-srv="srv_consultorio"[\s\S]*?<\/button>/)?.[0] || "";
+  assert.doesNotMatch(cardConsultorio, /por domicilio/);
+  assert.match(serviciosHtml, /Fisioterapia domicilio[\s\S]*?\+\$15\.000 por domicilio/);
+});

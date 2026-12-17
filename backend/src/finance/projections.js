@@ -98,6 +98,14 @@ function nivelConfianza(cantidad, erroresRelativos) {
   return nivel;
 }
 
+/**
+ * Entrena modelos de regresión lineal sobre períodos cerrados para estimar ingresos, gastos y saldo futuros.
+ * @param {Object} estado Estado del usuario con `periodosFinancieros`, `cobros` y `otrosGastos`.
+ * @param {number} periodCount Cantidad de períodos cerrados recientes a incluir en el entrenamiento.
+ * @param {number} [horizon] Cantidad de períodos futuros a proyectar (1 a 6).
+ * @returns {Object} Resultados de proyección, rangos orientativos, nivel de confianza y recomendaciones.
+ * @throws {RangeError} Si `periodCount` o `horizon` están fuera del rango permitido.
+ */
 export function crearProyeccionesFinancieras(estado, periodCount, horizon = 3) {
   const periodosCerrados = (estado.periodosFinancieros || [])
     .filter((periodo) =>

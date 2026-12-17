@@ -4,6 +4,20 @@ let activoCarouselArrastrar = null;
 let arrastrarInitialized = false;
 const pestanaTecladoRoots = new WeakSet();
 
+function escaparIcsTexto(valor) {
+  return String(valor ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+}
+
+/**
+ * Dispara la descarga local de un `Blob` mediante un enlace temporal.
+ * @param {Blob} blob Contenido binario o textual.
+ * @param {string} filename Nombre sugerido del archivo.
+ * @returns {void}
+ */
 export function descargarBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const vinculo = document.createElement("a");
@@ -15,11 +29,18 @@ export function descargarBlob(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Genera y descarga un evento `.ics` sin datos clínicos (Ley 1581).
+ * @param {Object} cita Datos de la cita.
+ * @param {Object|null} persona Paciente asociado (solo se usan iniciales).
+ * @returns {void}
+ */
 export function descargarICS(cita, persona) {
   const fecha = cita.fecha.replace(/-/g, "");
   const inicio = `${cita.inicio.replace(":", "")}00`;
   const fin = `${cita.fin.replace(":", "")}00`;
-  const resumen = `Cita fisio · ${persona ? persona.iniciales : "Cliente"}`;
+  const resumen = escaparIcsTexto(`Cita fisio · ${persona ? persona.iniciales : "Cliente"}`);
+  const lugar = escaparIcsTexto(cita.lugar || "Domicilio");
   const ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -29,7 +50,7 @@ export function descargarICS(cita, persona) {
     `DTSTART;TZID=America/Bogota:${fecha}T${inicio}`,
     `DTEND;TZID=America/Bogota:${fecha}T${fin}`,
     `SUMMARY:${resumen}`,
-    `LOCATION:${cita.lugar}`,
+    `LOCATION:${lugar}`,
     "DESCRIPTION:Evento generado sin datos clinicos (Ley 1581).",
     "END:VEVENT",
     "END:VCALENDAR"
@@ -40,6 +61,10 @@ export function descargarICS(cita, persona) {
   descargarBlob(blob, `cita-${cita.fecha}-${suffix}.ics`);
 }
 
+/**
+ * Registra listeners globales una única vez para arrastrar carruseles horizontales con el ratón.
+ * @returns {void}
+ */
 export function inicializarCarouselGlobalArrastrar() {
   if (arrastrarInitialized) return;
   arrastrarInitialized = true;
@@ -64,6 +89,11 @@ export function inicializarCarouselGlobalArrastrar() {
   });
 }
 
+/**
+ * Inicializa flechas, centrado activo, arrastre y rueda horizontal para los carruseles dentro de `root`.
+ * @param {ParentNode} [root] Contenedor raíz donde buscar `[data-carousel]`.
+ * @returns {void}
+ */
 export function vincularCarousels(root) {
   (root || document).querySelectorAll("[data-carousel]").forEach((shell) => {
     const rastrear = shell.querySelector(".carousel-track");
@@ -102,16 +132,24 @@ export function vincularCarousels(root) {
 
     const desplazarOneOpcion = (direccion) => {
       const opciones = [...rastrear.querySelectorAll(".pill-tab, .chip-opt")];
+      if (!opciones.length) return;
       const primeroVisibleIndice = opciones.findIndex(
         (opcion) => opcion.offsetLeft + opcion.offsetWidth > rastrear.scrollLeft + 2
       );
-      const destino = opciones[primeroVisibleIndice + direccion];
+      const baseIndice = primeroVisibleIndice < 0 ? opciones.length - 1 : primeroVisibleIndice;
+      const destinoIndice = Math.max(0, Math.min(opciones.length - 1, baseIndice + direccion));
+      const destino = opciones[destinoIndice];
       if (destino) rastrear.scrollTo({ left: destino.offsetLeft, behavior: "smooth" });
     };
 
     prevBtn?.addEventListener("click", () => desplazarOneOpcion(-1));
     siguienteBtn?.addEventListener("click", () => desplazarOneOpcion(1));
     rastrear.addEventListener("scroll", actualizarArrows, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(actualizarArrows).observe(rastrear);
+    } else if (typeof window !== "undefined") {
+      window.addEventListener("resize", actualizarArrows, { passive: true });
+    }
 
     rastrear.addEventListener(
       "wheel",
@@ -154,6 +192,11 @@ export function vincularCarousels(root) {
   });
 }
 
+/**
+ * Habilita navegación por flechas, Home y End dentro de grupos `[role="tablist"]`.
+ * @param {ParentNode} [root] Documento o raíz delegada.
+ * @returns {void}
+ */
 export function vincularPestanaTecladoNavegacion(root = document) {
   if (pestanaTecladoRoots.has(root)) return;
   pestanaTecladoRoots.add(root);
@@ -183,6 +226,13 @@ export function vincularPestanaTecladoNavegacion(root = document) {
   });
 }
 
+/**
+ * Permite activar tarjetas/filas interactivas con clic o teclado (`Enter` / `Space`).
+ * @param {ParentNode} root Contenedor donde buscar `selector`.
+ * @param {string} selector Selector CSS de elementos activables.
+ * @param {Function} manejador Callback `(elemento, evento) => void`.
+ * @returns {void}
+ */
 export function vincularTecladoActivation(root, selector, manejador) {
   root.querySelectorAll(selector).forEach((el) => {
     el.addEventListener("click", (evento) => {

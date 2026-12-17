@@ -6,6 +6,13 @@ function obtenerMontoRecibidoForCita(cobros, citaIdentificador) {
   }, 0);
 }
 
+/**
+ * Calcula métricas de citas realizadas, totales y saldo pendiente por cobrar dentro del rango.
+ * @param {Object} estado Estado del usuario.
+ * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo `YYYY-MM-DD`.
+ * @returns {{pendienteCobro: number, citasPendientesCobro: Array<Object>, citasCount: number, citasRealizadasCount: number}}
+ */
 export function calcularCitaMetricas(estado, inicioISO, finISO) {
   const citasPeriodo = (estado.citas || []).filter((cita) => enRango(cita.fecha, inicioISO, finISO));
   const citasRealizadas = citasPeriodo.filter((cita) => cita.estado === "realizada");

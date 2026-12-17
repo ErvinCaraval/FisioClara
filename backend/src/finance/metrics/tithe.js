@@ -2,6 +2,17 @@ import { calcularMontoDiezmo, primeroDiezmoIntervalo, obtenerDiezmoConfiguracion
 import { obtenerGastoFecha } from "./common.js";
 import { enRango } from "../calendar.js";
 
+/**
+ * Calcula el diezmo definitivo (deducciones cerradas) y provisional (intervalo abierto en curso) del rango.
+ * @param {Object} estado Estado del usuario.
+ * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo `YYYY-MM-DD`.
+ * @param {"pago"|"ocurrencia"} fechaCriterio Criterio temporal para gastos del intervalo abierto.
+ * @param {number} ingresos Ingresos totales del rango.
+ * @param {number} totalGastos Gastos pagados totales del rango.
+ * @param {string|null} [periodoId] ID del período consultado si existe.
+ * @returns {Object} Métricas definitivas y provisionales de diezmo junto con saldos disponibles.
+ */
 export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio, ingresos, totalGastos, periodoId = null) {
   const gananciaAntesDiezmo = ingresos - totalGastos;
   const diezmoObj = (estado.apartados || []).find(

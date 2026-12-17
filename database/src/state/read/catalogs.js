@@ -1,5 +1,10 @@
 import { isoFecha } from "../mapping.js";
 
+/**
+ * Mapea categorías de gastos, servicios y pacientes con sus servicios asignados.
+ * @param {{categories: Object, services: Object, patients: Object, patientsById: Map}} datos
+ * @returns {{categoriasGastos: Array<Object>, servicios: Array<Object>, pacientes: Array<Object>}} Catálogos base.
+ */
 export function mapearCatalogEstado({ categories: categorias, services: servicios, patients: pacientes, patientsById: pacientesPorIdentificador }) {
   return {
     categoriasGastos: categorias.rows.filter((row) => !row.es_personalizada).map((row) => ({

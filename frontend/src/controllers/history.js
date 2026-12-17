@@ -16,6 +16,11 @@ function obtenerFechaEfectivaGasto(gasto) {
     : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
 }
 
+/**
+ * Crea el controlador de Historial de períodos cerrados (normal o de solo lectura para admin).
+ * @param {{store?: Object, confirm?: Function, notify?: Function, readOnly?: boolean}} [opciones]
+ * @returns {{render: Function}}
+ */
 export function crearHistorialControlador({
   store = obtenerAlmacen(),
   confirm = confirmarDialog,
@@ -218,7 +223,6 @@ export function crearHistorialControlador({
           availableAfterSavingsAmount: saldoDisponibleDespuesAportes,
           netAfterTitheTotal: formatearCOP(saldoDespuesDiezmo),
           netAfterTitheAmount: saldoDespuesDiezmo,
-          tithePendingAmount: diezmoPendiente,
           incomeAmount: ingresosTotal,
           grossIncomeAmount: ingresosBrutos,
           refundAmount: devoluciones,
@@ -297,7 +301,10 @@ export function crearHistorialControlador({
 
     if (readOnly) return;
 
+    let eliminandoPeriodos = false;
     async function confirmarEliminacion(ids) {
+      if (eliminandoPeriodos) return;
+      eliminandoPeriodos = true;
       const seleccionados = periodos.filter((periodo) => ids.includes(periodo.id));
       const idsSeleccionados = new Set(ids);
       const periodosOriginalesSeleccionados = periodosCerrados.filter((periodo) =>
@@ -316,11 +323,11 @@ export function crearHistorialControlador({
         ).length,
         0
       );
-      const esEliminacionCompleta = ids.length === periodos.length;
+      const esEliminacionCompleta = periodos.length > 1 && ids.length === periodos.length;
       try {
         const aceptado = await confirm({
           title: esEliminacionCompleta ? "Eliminar todo el historial cerrado" : "Eliminar período cerrado",
-          message: `Se eliminarán permanentemente ${seleccionados.length} período(s), ${cobros} cobro(s), ${gastos} gasto(s) y ${citasPendientes} cita(s) programada(s) o confirmada(s) dentro de esos períodos. Las citas realizadas, canceladas, no asistidas y las cubiertas por otro período cerrado se conservarán. Esta acción no se puede deshacer. Los pacientes y las entregas de diezmo no se eliminarán. ${aportes} aporte(s) a reglas se conservarán, pero se desvincularán del historial eliminado.`,
+          message: `Se eliminarán permanentemente ${seleccionados.length} período(s), ${cobros} cobro(s), ${gastos} gasto(s) y ${citasPendientes} cita(s) programada(s) o confirmada(s) dentro de esos períodos. Las citas realizadas, canceladas, no asistidas y las cubiertas por otro período cerrado se conservarán. Esta acción no se puede deshacer. Los pacientes y las entregas de diezmo no se eliminarán; las deducciones de diezmo dentro del rango eliminado sí se limpiarán. ${aportes} aporte(s) a reglas se conservarán, pero se desvincularán del historial eliminado.`,
           confirmLabel: "Eliminar permanentemente",
           danger: true
         });
@@ -332,6 +339,8 @@ export function crearHistorialControlador({
         notify(`${eliminados} período(s), ${citasEliminadas} cita(s) pendiente(s) y sus movimientos fueron eliminados.`);
       } catch (error) {
         notify(error.message || "No se pudieron eliminar los períodos. Inténtalo de nuevo.");
+      } finally {
+        eliminandoPeriodos = false;
       }
     }
 
@@ -388,7 +397,16 @@ export function crearHistorialControlador({
         document.body.classList.add("printing-history-report");
         document.body.classList.toggle("printing-history-single-period", Boolean(periodId && !esHistorialCompleto));
 
+        let limpiado = false;
+        const mediaImpresion = typeof window.matchMedia === "function" ? window.matchMedia("print") : null;
+        const onMediaChange = (evento) => {
+          if (!evento.matches) limpiarImpresion();
+        };
         const limpiarImpresion = () => {
+          if (limpiado) return;
+          limpiado = true;
+          window.removeEventListener("afterprint", limpiarImpresion);
+          mediaImpresion?.removeEventListener?.("change", onMediaChange);
           document.body.classList.remove("printing-history-report");
           document.body.classList.remove("printing-history-single-period");
           printTarget?.classList.remove("history-print-target");
@@ -397,13 +415,13 @@ export function crearHistorialControlador({
           });
         };
         window.addEventListener("afterprint", limpiarImpresion, { once: true });
+        mediaImpresion?.addEventListener?.("change", onMediaChange);
         try {
           window.print();
         } catch (error) {
-          window.removeEventListener("afterprint", limpiarImpresion);
           limpiarImpresion();
           console.error("No se pudo abrir la impresión del historial:", error);
-          mostrarToast("No se pudo preparar el PDF. Intenta usar la opción de impresión del navegador.");
+          notify("No se pudo preparar el PDF. Intenta usar la opción de impresión del navegador.");
         }
       });
     });

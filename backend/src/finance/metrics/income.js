@@ -1,5 +1,13 @@
 import { movimientoPerteneceAlRango } from "./common.js";
 
+/**
+ * Agrega cobros netos y desglose por medio de pago dentro del rango o período.
+ * @param {Object} estado Estado del usuario.
+ * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo `YYYY-MM-DD`.
+ * @param {string|null} [periodoId] ID del período consultado si existe.
+ * @returns {{cobrosPeriodo: Array<Object>, ingresos: number, ingresosPorMedio: Array<Object>}}
+ */
 export function calcularIngresoMetricas(estado, inicioISO, finISO, periodoId = null) {
   const cobrosPeriodo = (estado.cobros || []).filter((pago) =>
     movimientoPerteneceAlRango(pago, pago.fecha, inicioISO, finISO, periodoId)
