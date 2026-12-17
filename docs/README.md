@@ -43,6 +43,24 @@ docker compose --env-file .env.production --project-name fisioclara -f docker/co
 
 Publica nuevas imágenes con `./scripts/publish-dockerhub.sh`. Para eliminar los contenedores y los volúmenes de datos de ambos entornos existe `./scripts/remove-fisioclara.sh`; pide confirmación y borra los datos de forma irreversible.
 
+### Neon PostgreSQL
+
+El contexto local de Neon se guarda en `database/.neon` (ignorado por Git) y la política del proyecto está en `database/neon.ts`, con sus dependencias dentro del paquete `database/`. Revisa cualquier cambio de política antes de aplicarlo:
+
+```sh
+npm --prefix database run neon:plan
+npm --prefix database run neon:deploy
+```
+
+El backend usa `pg`: `DATABASE_URL` (pooler) para las consultas de la aplicación y `DATABASE_URL_UNPOOLED` (directa) para las migraciones. Para ejecutar la aplicación localmente contra Neon, abre dos terminales:
+
+```sh
+npm --prefix backend run start:neon
+npm --prefix frontend run dev:neon
+```
+
+Los scripts `.sh` del proyecto solo orquestan Docker Compose; no crean manifiestos npm. Cada paquete mantiene su propio `package.json` y lockfile. Neon proporciona PostgreSQL, no aloja el frontend ni el backend. Para producción, configura las variables como secretos del proveedor donde alojes la aplicación.
+
 ## Arquitectura
 
 ```text
@@ -92,7 +110,7 @@ Las pruebas E2E requieren PostgreSQL accesible con la configuración de `.env.de
 npm --prefix frontend run test:e2e
 ```
 
-No hay un `package.json` agregador en la raíz; cada componente define sus propios scripts.
+No hay un `package.json` agregador en la raíz; cada componente define sus propios scripts y dependencias.
 
 ## Documentación
 

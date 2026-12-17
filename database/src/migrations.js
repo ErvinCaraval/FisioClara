@@ -28,7 +28,8 @@ export const migrationVersions = [
   "20261227_add_admin_user_approval",
   "20261228_add_admin_access_audit",
   "20261229_admin_bootstrap_and_role_management",
-  "20261230_admin_setup_link_consumer"
+  "20261230_admin_setup_link_consumer",
+  "20261231_period_customization_lock"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,
@@ -66,14 +67,13 @@ export async function ejecutarMigrations(grupoConexiones, { schema = null, initi
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    const aplicadasResultado = await cliente.query("SELECT version FROM app_schema_migrations");
+    const versionesAplicadas = new Set(aplicadasResultado.rows.map((fila) => fila.version));
     for (const [version, sql] of migrations) {
-      const existente = await cliente.query(
-        "SELECT version FROM app_schema_migrations WHERE version = $1",
-        [version]
-      );
-      if (existente.rowCount) continue;
+      if (versionesAplicadas.has(version)) continue;
       await cliente.query(sql);
       await cliente.query("INSERT INTO app_schema_migrations (version) VALUES ($1)", [version]);
+      versionesAplicadas.add(version);
     }
     await cliente.query("COMMIT");
   } catch (error) {

@@ -9,6 +9,7 @@ import {
   obtenerCitaDuracion,
   obtenerCitaIntervalo,
   obtenerCitaPrecio,
+  obtenerCitaSerieConflicts,
   obtenerCitaServicioIds,
   obtenerFinHora,
   obtenerServicioPrecio,
@@ -141,7 +142,9 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
     const establecerCobradaInterfaz = (flag) => {
       esCobrada = flag;
       panel.querySelectorAll("[data-cit-pago]").forEach((btn) => {
-        btn.classList.toggle("selected", btn.getAttribute("data-cit-pago") === (flag ? "cobrada" : "pendiente"));
+        const seleccionado = btn.getAttribute("data-cit-pago") === (flag ? "cobrada" : "pendiente");
+        btn.classList.toggle("selected", seleccionado);
+        btn.setAttribute("aria-pressed", String(seleccionado));
       });
       const adicional = panel.querySelector("#citPagoExtra");
       if (adicional) adicional.classList.toggle("hidden", !flag);
@@ -149,6 +152,7 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
         const payEl = panel.querySelector("#citMontoPagado");
         if (payEl) payEl.value = panel.querySelector("#citValor").value;
       }
+      actualizarRecurrenciaFields();
     };
 
     const recurrenciaEl = panel.querySelector("#citRepetir");
@@ -157,21 +161,89 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
     const recurrenciaFechaEl = panel.querySelector("#citFecha");
     const recurrenciaFinFechaEl = panel.querySelector("#citRecEndDate");
     let recurrenciaDiasSemanaTouched = false;
+    const seleccionEstadoFechas = new Set();
+    const seleccionPagoFechas = new Set();
+    let alcanceFechasInicializado = false;
+
+    const obtenerFechasRecurrencia = () => obtenerRecurrenteCitaDates({
+      startDate: recurrenciaFechaEl?.value,
+      intervalWeeks: panel.querySelector("#citRecInterval")?.value,
+      weekdays: [...panel.querySelectorAll("[data-cit-weekday]:checked")].map((entrada) => entrada.value),
+      endMode: panel.querySelector('input[name="citRecEnd"]:checked')?.value,
+      count: panel.querySelector("#citRecCount")?.value,
+      endDate: recurrenciaFinFechaEl?.value
+    });
+
+    const renderizarOpcionesFecha = (contenedor, fechas, seleccionadas) => {
+      if (!contenedor) return;
+      contenedor.innerHTML = representarPlantilla("modal-appointment-repeat-date-options", {
+        dates: fechas.map((date) => ({
+          date,
+          label: formatearFechaCorto(date),
+          checked: seleccionadas.has(date)
+        }))
+      });
+    };
+
+    const actualizarAlcancesRepeticion = (fechas) => {
+      const disponibles = new Set(fechas);
+      for (const seleccion of [seleccionEstadoFechas, seleccionPagoFechas]) {
+        for (const fecha of seleccion) {
+          if (!disponibles.has(fecha)) seleccion.delete(fecha);
+        }
+      }
+      if (!alcanceFechasInicializado && fechas.length) {
+        seleccionEstadoFechas.add(fechas[0]);
+        seleccionPagoFechas.add(fechas[0]);
+        alcanceFechasInicializado = true;
+      }
+      renderizarOpcionesFecha(panel.querySelector("#citRecStatusDates"), fechas, seleccionEstadoFechas);
+      renderizarOpcionesFecha(panel.querySelector("#citRecPaymentDates"), fechas, seleccionPagoFechas);
+
+      const estadoScope = panel.querySelector("#citRecStatusScope")?.value || "all";
+      panel.querySelector("#citRecStatusDates")?.classList.toggle("hidden", estadoScope !== "selected");
+      const paymentScope = panel.querySelector("#citRecPaymentScope")?.value || "first";
+      panel.querySelector("#citRecPaymentDates")?.classList.toggle("hidden", paymentScope !== "selected");
+    };
+
+    const actualizarAyudaPagoRepetido = (fechas) => {
+      const ayuda = panel.querySelector("#citRecPaymentHelp");
+      if (!ayuda) return;
+      const scope = panel.querySelector("#citRecPaymentScope")?.value || "first";
+      if (!recurrenciaEl?.checked) {
+        ayuda.textContent = "Este cobro se registra para esta cita.";
+      } else if (scope === "first") {
+        ayuda.textContent = "Se registrará un cobro únicamente para la primera cita.";
+      } else if (scope === "all") {
+        ayuda.textContent = `Se registrará un cobro por cada una de las ${fechas.length} citas.`;
+      } else if (scope === "selected") {
+        const selectedCount = seleccionPagoFechas.size;
+        ayuda.textContent = `Se registrará un cobro por cada cita marcada (${selectedCount} seleccionadas).`;
+      } else {
+        ayuda.textContent = "No se registrará ningún cobro; las citas quedarán pendientes.";
+      }
+    };
+
+    const estadoParaFecha = (fecha) => {
+      const scope = panel.querySelector("#citRecStatusScope")?.value || "all";
+      if (scope === "none" || (scope === "selected" && !seleccionEstadoFechas.has(fecha))) {
+        return "programada";
+      }
+      return panel.querySelector("#citRecStatus")?.value || "programada";
+    };
 
     const actualizarRecurrenciaVistaPrevia = () => {
-      if (!recurrenciaVistaPreviaEl || !recurrenciaFechaEl) return;
-      const finModo = panel.querySelector('input[name="citRecEnd"]:checked')?.value;
-      const dates = obtenerRecurrenteCitaDates({
-        startDate: recurrenciaFechaEl.value,
-        intervalWeeks: panel.querySelector("#citRecInterval")?.value,
-        weekdays: [...panel.querySelectorAll("[data-cit-weekday]:checked")].map((entrada) => entrada.value),
-        endMode: finModo,
-        count: panel.querySelector("#citRecCount")?.value,
-        endDate: recurrenciaFinFechaEl?.value
-      });
+      if (!recurrenciaVistaPreviaEl || !recurrenciaFechaEl) {
+        comprobarConflicto();
+        return;
+      }
+      const dates = obtenerFechasRecurrencia();
+      actualizarAlcancesRepeticion(dates || []);
       if (!dates) {
         recurrenciaVistaPreviaEl.textContent =
           `Revisa los días y la fecha final. La serie debe tener al menos 2 citas y máximo ${MAX_RECURRENTE_CITAS}.`;
+        actualizarAyudaPagoRepetido([]);
+        comprobarConflicto();
         return;
       }
       const mostradoDates = dates.slice(0, 4).map(formatearFechaCorto);
@@ -179,6 +251,8 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       recurrenciaVistaPreviaEl.textContent =
         `${dates.length} citas: ${mostradoDates.join(", ")}${moreDates}. ` +
         `La última será el ${formatearFechaCorto(dates[dates.length - 1])}.`;
+      actualizarAyudaPagoRepetido(dates);
+      comprobarConflicto();
     };
 
     const actualizarRecurrenciaFields = () => {
@@ -189,7 +263,15 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       const finFechaEntrada = panel.querySelector("#citRecEndDate");
       if (cantidadEntrada) cantidadEntrada.disabled = finModo !== "count";
       if (finFechaEntrada) finFechaEntrada.disabled = finModo !== "date";
-      if (esRepeating) actualizarRecurrenciaVistaPrevia();
+      if (esRepeating) {
+        actualizarRecurrenciaVistaPrevia();
+      } else {
+        actualizarAlcancesRepeticion([]);
+        actualizarAyudaPagoRepetido([]);
+        comprobarConflicto();
+      }
+      const paymentSettings = panel.querySelector("#citRecPaymentSettings");
+      paymentSettings?.classList.toggle("hidden", !(esRepeating && esCobrada));
     };
 
     recurrenciaEl?.addEventListener("change", actualizarRecurrenciaFields);
@@ -197,6 +279,23 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
     recurrenciaFields?.addEventListener("change", (evento) => {
       if (evento.target.matches("[data-cit-weekday]")) recurrenciaDiasSemanaTouched = true;
       actualizarRecurrenciaFields();
+    });
+    panel.querySelector("#citRecStatusScope")?.addEventListener("change", actualizarRecurrenciaVistaPrevia);
+    panel.querySelector("#citRecStatus")?.addEventListener("change", actualizarRecurrenciaVistaPrevia);
+    panel.querySelector("#citRecPaymentScope")?.addEventListener("change", actualizarRecurrenciaVistaPrevia);
+    panel.querySelector("#citRecStatusDates")?.addEventListener("change", (evento) => {
+      const entrada = evento.target.closest("[data-cit-repeat-date]");
+      if (!entrada) return;
+      if (entrada.checked) seleccionEstadoFechas.add(entrada.value);
+      else seleccionEstadoFechas.delete(entrada.value);
+      actualizarRecurrenciaVistaPrevia();
+    });
+    panel.querySelector("#citRecPaymentDates")?.addEventListener("change", (evento) => {
+      const entrada = evento.target.closest("[data-cit-repeat-date]");
+      if (!entrada) return;
+      if (entrada.checked) seleccionPagoFechas.add(entrada.value);
+      else seleccionPagoFechas.delete(entrada.value);
+      actualizarAyudaPagoRepetido(obtenerFechasRecurrencia() || []);
     });
 
     panel.querySelectorAll("[data-cit-pago]").forEach((btn) => {
@@ -207,8 +306,12 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
 
     panel.querySelectorAll("[data-cit-medio]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        panel.querySelectorAll("[data-cit-medio]").forEach((x) => x.classList.remove("selected"));
+        panel.querySelectorAll("[data-cit-medio]").forEach((x) => {
+          x.classList.remove("selected");
+          x.setAttribute("aria-pressed", "false");
+        });
         btn.classList.add("selected");
+        btn.setAttribute("aria-pressed", "true");
         seleccionadoMedio = btn.getAttribute("data-cit-medio");
       });
     });
@@ -273,15 +376,25 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       const conservadoFin = anteriorIntervalo
         ? obtenerFinHora(ini, anteriorIntervalo.end - anteriorIntervalo.start)
         : undefined;
-      const overlap = obtenerCitaConflicts(
-        citasAComprobar,
-        { fecha: f, inicio: ini, servicioIds: servicioIds, fin: conservadoFin },
-        estado.servicios,
-        existente?.id
-      );
+      const candidato = {
+        fecha: f,
+        inicio: ini,
+        servicioIds,
+        fin: conservadoFin,
+        estado: panel.querySelector("#citEstado")?.value || existente?.estado || "programada"
+      };
+      const fechas = recurrenciaEl?.checked ? obtenerFechasRecurrencia() || [] : [f];
+      const overlap = recurrenciaEl?.checked
+        ? obtenerCitaSerieConflicts(citasAComprobar, fechas, candidato, estado.servicios, estadoParaFecha)
+        : obtenerCitaConflicts(citasAComprobar, candidato, estado.servicios, existente?.id);
       const cuadro = panel.querySelector("#citConflictBox");
       if (overlap.length) {
-        cuadro.textContent = `Ese horario se cruza con otra cita del ${formatearFechaCorto(f)}.`;
+        const fechasConflicto = [...new Set(overlap.map((conflicto) => conflicto.fecha))]
+          .slice(0, 3)
+          .map(formatearFechaCorto);
+        cuadro.textContent = recurrenciaEl?.checked
+          ? `La serie se cruza con otras citas el ${fechasConflicto.join(", ")}${overlap.length > 3 ? ` y ${overlap.length - 3} más` : ""}.`
+          : `Ese horario se cruza con otra cita del ${formatearFechaCorto(f)}.`;
         cuadro.classList.remove("hidden");
       } else {
         cuadro.classList.add("hidden");
@@ -334,7 +447,7 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
         const siguienteOpciones = construirServicioOpcionesDatos(estado.servicios, p, p.servicioIds?.slice(0, 1) || []);
         panel.querySelector("#citServices").innerHTML = representarPlantilla("modal-appointment-services", siguienteOpciones);
         actualizarCitaQuote();
-        comprobarConflicto();
+        actualizarRecurrenciaVistaPrevia();
       }
     });
 
@@ -342,7 +455,7 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       if (!evento.target.matches("[data-cit-service]")) return;
       servicioSeleccionTouched = true;
       actualizarCitaQuote();
-      comprobarConflicto();
+      actualizarRecurrenciaVistaPrevia();
     });
 
     panel.querySelector("#citValor").addEventListener("input", (e) => {
@@ -361,10 +474,9 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
       if (recurrenciaFinFechaEl && recurrenciaFinFechaEl.value < recurrenciaFechaEl.value) {
         recurrenciaFinFechaEl.value = agregarDiasISO(recurrenciaFechaEl.value, 28);
       }
-      comprobarConflicto();
       actualizarRecurrenciaVistaPrevia();
     });
-    panel.querySelector("#citInicio").addEventListener("change", comprobarConflicto);
+    panel.querySelector("#citInicio").addEventListener("change", actualizarRecurrenciaVistaPrevia);
     panel.querySelector("#citEditScope")?.addEventListener("change", () => {
       actualizarEditAlcanceAyuda();
       comprobarConflicto();

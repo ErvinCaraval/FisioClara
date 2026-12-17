@@ -1,6 +1,16 @@
 import { agregarDiasISO } from "../core/periods.js";
 import { obtenerConsecutiveDates, esValidoISOFecha } from "./dates.js";
 
+const ESTADOS_CITA_PENDIENTES = new Set(["programada", "confirmada"]);
+
+export function obtenerCitasPendientesEnPeriodos(citas, periodosSeleccionados, periodosConservados = []) {
+  return (citas || []).filter((cita) =>
+    ESTADOS_CITA_PENDIENTES.has(cita.estado) &&
+    periodosSeleccionados.some((periodo) => cita.fecha >= periodo.inicio && cita.fecha <= periodo.fin) &&
+    !periodosConservados.some((periodo) => cita.fecha >= periodo.inicio && cita.fecha <= periodo.fin)
+  );
+}
+
 export function horaAMinutos(valor) {
   const coincidencia = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(valor || ""));
   return coincidencia ? Number(coincidencia[1]) * 60 + Number(coincidencia[2]) : null;
@@ -164,6 +174,7 @@ export function obtenerCitaIntervalo(cita, servicios) {
 }
 
 export function obtenerCitaConflicts(citas, candidato, servicios, ignorarIdentificador) {
+  if (["cancelada", "no_asistio"].includes(candidato?.estado)) return [];
   const servicioIds = obtenerCitaServicioIds(candidato);
   const allServiciosDisponible = servicioIds.every((servicioIdentificador) =>
     (servicios || []).some((servicio) => servicio.id === servicioIdentificador)
@@ -193,6 +204,32 @@ export function obtenerCitaConflicts(citas, candidato, servicios, ignorarIdentif
     const intervalo = obtenerCitaIntervalo(cita, servicios);
     return intervalo && candidatoIntervalo.start < intervalo.end && intervalo.start < candidatoIntervalo.end;
   });
+}
+
+export function obtenerCitaSerieConflicts(citas, fechas, candidato, servicios, estadoParaFecha = () => candidato.estado) {
+  const fechasActivas = new Set();
+  const conflictos = [];
+
+  for (const fecha of fechas || []) {
+    const estado = estadoParaFecha(fecha);
+    if (["cancelada", "no_asistio"].includes(estado)) continue;
+
+    if (fechasActivas.has(fecha)) {
+      conflictos.push({ fecha, appointment: null });
+      continue;
+    }
+    fechasActivas.add(fecha);
+
+    for (const appointment of obtenerCitaConflicts(
+      citas,
+      { ...candidato, fecha, estado },
+      servicios
+    )) {
+      conflictos.push({ fecha, appointment });
+    }
+  }
+
+  return conflictos;
 }
 
 export function markCitaCompletado(estado, citaIdentificador) {

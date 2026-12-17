@@ -59,6 +59,78 @@ test("authenticated API requests resolve the database from the verified session 
   assert.deepEqual(JSON.parse(res.body), instantanea);
 });
 
+test("closed-period API deletion persists only appointments still awaiting care", async () => {
+  const estado = construirLimpioEstado("2026-12-01");
+  const periodo = {
+    id: "period_2026-10-01_2026-10-31",
+    opcion: "1m",
+    etiqueta: "Octubre 2026",
+    inicio: "2026-10-01",
+    fin: "2026-10-31",
+    estado: "cerrado",
+    cerradoEn: "2026-11-01T00:00:00.000Z"
+  };
+  estado.periodosFinancieros.push(periodo);
+  estado.pacientes.push({
+    id: "pac_period_delete",
+    nombre: "Paciente de prueba",
+    iniciales: "PD",
+    telefono: "3001234567",
+    pagador: "El mismo paciente",
+    servicioIds: [],
+    direccion: "",
+    nota: "",
+    activo: true
+  });
+  estado.citas.push(
+    { id: "cit_pending", pacienteId: "pac_period_delete", fecha: "2026-10-15", inicio: "09:00", valor: 50000, estado: "programada" },
+    { id: "cit_completed", pacienteId: "pac_period_delete", fecha: "2026-10-16", inicio: "09:00", valor: 50000, estado: "realizada" }
+  );
+  const instantanea = { revision: 1, state: estado };
+  let persistido = null;
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+
+  await manejarApiSolicitud({
+    req: {
+      method: "POST",
+      headers: {},
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({
+          ids: [periodo.id],
+          expectedRevision: instantanea.revision
+        }));
+      }
+    },
+    res,
+    url: new URL("https://app.example/api/periods/closed/delete"),
+    db: {
+      readState: async () => instantanea,
+      writeState: async (siguienteEstado, opciones) => {
+        persistido = { state: structuredClone(siguienteEstado), options: opciones };
+        return { revision: 2, state: siguienteEstado, updatedAt: "2026-12-01T00:00:00.000Z" };
+      }
+    },
+    config: { authRequired: false, maxBodyBytes: 1024 },
+    auth: { handleRequest: async () => false }
+  });
+
+  const resultado = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(resultado.deletedAppointmentCount, 1);
+  assert.deepEqual(resultado.deletedAppointmentIds, ["cit_pending"]);
+  assert.deepEqual(resultado.state.citas.map((cita) => cita.id), ["cit_completed"]);
+  assert.deepEqual(persistido.state.citas.map((cita) => cita.id), ["cit_completed"]);
+  assert.deepEqual(persistido.options.allowClosedPeriodDeletion, [periodo.id]);
+});
+
 test("admin user endpoints enforce the administrator role and CSRF before changing access", async () => {
   const llamadas = [];
   const cambiosRol = [];
@@ -1437,6 +1509,24 @@ test("closed periods can be deleted individually or in bulk without touching ope
       }
     ].map((periodo) => ({ ...periodo, opcion: "1m" }));
     estado.periodosFinancieros.push(...periodos);
+    estado.pacientes.push({
+      id: "pac_period_delete",
+      nombre: "Paciente de prueba",
+      iniciales: "PD",
+      telefono: "3001234567",
+      pagador: "El mismo paciente",
+      servicioIds: [],
+      direccion: "",
+      nota: "",
+      activo: true
+    });
+    estado.citas.push(
+      { id: "cit_oct_pending", pacienteId: "pac_period_delete", fecha: "2026-10-15", inicio: "09:00", valor: 50000, estado: "programada" },
+      { id: "cit_oct_confirmed", pacienteId: "pac_period_delete", fecha: "2026-10-16", inicio: "09:00", valor: 50000, estado: "confirmada" },
+      { id: "cit_oct_completed", pacienteId: "pac_period_delete", fecha: "2026-10-17", inicio: "09:00", valor: 50000, estado: "realizada" },
+      { id: "cit_nov_pending", pacienteId: "pac_period_delete", fecha: "2026-11-15", inicio: "09:00", valor: 50000, estado: "programada" },
+      { id: "cit_dec_pending", pacienteId: "pac_period_delete", fecha: "2026-12-15", inicio: "09:00", valor: 50000, estado: "programada" }
+    );
     estado.categoriasGastos.push({
       id: "cat_eliminacion",
       nombre: "Prueba de eliminación",
@@ -1496,6 +1586,12 @@ test("closed periods can be deleted individually or in bulk without touching ope
     assert.equal(individualResultado.deletedPaymentCount, 1);
     assert.equal(individualResultado.deletedExpenseCount, 1);
     assert.equal(individualResultado.deletedTitheDeductionCount, 1);
+    assert.equal(individualResultado.deletedAppointmentCount, 2);
+    assert.deepEqual(individualResultado.deletedAppointmentIds, ["cit_oct_pending", "cit_oct_confirmed"]);
+    assert.deepEqual(
+      individualResultado.state.citas.map((cita) => cita.id).sort(),
+      ["cit_dec_pending", "cit_nov_pending", "cit_oct_completed"]
+    );
     assert.deepEqual(
       individualResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
       [periodos[1].id, periodos[2].id]
@@ -1540,6 +1636,12 @@ test("closed periods can be deleted individually or in bulk without touching ope
     const todos = await eliminar([periodos[1].id], individualResultado.revision);
     assert.equal(todos.status, 200);
     const todosResultado = await todos.json();
+    assert.equal(todosResultado.deletedAppointmentCount, 1);
+    assert.deepEqual(todosResultado.deletedAppointmentIds, ["cit_nov_pending"]);
+    assert.deepEqual(
+      todosResultado.state.citas.map((cita) => cita.id).sort(),
+      ["cit_dec_pending", "cit_oct_completed"]
+    );
     assert.deepEqual(
       todosResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
       [periodos[2].id]
@@ -1811,6 +1913,86 @@ test("state validation rejects malformed types and inconsistent financial relati
   assert.throws(() => validarEstadoPayload(categoriasDuplicadas), /mismo nombre/);
 });
 
+test("backend checks recurring appointment overlaps using each service duration", () => {
+  const estado = construirLimpioEstado("2026-12-05");
+  estado.servicios[0].duracionMin = 45;
+  estado.pacientes.push({
+    id: "pac_1",
+    nombre: "Laura Pérez",
+    telefono: "3001234567",
+    pagador: "El mismo paciente",
+    servicioIds: ["srv_dom"],
+    direccion: "Consultorio",
+    nota: "",
+    activo: true
+  });
+  estado.seriesCitas.push({
+    id: "series_1",
+    fechaInicio: "2026-12-07",
+    frecuenciaSemanas: 1,
+    diasSemana: [1],
+    fin: { tipo: "cantidad", cantidad: 2 }
+  });
+  estado.citas.push(
+    {
+      id: "cit_1",
+      serieId: "series_1",
+      pacienteId: "pac_1",
+      servicioIds: ["srv_dom"],
+      fecha: "2026-12-07",
+      inicio: "09:00",
+      fin: null,
+      lugar: "Consultorio",
+      valor: 80000,
+      estado: "programada",
+      nota: ""
+    },
+    {
+      id: "cit_2",
+      serieId: "series_1",
+      pacienteId: "pac_1",
+      servicioIds: ["srv_dom"],
+      fecha: "2026-12-14",
+      inicio: "09:00",
+      fin: null,
+      lugar: "Consultorio",
+      valor: 80000,
+      estado: "programada",
+      nota: ""
+    }
+  );
+
+  const citaLibreAlFinalDelIntervalo = structuredClone(estado);
+  citaLibreAlFinalDelIntervalo.citas.push({
+    id: "cit_3",
+    pacienteId: "pac_1",
+    servicioIds: ["srv_dom"],
+    fecha: "2026-12-14",
+    inicio: "09:45",
+    fin: null,
+    lugar: "Consultorio",
+    valor: 80000,
+    estado: "programada",
+    nota: ""
+  });
+  assert.doesNotThrow(() => validarEstadoPayload(citaLibreAlFinalDelIntervalo));
+
+  const citaEnConflicto = structuredClone(estado);
+  citaEnConflicto.citas.push({
+    id: "cit_3",
+    pacienteId: "pac_1",
+    servicioIds: ["srv_dom"],
+    fecha: "2026-12-14",
+    inicio: "09:30",
+    fin: null,
+    lugar: "Consultorio",
+    valor: 80000,
+    estado: "programada",
+    nota: ""
+  });
+  assert.throws(() => validarEstadoPayload(citaEnConflicto), /Conflicto de horario el 2026-12-14/);
+});
+
 test("state validation rejects database-incompatible dates, invalid audit timestamps, and unlinked refunds", () => {
   const yearZero = construirLimpioEstado("2026-12-05");
   yearZero.meta.hoyISO = "0000-01-01";
@@ -1963,6 +2145,84 @@ test("state API rejects invalid types before changing persisted state", async ()
       devolucionGuardada.state.cobros.find((pago) => pago.id === "dev_legacy").cobroOrigenId,
       "cob_legacy"
     );
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("state API persists status and payment separately for repeated appointments", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    estado.pacientes.push({
+      id: "pac_series",
+      nombre: "Laura Pérez",
+      iniciales: "LP",
+      telefono: "3001234567",
+      pagador: "El mismo paciente",
+      servicioIds: ["srv_dom"],
+      direccion: "Consultorio",
+      nota: "",
+      activo: true
+    });
+    estado.seriesCitas.push({
+      id: "serie_series",
+      fechaInicio: "2026-12-07",
+      frecuenciaSemanas: 1,
+      diasSemana: [1],
+      fin: { tipo: "cantidad", cantidad: 2 }
+    });
+    estado.citas.push(
+      {
+        id: "cit_series_1",
+        serieId: "serie_series",
+        pacienteId: "pac_series",
+        servicioIds: ["srv_dom"],
+        fecha: "2026-12-07",
+        inicio: "09:00",
+        fin: "10:00",
+        lugar: "Consultorio",
+        valor: 80000,
+        estado: "confirmada",
+        nota: ""
+      },
+      {
+        id: "cit_series_2",
+        serieId: "serie_series",
+        pacienteId: "pac_series",
+        servicioIds: ["srv_dom"],
+        fecha: "2026-12-14",
+        inicio: "09:00",
+        fin: "10:00",
+        lugar: "Consultorio",
+        valor: 80000,
+        estado: "programada",
+        nota: ""
+      }
+    );
+    estado.cobros.push({
+      id: "cob_series_2",
+      citaId: "cit_series_2",
+      fecha: "2026-12-05",
+      monto: 25000,
+      medio: "Nequi",
+      pagador: "Laura Pérez",
+      nota: "Abono de la segunda cita",
+      esDevolucion: false
+    });
+
+    const response = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(response.status, 200);
+    const guardado = (await response.json()).state;
+    assert.deepEqual(guardado.citas.map((cita) => cita.estado), ["confirmada", "programada"]);
+    assert.equal(guardado.cobros.length, 1);
+    assert.equal(guardado.cobros[0].citaId, "cit_series_2");
+    assert.equal(guardado.cobros[0].medio, "Nequi");
   } finally {
     await aplicacion.close();
   }

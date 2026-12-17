@@ -130,17 +130,34 @@
           <strong>Así quedaría tu agenda</strong>
           <span id="citRecPreviewText"></span>
         </div>
+        <div class="recurrence-property">
+          <label class="field-label" for="citRecStatus">Estado de las nuevas citas</label>
+          <select id="citRecStatus" class="input-box">
+            <option value="programada" selected>Programada</option>
+            <option value="confirmada">Confirmada</option>
+            <option value="realizada">Realizada</option>
+            <option value="cancelada">Cancelada</option>
+            <option value="no_asistio">No asistió</option>
+          </select>
+          <label class="field-label" for="citRecStatusScope">Aplicar este estado a</label>
+          <select id="citRecStatusScope" class="input-box">
+            <option value="all" selected>Todas las citas</option>
+            <option value="selected">Solo las citas que elija</option>
+            <option value="none">Ninguna (quedan programadas)</option>
+          </select>
+          <div class="recurrence-date-options hidden" id="citRecStatusDates" aria-label="Citas que recibirán el estado seleccionado"></div>
+        </div>
       </div>
     </div>
     {{/isEdit}}
   </div>
 
   {{#isEdit}}
-  <div class="callout callout-info">
+  <p class="field-help appointment-payment-summary">
     <strong>Pagos recibidos:</strong> {{paymentsReceivedFormatted}} ·
     <strong>Saldo de la cita:</strong> {{paymentBalanceFormatted}}.
     Los cambios en la cita no modifican los pagos registrados.
-  </div>
+  </p>
   {{#hasSeries}}
   <div class="field-group series-edit-field">
     <label class="field-label" for="citEditScope">¿A cuáles citas aplicar los cambios?</label>
@@ -157,9 +174,9 @@
   {{^isEdit}}
   <div class="field-group modal-payment-box">
     <span class="field-label">Pago de la cita</span>
-    <div class="chip-select" id="citPagoChips">
-      <button type="button" class="chip-opt selected" data-cit-pago="pendiente">Pendiente por cobrar</button>
-      <button type="button" class="chip-opt" data-cit-pago="cobrada">Ya cobrada ✓</button>
+    <div class="chip-select" id="citPagoChips" role="group" aria-label="Estado del pago">
+      <button type="button" class="chip-opt selected" data-cit-pago="pendiente" aria-pressed="true">Pendiente por cobrar</button>
+      <button type="button" class="chip-opt" data-cit-pago="cobrada" aria-pressed="false">Ya cobrada ✓</button>
     </div>
     <div id="citPagoExtra" class="modal-payment-extra hidden">
       <div class="field-group">
@@ -168,9 +185,9 @@
       </div>
       <div class="field-group">
         <span class="field-label">Tipo de pago</span>
-        <div class="chip-select">
+        <div class="chip-select" role="group" aria-label="Tipo de pago">
           {{#methods}}
-          <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-cit-medio="{{name}}">{{name}}</button>
+          <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-cit-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
           {{/methods}}
         </div>
       </div>
@@ -178,7 +195,17 @@
         <label class="field-label" for="citMontoPagado">Monto recibido (COP)</label>
         <input type="number" id="citMontoPagado" class="input-box num" value="{{defaultPaymentAmount}}" min="1" step="1000" />
       </div>
-      <span class="field-help">Este pago se registra para la primera cita agendada.</span>
+      <div class="field-group hidden" id="citRecPaymentSettings">
+        <label class="field-label" for="citRecPaymentScope">Registrar este cobro en</label>
+        <select id="citRecPaymentScope" class="input-box">
+          <option value="first" selected>Solo la primera cita</option>
+          <option value="all">Todas las citas</option>
+          <option value="selected">Solo las citas que elija</option>
+          <option value="none">Ninguna cita</option>
+        </select>
+        <div class="recurrence-date-options hidden" id="citRecPaymentDates" aria-label="Citas que recibirán el cobro"></div>
+        <span class="field-help" id="citRecPaymentHelp">Este cobro se registra para esta cita.</span>
+      </div>
     </div>
   </div>
   {{/isEdit}}
@@ -211,6 +238,15 @@
   {{/hasSeries}}
   <span class="field-help">Al eliminarla, los cobros ya registrados se conservan.</span>
   {{/isEdit}}
+</template>
+
+<template id="modal-appointment-repeat-date-options">
+  {{#dates}}
+  <label class="recurrence-date-option">
+    <input type="checkbox" data-cit-repeat-date="{{date}}" value="{{date}}" {{#checked}}checked{{/checked}} />
+    <span>{{label}}</span>
+  </label>
+  {{/dates}}
 </template>
 
 <template id="modal-appointment-services">

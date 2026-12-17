@@ -7,8 +7,7 @@ import { representarResumenVista } from "../views/summary.js";
 import { resolverPeriodoRango } from "../core/periods.js";
 import {
   moverPeriodoConfigurado,
-  seleccionarOpcionPeriodo,
-  vincularConfiguracionPeriodo
+  seleccionarOpcionPeriodo
 } from "../core/period-config.js";
 
 export function crearResumenControlador({ store: almacen = obtenerAlmacen(), modals, navigate: navegar, onRender: alRepresentar }) {
@@ -49,11 +48,6 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
         alRepresentar();
       });
     });
-    vincularConfiguracionPeriodo(container, modelo.config, {
-      guardar: () => almacen.saveState({ notify: false }),
-      representar: alRepresentar
-    });
-
     container.querySelector("#btnHoyVerAgenda")?.addEventListener("click", () => {
       navegar("agenda", "citas");
     });

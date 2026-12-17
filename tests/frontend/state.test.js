@@ -455,8 +455,15 @@ test("closed-period deletion persists the confirmed server state locally", async
         );
         remoto.cobros = remoto.cobros.filter((pago) => !ids.includes(pago.periodoId));
         remoto.otrosGastos = remoto.otrosGastos.filter((gasto) => !ids.includes(gasto.periodoId));
+        remoto.citas = remoto.citas.filter((cita) => cita.id !== "cit-pending");
         revision += 1;
-        return { revision, state: structuredClone(remoto), deletedPeriodIds: ids };
+        return {
+          revision,
+          state: structuredClone(remoto),
+          deletedPeriodIds: ids,
+          deletedAppointmentCount: 1,
+          deletedAppointmentIds: ["cit-pending"]
+        };
       }
     }
   });
@@ -481,14 +488,24 @@ test("closed-period deletion persists the confirmed server state locally", async
       fecha: "2026-01-06",
       valor: 100
     });
+    estado.citas.push({
+      id: "cit-pending",
+      pacienteId: "pacient-1",
+      fecha: "2026-01-15",
+      inicio: "09:00",
+      valor: 100,
+      estado: "programada"
+    });
   });
   await almacen.retrySync();
   const resultado = await almacen.deleteClosedPeriods([periodId]);
 
   assert.deepEqual(resultado.deletedPeriodIds, [periodId]);
+  assert.equal(resultado.deletedAppointmentCount, 1);
   assert.deepEqual(almacen.getState().periodosFinancieros, []);
   assert.deepEqual(almacen.getState().cobros, []);
   assert.deepEqual(almacen.getState().otrosGastos, []);
+  assert.deepEqual(almacen.getState().citas, []);
   assert.deepEqual(JSON.parse(serializado).periodosFinancieros, []);
   assert.equal(almacen.getSyncInfo().revision, revision);
 });

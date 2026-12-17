@@ -26,6 +26,18 @@ El comando falla si `database/schema.sql` difiere del resultado generado por Pos
 
 GitHub Actions ejecuta esta comprobación en pull requests y en cambios a `main`.
 
+## Neon
+
+La política del proyecto se mantiene en `database/neon.ts` y el contexto local en `database/.neon`. Usa estos comandos desde la raíz; `neon:deploy` aplica la política al branch seleccionado y no ejecuta migraciones SQL:
+
+```sh
+npm --prefix database run neon:status
+npm --prefix database run neon:plan
+npm --prefix database run neon:deploy
+```
+
+El backend aplica las migraciones pendientes al iniciar. Para Neon, configura `DATABASE_URL_UNPOOLED` con la conexión directa; prueba cada migración en una rama derivada de producción antes de desplegarla en el branch de producción.
+
 ## Crear una migración
 
 No modifiques migraciones que ya hayan sido aplicadas. Crea un archivo nuevo con el siguiente formato:

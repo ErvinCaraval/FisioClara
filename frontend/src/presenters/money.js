@@ -5,7 +5,11 @@ import { obtenerCitaServicioIds } from "../domain/appointments.js";
 import { obtenerGastoFrecuencia, obtenerGastoTipo } from "../domain/expense-display.js";
 import { obtenerMontoRecibidoForCita } from "../domain/payments.js";
 import { mismosAjustesPorPeriodo } from "../core/period-config.js";
-import { crearContextoPeriodo, movimientoPerteneceAlPeriodo } from "../core/financial-periods.js";
+import {
+  crearContextoPeriodo,
+  movimientoPerteneceAlPeriodo,
+  obtenerBloqueoPersonalizacionPeriodo
+} from "../core/financial-periods.js";
 
 function crearRangoResolver(estado, periodoOrigen) {
   const referenciaFecha = estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO;
@@ -331,6 +335,10 @@ export function crearMoneyModelo(estado, {
   modelo.periodClosed = estado.periodosFinancieros?.some(
     (periodo) => periodo.id === modelo.periodContext.id && periodo.estado === "cerrado"
   ) || false;
+  modelo.periodCustomizationLockMessage = obtenerBloqueoPersonalizacionPeriodo(
+    estado,
+    modelo.periodContext
+  );
   modelo.activeRange = modelo.range || modelo.info.range;
   modelo.showTodayButton = estado.meta.hoyISO < modelo.activeRange.start || estado.meta.hoyISO > modelo.activeRange.end;
   modelo.periodOptions = PERIODO_OPCIONES;

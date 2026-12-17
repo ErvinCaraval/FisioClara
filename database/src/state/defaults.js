@@ -19,6 +19,7 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
     config: {
       tipoEmpresa: "PN",
       recordatorios: [],
+      periodCustomizationLock: null,
       selectorGlobal: {
         opcion: "1m",
         fechaReferencia: hoyISO,

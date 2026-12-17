@@ -53,10 +53,12 @@ export function mismosAjustesPorPeriodo(primero = {}, segundo = {}) {
   });
 }
 
-export function representarPersonalizacionPeriodo(configuracion = {}) {
+export function representarPersonalizacionPeriodo(configuracion = {}, { locked = false, lockMessage = "" } = {}) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
   return representarPlantilla("periodCustomization", {
     optionLabel: opcion?.label || "período",
+    locked,
+    lockMessage,
     calendarMode: (configuracion.modoPeriodo || "calendario") === "calendario",
     anchoredMode: configuracion.modoPeriodo === "anclado",
     rangeMode: configuracion.modoPeriodo === "rango",
@@ -67,7 +69,11 @@ export function representarPersonalizacionPeriodo(configuracion = {}) {
   });
 }
 
-export function vincularConfiguracionPeriodo(container, configuracion, { guardar, representar }) {
+export function vincularConfiguracionPeriodo(
+  container,
+  configuracion,
+  { guardar, representar, locked = false, onApply = () => {} }
+) {
   const abrirBtn = container.querySelector("[data-period-customize]");
   const cerrarBtns = container.querySelectorAll("[data-period-cancel]");
   const panel = container.querySelector("[data-period-config-panel]");
@@ -77,7 +83,13 @@ export function vincularConfiguracionPeriodo(container, configuracion, { guardar
   const guardarBtn = container.querySelector("[data-period-apply]");
   if (!abrirBtn || !panel || !modoEl || !rangoAnclado || !rangoExacto || !guardarBtn) return;
 
+  if (locked) {
+    abrirBtn.disabled = true;
+    abrirBtn.setAttribute("aria-disabled", "true");
+  }
+
   abrirBtn.addEventListener("click", () => {
+    if (locked) return;
     if (panel.open) return;
     panel.showModal();
     abrirBtn.setAttribute("aria-expanded", "true");
@@ -147,6 +159,7 @@ export function vincularConfiguracionPeriodo(container, configuracion, { guardar
       });
     }
     guardarAjustePeriodo(configuracion);
+    onApply();
     guardar();
     representar();
   });

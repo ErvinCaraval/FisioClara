@@ -1207,22 +1207,21 @@ export async function crearBaseDatos(baseDatosUrl, {
 
   async function obtenerSesionAutenticacion(tokenHash, tabIdHash) {
     if (typeof tabIdHash !== "string") return null;
-    await grupoConexiones.query(
-      `UPDATE sesiones_autenticacion
-       SET tab_id_hash = $2
-       WHERE token_hash = $1 AND expira_en > NOW() AND tab_id_hash IS NULL
-       RETURNING token_hash`,
-      [tokenHash, tabIdHash]
-    );
     const resultado = await grupoConexiones.query(
-      `SELECT sesion.csrf_token AS "csrfToken", usuario.id AS "userId",
+      `WITH claimed AS (
+         UPDATE sesiones_autenticacion
+         SET tab_id_hash = $2
+         WHERE token_hash = $1 AND expira_en > NOW() AND tab_id_hash IS NULL
+         RETURNING token_hash
+       )
+       SELECT sesion.csrf_token AS "csrfToken", usuario.id AS "userId",
               usuario.correo_google AS email, usuario.nombre AS name,
               usuario.rol AS role
        FROM sesiones_autenticacion AS sesion
        JOIN usuarios AS usuario ON usuario.id = sesion.usuario_id
        WHERE sesion.token_hash = $1
          AND sesion.expira_en > NOW()
-         AND sesion.tab_id_hash = $2
+         AND (sesion.tab_id_hash = $2 OR EXISTS (SELECT 1 FROM claimed))
          AND usuario.estado_acceso = 'activo'`,
       [tokenHash, tabIdHash]
     );
@@ -1290,26 +1289,22 @@ async function concederPrivilegiosAplicacion(grupoMigraciones, grupoConexiones, 
     grupoMigraciones.query("SELECT current_user AS nombre"),
     grupoConexiones.query("SELECT current_user AS nombre")
   ]);
+  const usuarioMigracion = migracionUsuario[0]?.nombre;
   const usuario = aplicacionUsuario[0]?.nombre;
-  if (!usuario || !migracionUsuario[0]?.nombre) {
+  if (!usuario || !usuarioMigracion) {
     throw new Error("No se pudieron identificar los usuarios PostgreSQL para configurar sus permisos.");
   }
+  if (usuario === usuarioMigracion) return;
   const usuarioSql = `"${usuario.replaceAll('"', '""')}"`;
   const esquemaSql = `"${esquema}"`;
 
-  await grupoMigraciones.query(`GRANT USAGE ON SCHEMA ${esquemaSql} TO ${usuarioSql}`);
-  await grupoMigraciones.query(
-    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
-  );
-  await grupoMigraciones.query(
-    `GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${esquemaSql} TO ${usuarioSql}`
-  );
-  await grupoMigraciones.query(
-    `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
-     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${usuarioSql}`
-  );
-  await grupoMigraciones.query(
-    `ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
-     GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${usuarioSql}`
-  );
+  await grupoMigraciones.query(`
+    GRANT USAGE ON SCHEMA ${esquemaSql} TO ${usuarioSql};
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${esquemaSql} TO ${usuarioSql};
+    GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${esquemaSql} TO ${usuarioSql};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${usuarioSql};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA ${esquemaSql}
+      GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${usuarioSql};
+  `);
 }

@@ -54,7 +54,7 @@ export function abrirRegistrarGastoModal({
 
       const representarCampos = (categoria) => {
         if (!categoria) {
-          camposEl.innerHTML = '<p class="callout callout-info">Elige una categoría para completar el registro.</p>';
+          camposEl.innerHTML = '<p class="field-help expense-category-prompt">Elige una categoría para completar el registro.</p>';
           return;
         }
 

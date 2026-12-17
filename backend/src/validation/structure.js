@@ -147,9 +147,12 @@ if (payload.config !== undefined) {
   verificar(payload.config && typeof payload.config === "object" && !Array.isArray(payload.config), "Configuración inválida.");
   verificarSoloKeys(
     payload.config,
-    new Set(["tipoEmpresa", "recordatorios", "selectorGlobal", "periodicidades"]),
+    new Set(["tipoEmpresa", "recordatorios", "selectorGlobal", "periodicidades", "periodCustomizationLock"]),
     "configuración"
   );
+  if (payload.config.periodCustomizationLock !== undefined && payload.config.periodCustomizationLock !== null) {
+    verificarTexto(payload.config.periodCustomizationLock, "El bloqueo de personalización del período", { requerido: true });
+  }
   verificar(
     payload.config.recordatorios === undefined ||
       (Array.isArray(payload.config.recordatorios) && payload.config.recordatorios.length === 0),

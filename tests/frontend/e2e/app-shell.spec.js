@@ -56,6 +56,7 @@ prueba("main sections support direct URLs, reload, and browser history", async (
 });
 
 prueba("custom inclusive period ranges are saved and restored from PostgreSQL", async ({ page: pagina, request: solicitud }) => {
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
   await pagina.locator("[data-period-customize]").click();
   await pagina.locator("[data-period-mode]").selectOption("rango");
   await pagina.locator("[data-period-start]").fill("2026-12-10");
@@ -73,9 +74,25 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
       "1m": { modoPeriodo: "rango", customStart: "2026-12-10", customEnd: "2027-01-10" }
     }
   });
+  expect(estado.config.periodCustomizationLock).toBe("period_2026-12-10_2027-01-10");
+  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await pagina.locator('.nav-item[data-tab="agenda"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await pagina.locator("[data-close-financial-period]").click();
+  await pagina.locator("#btnConfirmAccept").click();
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  ({ state: estado } = await leerRemotoEstado(solicitud));
+  expect(estado.config.periodCustomizationLock).toBeNull();
+  await pagina.locator('.nav-item[data-tab="hoy"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toBeEnabled();
 
-  await pagina.locator('[data-hoy-per="7d"]').click();
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("7 al 13 dic 2026");
+  await pagina.locator('[data-period-option="7d"]').click();
+  await pagina.locator('[data-period-step="today"]').click();
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("14 al 20 dic 2026");
   await pagina.locator("[data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("anclado");
@@ -91,13 +108,26 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
     intervalo: 2,
     fechaAncla: "2026-12-10",
     ajustesPorPeriodo: {
-      "1m": { modoPeriodo: "rango", customStart: "2026-12-10", customEnd: "2027-01-10" },
+      "1m": { modoPeriodo: "rango", customStart: "2027-01-11", customEnd: "2027-02-11" },
       "7d": { modoPeriodo: "anclado", intervalo: 2, fechaAncla: "2026-12-10" }
     }
   });
+  expect(estado.config.periodCustomizationLock).toBe("period_2026-12-10_2026-12-23");
+
+  await pagina.locator('.nav-item[data-tab="agenda"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await pagina.locator("[data-close-financial-period]").click();
+  await pagina.locator("#btnConfirmAccept").click();
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  ({ state: estado } = await leerRemotoEstado(solicitud));
+  expect(estado.config.periodCustomizationLock).toBeNull();
+  await pagina.locator('.nav-item[data-tab="hoy"]').click();
 
   await pagina.locator('[data-hoy-per="1m"]').click();
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 dic 2026 al 10 ene 2027");
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 ene al 11 feb 2027");
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
   await pagina.locator("[data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("calendario");
@@ -107,8 +137,13 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   expect(estado.config.selectorGlobal.modoPeriodo).toBe("calendario");
 });
 
-prueba("period customization is available below the choices in Agenda and every Money section", async ({ page: pagina }) => {
+prueba("period customization appears once in the shared Money navigation", async ({ page: pagina }) => {
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(1);
   await expect(pagina.locator("[data-period-customize]")).toBeVisible();
   await pagina.locator("[data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
@@ -125,9 +160,9 @@ prueba("period customization is available below the choices in Agenda and every 
   await pagina.keyboard.press("Escape");
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
 
-  await pagina.locator('.nav-item[data-tab="dinero"]').click();
   for (const pestana of ["ingresos", "gastos", "apartados", "resumen"]) {
     await pagina.locator(`[data-din-tab="${pestana}"]`).click();
+    await expect(pagina.locator("[data-period-customize]")).toHaveCount(1);
     await expect(pagina.locator("[data-period-customize]")).toBeVisible();
   }
 });

@@ -4,7 +4,7 @@
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
   {{#isNew}}
-  <div class="callout callout-info">Define cuánto dinero quieres separar en cada período y sobre qué base calcularlo.</div>
+  <p class="field-help">Define cuánto dinero quieres separar en cada período y sobre qué base calcularlo.</p>
   {{/isNew}}
   <div class="field-group">
     <label class="field-label" for="apNom">Nombre</label>
@@ -85,9 +85,9 @@
     <h3>Registrar aporte</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
-  <div class="callout callout-info">
+  <p class="field-help">
     Registra el dinero que realmente guardaste o entregaste para <strong>{{name}}</strong>. Este movimiento no se registra como un gasto adicional.
-  </div>
+  </p>
   <div class="field-group">
     <label class="field-label" for="aporteFecha">Fecha real del aporte</label>
     <input type="date" id="aporteFecha" class="input-box" value="{{defaultDate}}" />

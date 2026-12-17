@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.js",
+    "dev:neon": "FISIOCLARA_VITE_CACHE_DIR=/tmp/fisioclara-vite-neon-$USER node --env-file-if-exists=../.env.docker.development --env-file-if-exists=../.env.local node_modules/vite/bin/vite.js --config vite.config.js --mode development",
     "preview": "vite preview --config vite.config.js",
     "test": "node --test ../tests/frontend/*.test.js",
     "build": "node scripts/build.mjs",

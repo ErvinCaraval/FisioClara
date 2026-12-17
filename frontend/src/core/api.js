@@ -1,4 +1,5 @@
-const PREDETERMINADO_TIEMPOESPERA_MS = 3500;
+const PREDETERMINADO_TIEMPOESPERA_MS = 15_000;
+const SALUD_TIEMPOESPERA_MS = 8_000;
 const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
 let tokenCsrf = null;
 let idPestana = null;
@@ -60,7 +61,7 @@ async function solicitudJson(url, opciones = {}, tiempoEsperaMs = PREDETERMINADO
 
 export async function comprobarSalud() {
   try {
-    const datos = await solicitudJson("./api/health", { method: "GET" }, 1800);
+    const datos = await solicitudJson("./api/health", { method: "GET" }, SALUD_TIEMPOESPERA_MS);
     return Boolean(datos?.ok);
   } catch {
     return false;

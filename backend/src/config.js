@@ -29,6 +29,12 @@ export function cargarConfiguracion(overrides = {}) {
   const secureCookies = overrides.secureCookies ??
     (process.env.FISIOCLARA_SECURE_COOKIES === "true" || isProduction || httpsEnabled);
   const sessionTtlSeconds = Number(overrides.sessionTtlSeconds ?? 12 * 60 * 60);
+  const databaseUrl = overrides.databaseUrl ?? process.env.DATABASE_URL;
+  const migrationDatabaseUrl =
+    overrides.migrationDatabaseUrl ||
+    process.env.DATABASE_MIGRATIONS_URL ||
+    (overrides.databaseUrl === undefined ? process.env.DATABASE_URL_UNPOOLED : undefined) ||
+    databaseUrl;
 
   if (isProduction && !authRequired) {
     throw new Error("La autenticación no se puede desactivar en producción.");
@@ -49,11 +55,8 @@ export function cargarConfiguracion(overrides = {}) {
   return {
     host: overrides.host || process.env.HOST || "127.0.0.1",
     port: Number(overrides.port ?? process.env.PORT ?? 4175),
-    databaseUrl: overrides.databaseUrl ?? process.env.DATABASE_URL,
-    migrationDatabaseUrl: overrides.migrationDatabaseUrl ||
-      process.env.DATABASE_MIGRATIONS_URL ||
-      overrides.databaseUrl ||
-      process.env.DATABASE_URL,
+    databaseUrl,
+    migrationDatabaseUrl,
     databaseSchema: overrides.schema ?? process.env.PG_SCHEMA ?? "public",
     dropSchemaOnClose: overrides.dropSchemaOnClose ?? false,
     httpsKeyFile: httpsKeyFile ? path.resolve(SERVIDOR_ROOT, httpsKeyFile) : "",

@@ -28,8 +28,8 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
   await cliente.query(
     `INSERT INTO application_settings
        (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_mode, period_interval,
-        period_anchor_date, period_custom_start, period_custom_end)
-     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)
+          period_anchor_date, period_custom_start, period_custom_end, period_customization_lock)
+       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (id) DO UPDATE SET
        tipo_empresa = EXCLUDED.tipo_empresa,
        selector_opcion = EXCLUDED.selector_opcion,
@@ -38,7 +38,8 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
        period_interval = EXCLUDED.period_interval,
        period_anchor_date = EXCLUDED.period_anchor_date,
        period_custom_start = EXCLUDED.period_custom_start,
-       period_custom_end = EXCLUDED.period_custom_end`,
+       period_custom_end = EXCLUDED.period_custom_end,
+       period_customization_lock = EXCLUDED.period_customization_lock`,
     [
       configuracion.tipoEmpresa || "PN",
       selector.opcion || "1m",
@@ -47,7 +48,8 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
       selector.intervalo || 1,
       selector.fechaAncla || null,
       selector.customStart || null,
-      selector.customEnd || null
+      selector.customEnd || null,
+      configuracion.periodCustomizationLock || null
     ]
   );
   for (const [opcion, ajuste] of Object.entries(selector.ajustesPorPeriodo || {})) {

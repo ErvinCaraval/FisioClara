@@ -207,6 +207,7 @@ CREATE TABLE application_settings (
     period_anchor_date date,
     period_custom_start date,
     period_custom_end date,
+    period_customization_lock text,
     CONSTRAINT application_settings_id_check CHECK ((id = 1)),
     CONSTRAINT ck_application_settings_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
     CONSTRAINT ck_application_settings_period_interval CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
@@ -1633,7 +1634,8 @@ VALUES
   ('20261227_add_admin_user_approval'),
   ('20261228_add_admin_access_audit'),
   ('20261229_admin_bootstrap_and_role_management'),
-  ('20261230_admin_setup_link_consumer')
+  ('20261230_admin_setup_link_consumer'),
+  ('20261231_period_customization_lock')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

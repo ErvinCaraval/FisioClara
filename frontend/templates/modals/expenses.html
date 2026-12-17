@@ -18,12 +18,12 @@
     <span class="field-help">Las categorías están agrupadas por frecuencia.</span>
   </div>
   <div id="registroGastoCampos">
-    <p class="callout callout-info">Elige una categoría para completar el registro.</p>
+    <p class="field-help expense-category-prompt">Elige una categoría para completar el registro.</p>
   </div>
 </template>
 
 <template id="modal-expense-register-category">
-  <div class="callout callout-info">Se guardará en el período financiero {{periodLabel}}.</div>
+  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
   <div class="field-group">
     <span class="field-label">Frecuencia de la categoría</span>
     <div class="input-box" aria-readonly="true">{{frequency}}</div>
@@ -107,18 +107,15 @@
     <label class="field-label" for="otroGastoNota">Nota (opcional)</label>
     <input type="text" id="otroGastoNota" class="input-box" value="{{defaultNote}}" placeholder="Ej. Almuerzo, aceite o cambio de cerradura" />
   </div>
-  <div class="callout callout-info">
-    La ganancia se calcula restando a los ingresos los gastos registrados cuya frecuencia de categoría coincide con el período seleccionado. El diezmo usa la regla configurable definida en Apartados.
-  </div>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarOtroGasto">{{submitLabel}}</button>
   {{#isEdit}}
   {{#periodClosed}}<div class="callout callout-warn">Este gasto pertenece a un período cerrado. No se puede editar ni eliminar.</div>{{/periodClosed}}
-  {{^periodClosed}}<div class="callout callout-info">Se guardará en el período financiero {{periodLabel}}.</div>{{/periodClosed}}
+  {{^periodClosed}}<p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>{{/periodClosed}}
   <p class="field-help">{{deleteHelp}}</p>
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarOtroGasto" {{#periodClosed}}disabled{{/periodClosed}}>Eliminar gasto</button>
   {{/isEdit}}
   {{^isEdit}}
-  <div class="callout callout-info">Se guardará en el período financiero {{periodLabel}}.</div>
+  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
   {{/isEdit}}
 </template>
 
@@ -177,9 +174,9 @@
     <label class="field-label" for="gastoProgramadoDescripcion">Nota (opcional)</label>
     <input type="text" id="gastoProgramadoDescripcion" class="input-box" maxlength="200" value="{{defaultDescription}}" placeholder="Detalle para identificar el gasto" />
   </div>
-  <div class="callout callout-info">
+  <p class="field-help">
     Los gastos se generan como pendientes al llegar cada fecha programada. Las fechas futuras no se agregan antes ni cuentan como gastos reales.
-  </div>
+  </p>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarGastoProgramado">{{submitLabel}}</button>
   {{#isEditing}}
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarGastoProgramado">Eliminar programación</button>

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { construirLimpioEstado } from "../../../database/src/postgres.js";
+import { eliminarCitasPendientesDePeriodos } from "../period-appointments.js";
 import { calcularServidorMetricas, conciliarDiezmoDeducciones } from "../finance.js";
 import { validarEstadoPayload } from "../validation.js";
 import { validarConfiguracionPeriodo } from "../validation/structure.js";
@@ -269,6 +270,10 @@ export async function manejarApiSolicitud({
       }
 
       const siguienteEstado = structuredClone(instantanea.state);
+      const citasEliminadas = eliminarCitasPendientesDePeriodos(
+        siguienteEstado,
+        periodosSeleccionados
+      );
       const periodos = new Map(
         periodosSeleccionados.map((periodo) => [periodo.id, periodo])
       );
@@ -312,7 +317,7 @@ export async function manejarApiSolicitud({
         fechaHora: obtenerFechaHoraBogota(),
         usuario: "Titular",
         accion: "Eliminar períodos cerrados",
-        detalle: `${periodosSeleccionados.length} período(s) y sus movimientos asignados`,
+        detalle: `${periodosSeleccionados.length} período(s), ${citasEliminadas.length} cita(s) pendiente(s) y sus movimientos asignados`,
         anterior: `${cobrosAEliminar.length} cobro(s), ${gastosAEliminar.length} gasto(s)`,
         nuevo: "Eliminados permanentemente"
       });
@@ -328,7 +333,9 @@ export async function manejarApiSolicitud({
         deletedPeriodIds: cuerpo.ids,
         deletedPaymentCount: cobrosAEliminar.length,
         deletedExpenseCount: gastosAEliminar.length,
-        deletedTitheDeductionCount: deduccionesEliminadas
+        deletedTitheDeductionCount: deduccionesEliminadas,
+        deletedAppointmentCount: citasEliminadas.length,
+        deletedAppointmentIds: citasEliminadas
       });
       return;
     }

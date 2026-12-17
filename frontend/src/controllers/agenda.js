@@ -7,8 +7,7 @@ import { mostrarToast } from "../ui/toast.js";
 import { representarAgendaVista } from "../views/agenda.js";
 import {
   moverPeriodoConfigurado,
-  seleccionarOpcionPeriodo,
-  vincularConfiguracionPeriodo
+  seleccionarOpcionPeriodo
 } from "../core/period-config.js";
 
 export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), modals, onRender: alRepresentar }) {
@@ -119,10 +118,6 @@ export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), moda
         almacen.saveState({ notify: false });
         representar(container, estado);
       });
-    });
-    vincularConfiguracionPeriodo(container, modelo.periodConfig, {
-      guardar: () => almacen.saveState({ notify: false }),
-      representar: () => representar(container, estado)
     });
     container.querySelector("#btnNewCitaAgenda")?.addEventListener("click", () => {
       modals.openCitaModal(null, seleccionadoFecha);

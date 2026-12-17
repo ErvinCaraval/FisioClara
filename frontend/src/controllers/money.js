@@ -6,7 +6,11 @@ import { construirFinanceCSV } from "../domain/reports.js";
 import { crearMoneyModelo } from "../presenters/money.js";
 import { mostrarToast } from "../ui/toast.js";
 import { confirmarDialog } from "../ui/modal.js";
-import { asegurarPeriodoAbierto } from "../core/financial-periods.js";
+import {
+  asegurarPeriodoAbierto,
+  bloquearPersonalizacionPeriodo,
+  desbloquearPersonalizacionPeriodo
+} from "../core/financial-periods.js";
 import { representarMoneyVista } from "../views/money.js";
 import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
 import {
@@ -63,6 +67,9 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     });
     if (periodoConfiguracion) {
       vincularConfiguracionPeriodo(container, periodoConfiguracion, {
+        locked: Boolean(modelo.periodCustomizationLockMessage),
+        lockMessage: modelo.periodCustomizationLockMessage,
+        onApply: () => bloquearPersonalizacionPeriodo(estado, periodoConfiguracion),
         guardar: () => almacen.saveState({ notify: false }),
         representar: alRepresentar
       });
@@ -136,6 +143,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       }
       periodo.estado = "cerrado";
       periodo.cerradoEn = new Date().toISOString();
+      desbloquearPersonalizacionPeriodo(estado, periodo.id);
       almacen.addAudit(
         "Período financiero cerrado",
         contexto.etiqueta,

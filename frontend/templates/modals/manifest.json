@@ -7,6 +7,10 @@
     "id": "modal-appointment-services",
     "path": "templates/modals/appointments.html"
   },
+  "modal-appointment-repeat-date-options": {
+    "id": "modal-appointment-repeat-date-options",
+    "path": "templates/modals/appointments.html"
+  },
   "modal-person": {
     "id": "modal-person",
     "path": "templates/modals/appointments.html"
