@@ -1,0 +1,21 @@
+{
+  "name": "fisioclara",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FisioClara: agenda clínica, control financiero y persistencia PostgreSQL/Neon.",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "node frontend/scripts/build.mjs",
+    "vercel-build": "node frontend/scripts/build.mjs",
+    "db:migrate:neon": "npm --prefix database run migrate:neon",
+    "test:frontend": "node --test tests/frontend/*.test.js",
+    "test:backend": "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=.env.development --test tests/backend/config.test.js tests/backend/finance.test.js tests/backend/router.test.js tests/backend/auth.test.js tests/backend/expense-formula.test.js tests/backend/projections.test.js tests/backend/vercel.test.js"
+  },
+  "dependencies": {
+    "google-auth-library": "^11.4.0",
+    "pg": "^8.16.3"
+  }
+}

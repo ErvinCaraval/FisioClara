@@ -403,3 +403,85 @@ test("Google sign-in does not register identities with an unverified email", asy
   assert.equal(callbackResponse.headers.Location, "/?auth=denied");
   assert.equal(registered, false);
 });
+
+test("Google OAuth state works across separate serverless instances using encrypted stateless state", async () => {
+  const tabId = "s".repeat(32);
+  let oauthOptions;
+  let sessionCreated = null;
+  const oauth = {
+    async generateCodeVerifierAsync() {
+      return { codeVerifier: "serverless-pkce-verifier", codeChallenge: "challenge" };
+    },
+    generateAuthUrl(options) {
+      oauthOptions = options;
+      return `https://accounts.google.com/o/oauth2/v2/auth?state=${options.state}`;
+    },
+    async getToken({ codeVerifier }) {
+      assert.equal(codeVerifier, "serverless-pkce-verifier");
+      return { tokens: { id_token: "id-token" } };
+    },
+    async verifyIdToken() {
+      return {
+        getPayload: () => ({
+          sub: "serverless-user",
+          email: "serverless@example.com",
+          email_verified: true,
+          iss: "https://accounts.google.com",
+          nonce: oauthOptions.nonce,
+          name: "Serverless User"
+        })
+      };
+    }
+  };
+  const sharedConfig = {
+    authRequired: true,
+    secureCookies: false,
+    googleClientId: "google-client-id",
+    googleClientSecret: "google-client-secret",
+    googleRedirectUri: "https://app.example/api/auth/google/callback",
+    sessionTtlSeconds: 3600
+  };
+  const dbStub = {
+    findOrCreateGoogleUser: async (identity) => ({
+      id: 3,
+      email: identity.email,
+      name: identity.name,
+      status: "activo"
+    }),
+    ensureUserState: async () => {},
+    createAuthSession: async (session) => {
+      sessionCreated = session;
+    }
+  };
+  const makeResponse = () => ({
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end() {}
+  });
+
+  const authInstanceA = crearAutenticacionGoogle(sharedConfig, dbStub, oauth);
+  const startResponse = makeResponse();
+  await authInstanceA.handleRequest(
+    { method: "GET", headers: {} },
+    startResponse,
+    new URL(`https://app.example/api/auth/google?tabId=${tabId}&returnTo=%2Fdinero`)
+  );
+
+  const authInstanceB = crearAutenticacionGoogle(sharedConfig, dbStub, oauth);
+  const callbackResponse = makeResponse();
+  await authInstanceB.handleRequest(
+    {
+      method: "GET",
+      headers: { cookie: `fisioclara-oauth-state=${oauthOptions.state}` }
+    },
+    callbackResponse,
+    new URL(`https://app.example/api/auth/google/callback?state=${oauthOptions.state}&code=code-123`)
+  );
+
+  assert.equal(callbackResponse.statusCode, 303);
+  assert.equal(callbackResponse.headers.Location, "/dinero");
+  assert.equal(sessionCreated.userId, 3);
+  assert.equal(sessionCreated.tabIdHash, hash(tabId));
+});

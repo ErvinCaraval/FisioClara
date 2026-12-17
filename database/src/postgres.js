@@ -148,7 +148,7 @@ async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
 /**
  * Crea el adaptador PostgreSQL, aplica migraciones y retorna operaciones por tenant.
  * @param {string} baseDatosUrl URL de conexión de runtime.
- * @param {{migrationDatabaseUrl?: string, schema?: string, dropSchemaOnClose?: boolean}} opciones Roles y esquema.
+ * @param {{migrationDatabaseUrl?: string, schema?: string, dropSchemaOnClose?: boolean, poolMax?: number}} opciones Roles y esquema.
  * @returns {Promise<Object>} Adaptador con operaciones de estado, usuarios y sesiones.
  * @throws {Error} Si falta conexión, el esquema es inválido o falla la inicialización.
  * @sideeffect Crea/escalona esquemas, ejecuta migraciones y abre pools.
@@ -156,7 +156,8 @@ async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
 export async function crearBaseDatos(baseDatosUrl, {
   migrationDatabaseUrl = baseDatosUrl,
   schema: esquema = "public",
-  dropSchemaOnClose: dropEsquemaAlCerrar = false
+  dropSchemaOnClose: dropEsquemaAlCerrar = false,
+  poolMax = 10
 } = {}) {
   if (!baseDatosUrl) {
     throw new Error("Falta DATABASE_URL. Configura la conexión PostgreSQL en el archivo de entorno del proyecto.");
@@ -167,7 +168,7 @@ export async function crearBaseDatos(baseDatosUrl, {
   verificarEsquemaNombre(esquema);
 
   const opcionesConexion = {
-    max: 10,
+    max: Number.isSafeInteger(poolMax) && poolMax >= 1 ? poolMax : 10,
     ...(esquema === "public" ? {} : { options: `-c search_path=${esquema}` })
   };
   const grupoConexiones = new Pool({

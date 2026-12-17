@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { leerJsonCuerpo } from "../http/request-body.js";
 import { enviarJson } from "../http/response.js";
@@ -106,6 +106,70 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
     ? "__Host-fisioclara-oauth-state"
     : "fisioclara-oauth-state";
   const loginsPendientes = new Map();
+  const estadosConsumidos = new Set();
+  const secretoEstado = configuracion.oauthStateSecret || configuracion.googleClientSecret || "";
+  const claveEstado = secretoEstado
+    ? createHash("sha256").update("fisioclara-oauth-state:").update(secretoEstado).digest()
+    : null;
+
+  function registrarEstadoConsumido(estado) {
+    estadosConsumidos.add(estado);
+    while (estadosConsumidos.size > MAX_PENDING_LOGINS) {
+      estadosConsumidos.delete(estadosConsumidos.values().next().value);
+    }
+  }
+
+  function cifrarEstadoOAuth(datos) {
+    if (!claveEstado) return randomBytes(32).toString("base64url");
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", claveEstado, iv);
+    const carga = JSON.stringify({
+      n: datos.nonce,
+      v: datos.codeVerifier,
+      t: datos.tabIdHash,
+      r: datos.rutaRetorno,
+      ...(datos.adminSetupToken ? { a: datos.adminSetupToken } : {}),
+      e: datos.expira
+    });
+    const cifrado = Buffer.concat([cipher.update(carga, "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `v1.${iv.toString("base64url")}.${tag.toString("base64url")}.${cifrado.toString("base64url")}`;
+  }
+
+  function descifrarEstadoOAuth(estado) {
+    if (!claveEstado || typeof estado !== "string" || !estado.startsWith("v1.")) return null;
+    const partes = estado.split(".");
+    if (partes.length !== 4) return null;
+    try {
+      const iv = Buffer.from(partes[1], "base64url");
+      const tag = Buffer.from(partes[2], "base64url");
+      const cifrado = Buffer.from(partes[3], "base64url");
+      if (iv.length !== 12 || tag.length !== 16 || cifrado.length === 0) return null;
+      const decipher = createDecipheriv("aes-256-gcm", claveEstado, iv);
+      decipher.setAuthTag(tag);
+      const plano = Buffer.concat([decipher.update(cifrado), decipher.final()]).toString("utf8");
+      const parsed = JSON.parse(plano);
+      if (
+        !parsed ||
+        typeof parsed.n !== "string" ||
+        typeof parsed.v !== "string" ||
+        typeof parsed.t !== "string" ||
+        !Number.isFinite(parsed.e)
+      ) {
+        return null;
+      }
+      return {
+        nonce: parsed.n,
+        codeVerifier: parsed.v,
+        tabIdHash: parsed.t,
+        rutaRetorno: normalizarRutaRetorno(parsed.r),
+        adminSetupToken: typeof parsed.a === "string" ? parsed.a : null,
+        expira: parsed.e
+      };
+    } catch {
+      return null;
+    }
+  }
 
   function limpiarLoginsPendientes() {
     const ahora = Date.now();
@@ -119,18 +183,19 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
 
   async function prepararLogin({ tabId, rutaRetorno, adminSetupToken = null }) {
     limpiarLoginsPendientes();
-    const estado = randomBytes(32).toString("base64url");
     const nonce = randomBytes(32).toString("base64url");
     const { codeVerifier, codeChallenge } = await oauthClient.generateCodeVerifierAsync();
     const tabIdHash = hashToken(tabId);
-    loginsPendientes.set(estado, {
+    const datosLogin = {
       nonce,
       codeVerifier,
       tabIdHash,
       rutaRetorno: normalizarRutaRetorno(rutaRetorno),
       adminSetupToken,
       expira: Date.now() + LOGIN_STATE_TTL_MS
-    });
+    };
+    const estado = cifrarEstadoOAuth(datosLogin);
+    loginsPendientes.set(estado, datosLogin);
     const authorizationUrl = oauthClient.generateAuthUrl({
       access_type: "online",
       include_granted_scopes: false,
@@ -142,6 +207,20 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
       code_challenge_method: "S256"
     });
     return { estado, authorizationUrl };
+  }
+
+  function consumirLoginPendiente(estado) {
+    if (!estado || estadosConsumidos.has(estado)) return null;
+    const local = loginsPendientes.get(estado);
+    if (local) {
+      loginsPendientes.delete(estado);
+      registrarEstadoConsumido(estado);
+      return local;
+    }
+    const stateless = descifrarEstadoOAuth(estado);
+    if (!stateless) return null;
+    registrarEstadoConsumido(estado);
+    return stateless;
   }
 
   async function obtenerSesion(req) {
@@ -265,8 +344,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         return true;
       }
       const estado = url.searchParams.get("state") || "";
-      const login = loginsPendientes.get(estado);
-      loginsPendientes.delete(estado);
+      const login = consumirLoginPendiente(estado);
       if (!login || login.expira <= Date.now() || !compararTokens(leerCookie(req, stateCookieName), estado)) {
         redirigir(res, "error", stateCookieName, configuracion.secureCookies);
         return true;

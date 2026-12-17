@@ -115,3 +115,25 @@ export function crearProcesadorGastosRecurrentes(db, { fechaHoy = obtenerHoyISO 
     }
   };
 }
+
+/**
+ * Ejecuta el procesamiento de gastos recurrentes para todos los usuarios activos registrados (o el esquema base si no hay usuarios).
+ * @param {Object} db Adaptador PostgreSQL.
+ * @param {Function} procesarGastosRecurrentes Procesador por usuario retornado por `crearProcesadorGastosRecurrentes`.
+ * @returns {Promise<number>} Cantidad de espacios de usuario procesados.
+ */
+export async function procesarGastosRecurrentesTodos(db, procesarGastosRecurrentes) {
+  const usuarios = await db.listGoogleUsers();
+  if (usuarios.length === 0) {
+    await procesarGastosRecurrentes();
+    return 1;
+  }
+  let procesados = 0;
+  for (const usuario of usuarios) {
+    if (usuario.status === "activo") {
+      await procesarGastosRecurrentes(usuario.id);
+      procesados += 1;
+    }
+  }
+  return procesados;
+}

@@ -90,6 +90,10 @@ Devuelve proyecciones financieras calculadas en el servidor según los períodos
 
 Reconciliar deducciones de diezmo.
 
+### `GET | POST /api/cron/recurring-expenses`
+
+Autenticado exclusivamente mediante `Authorization: Bearer <CRON_SECRET>`. Materializa ocurrencias vencidas de gastos recurrentes en todos los usuarios activos desde tareas programadas (por ejemplo, Vercel Cron).
+
 ## Administración
 
 Todas las rutas requieren sesión y rol `admin`.

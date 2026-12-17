@@ -5,10 +5,13 @@ Este índice describe el propósito de los módulos propios. Los símbolos expor
 ## Backend
 
 - `backend/src/server.js`: arranque HTTP/HTTPS, base de datos, recurrencias y cierre controlado.
+- `backend/src/vercel.js`: adaptador serverless para Vercel Functions con caché cálido de conexiones y detección de origen HTTPS.
 - `backend/src/router.js`: rutas HTTP, errores y límites de tasa.
 - `backend/src/routes/api.js`: endpoints REST y orquestación de permisos/datos.
 - `backend/src/routes/admin.js`: rutas administrativas de usuarios, aprobaciones y auditoría de acceso.
 - `backend/src/routes/closed-periods.js`: eliminación transaccional de períodos cerrados y limpieza de citas dependientes.
+- `backend/src/routes/cron.js`: endpoint protegido por `CRON_SECRET` para procesar gastos recurrentes en despliegues serverless.
+- `api/index.js`: punto de entrada único de Vercel Functions (`/api/*`), que delega en `backend/src/vercel.js`.
 - `backend/src/period-appointments.js`: filtrado y recorte seguro de citas y series recurrentes asociadas a períodos.
 - `backend/src/config.js`: variables de entorno y validación de configuración.
 - `backend/src/auth/google.js`: OAuth Google, sesiones, CSRF y tablas de usuario.

@@ -9,6 +9,7 @@ import { leerJsonCuerpo } from "../http/request-body.js";
 import { enviarJson } from "../http/response.js";
 import { manejarAdminRutas } from "./admin.js";
 import { manejarEliminarPeriodosCerrados } from "./closed-periods.js";
+import { manejarCronRutas } from "./cron.js";
 
 function errorSolicitud(mensaje, statusCode = 400) {
   const error = new Error(mensaje);
@@ -40,6 +41,8 @@ export async function manejarApiSolicitud({
     enviarJson(res, 200, { ok: true, storage: "postgresql" });
     return;
   }
+
+  if (await manejarCronRutas({ req, res, pathname, db, procesarGastosRecurrentes })) return;
 
   if (await auth.handleRequest(req, res, url)) return;
 

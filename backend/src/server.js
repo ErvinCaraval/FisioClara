@@ -5,7 +5,10 @@ import { cargarConfiguracion } from "./config.js";
 import { crearBaseDatos } from "../../database/src/postgres.js";
 import { crearSolicitudManejador } from "./router.js";
 import { crearAutenticacionGoogle } from "./auth/google.js";
-import { crearProcesadorGastosRecurrentes } from "./finance/recurring-expenses.js";
+import {
+  crearProcesadorGastosRecurrentes,
+  procesarGastosRecurrentesTodos
+} from "./finance/recurring-expenses.js";
 
 /**
  * Arranca la aplicación HTTP/HTTPS y todos sus recursos externos locales.
@@ -47,18 +50,8 @@ export function inicioServidor(overrides = {}) {
           console.warn("El correo inicial ya pertenece a otro espacio de usuario; los datos existentes no se reasignaron automáticamente.");
         }
       }
-      const procesarGastosDeTodosLosUsuarios = async () => {
-        const usuarios = await db.listGoogleUsers();
-        if (usuarios.length === 0) {
-          await procesarGastosRecurrentes();
-          return;
-        }
-        for (const usuario of usuarios) {
-          if (usuario.status === "activo") {
-            await procesarGastosRecurrentes(usuario.id);
-          }
-        }
-      };
+      const procesarGastosDeTodosLosUsuarios = () =>
+        procesarGastosRecurrentesTodos(db, procesarGastosRecurrentes);
       await procesarGastosDeTodosLosUsuarios();
       servidor = tlsOptions
         ? https.createServer(tlsOptions, manejador)
