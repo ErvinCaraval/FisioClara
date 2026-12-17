@@ -54,3 +54,9 @@ Después de crear la migración:
 2. Revisa el cambio generado en `database/schema.sql`.
 3. Ejecuta `npm --prefix database test`.
 4. Confirma que `npm --prefix database run schema:check` termina correctamente.
+
+## Fórmulas de gastos y proyecciones
+
+Los gastos calculados con fórmula guardan una instantánea versionada (`calculo_formula`) junto al importe. El backend acepta suma, resta, multiplicación, división, paréntesis y `porcentaje(base, tasa)`, y vuelve a comprobar que el resultado redondeado a pesos coincide con el importe antes de persistirlo; no se ejecuta código de usuario. La columna JSONB es opcional, por lo que los gastos manuales existentes no requieren cambios.
+
+Las proyecciones se calculan bajo demanda mediante regresión lineal supervisada sobre ingresos y gastos diarios de los períodos cerrados del usuario autenticado. No se persisten entrenamientos ni se envían datos financieros a servicios externos; la respuesta incluye la cantidad de períodos usada, intervalos orientativos y un nivel de confianza para contextualizar la estimación.

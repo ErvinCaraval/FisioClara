@@ -103,12 +103,21 @@ CREATE TABLE IF NOT EXISTS otros_gastos (
   valor BIGINT NOT NULL CHECK (valor > 0),
   gasto_recurrente_id TEXT,
   obligacion_fecha DATE,
+  calculo_formula JSONB,
   nota TEXT NOT NULL,
   CONSTRAINT fk_otros_gastos_recurrentes
     FOREIGN KEY (gasto_recurrente_id) REFERENCES gastos_recurrentes(id) ON DELETE RESTRICT,
   CONSTRAINT ck_otros_gastos_obligacion CHECK (
     (gasto_recurrente_id IS NULL AND obligacion_fecha IS NULL) OR
     (gasto_recurrente_id IS NOT NULL AND obligacion_fecha IS NOT NULL)
+  ),
+  CONSTRAINT ck_otros_gastos_calculo_formula CHECK (
+    calculo_formula IS NULL OR (
+      jsonb_typeof(calculo_formula) = 'object' AND
+      calculo_formula->>'version' = '1' AND
+      jsonb_typeof(calculo_formula->'expression') = 'string' AND
+      jsonb_typeof(calculo_formula->'variables') = 'object'
+    )
   ),
   CHECK (estado_pago <> 'pagado' OR fecha_pago IS NOT NULL)
 );

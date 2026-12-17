@@ -613,6 +613,64 @@ test("money presenter shows ordinary expense entries without the removed transpo
   assert.match(html, /Alimentación/);
 });
 
+test("money projections let users choose training history and disclose model confidence", () => {
+  const modelo = crearMoneyModelo({
+    periodosFinancieros: [
+      { id: "p1", inicio: "2026-10-01", fin: "2026-10-30", estado: "cerrado" },
+      { id: "p2", inicio: "2026-11-01", fin: "2026-11-30", estado: "cerrado" },
+      { id: "p3", inicio: "2026-12-01", fin: "2026-12-30", estado: "cerrado" }
+    ]
+  }, {
+    tab: "proyecciones",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    projectionPeriodCount: 2,
+    projectionHorizon: 1,
+    projectionData: {
+      model: "regresion_lineal_v1",
+      availablePeriodCount: 3,
+      trainingPeriodCount: 2,
+      horizon: 1,
+      targetPeriodDays: 30,
+      confidence: "Baja",
+      historical: [{
+        id: "period-1",
+        start: "2026-10-01",
+        end: "2026-10-30",
+        days: 30,
+        income: 100000,
+        expenses: 40000,
+        balance: 60000
+      }],
+      forecasts: [{
+        offset: 1,
+        label: "Período +1",
+        ingresos: 120000,
+        gastos: 50000,
+        balance: 70000,
+        ranges: {
+          ingresos: { minimo: 100000, maximo: 140000 },
+          gastos: { minimo: 40000, maximo: 60000 }
+        }
+      }],
+      recommendations: [{
+        type: "info",
+        title: "Referencia inicial",
+        detail: "La muestra es pequeña."
+      }]
+    }
+  });
+  const html = representarMoneyVista(modelo);
+
+  assert.match(html, /data-din-tab="proyecciones"/);
+  assert.match(html, /id="moneyProjectionPeriods" type="range" min="1" max="3" value="2"/);
+  assert.match(html, /Confianza Baja/);
+  assert.match(html, /Regresión lineal supervisada/);
+  assert.match(html, /\$120\.000/);
+  assert.match(html, /La muestra es pequeña/);
+  assert.match(html, /no se envían a servicios externos/);
+});
+
 test("apartments view highlights the estimated free balance and rule progress", () => {
   const estado = {
     meta: { hoyISO: "2026-12-05" },
@@ -1025,6 +1083,23 @@ test("all external modal templates parse cleanly without unresolved tags", async
     const representado = representarPlantilla(nombre, {});
     assert.doesNotMatch(representado, /{{[^}]+}}/, `${nombre} should resolve every interpolation tag`);
   }
+});
+
+test("expense calculator template includes scientific keys and formula variables", () => {
+  const html = representarPlantilla("modal-expense-register-category", {
+    frequency: "Ocasional",
+    defaultDate: "2026-12-17",
+    periodLabel: "Diciembre",
+    isDaily: false,
+    maxDays: 31
+  });
+
+  assert.match(html, /id="expenseFormulaKeypad"/);
+  assert.match(html, /data-formula-insert="raiz\(\)"/);
+  assert.match(html, /data-formula-insert="\^"/);
+  assert.match(html, /data-formula-insert="porcentaje\(\, \)"/);
+  assert.match(html, /id="expenseFormulaVariables"/);
+  assert.match(html, /id="expenseFormulaResult"/);
 });
 
 test("income view renders payment method breakdown for Nequi, Daviplata, bank account, and cash", () => {

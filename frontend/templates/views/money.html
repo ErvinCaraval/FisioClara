@@ -356,4 +356,107 @@
     </details>
   </section>
   {{/showSummary}}
+
+  {{#showProjections}}
+  <section class="money-section money-projections">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">PLANIFICACIÓN CON DATOS</span>
+        <h3>Proyecciones futuras</h3>
+        <p>Entrena una tendencia con tus períodos cerrados para estimar ingresos, gastos y saldo.</p>
+      </div>
+    </div>
+    <section class="card projection-controls">
+      <div class="projection-control-copy">
+        <strong>Historial para el modelo</strong>
+        {{#hasClosedPeriods}}<span>Elige desde 1 hasta {{periodCount}} períodos cerrados; se toman los más recientes.</span>{{/hasClosedPeriods}}
+        {{^hasClosedPeriods}}<span>Cuando cierres períodos, podrás elegir cuántos incluir.</span>{{/hasClosedPeriods}}
+      </div>
+      {{#hasClosedPeriods}}
+      <label class="projection-range-control" for="moneyProjectionPeriods">
+        <span>Períodos de entrenamiento <strong id="moneyProjectionPeriodsLabel">{{selectedPeriodCount}}</strong></span>
+        <input id="moneyProjectionPeriods" type="range" min="1" max="{{periodCount}}" value="{{selectedPeriodCount}}" aria-label="Cantidad de períodos históricos para el modelo" />
+        <span class="projection-range-ends"><span>1</span><span>{{periodCount}}</span></span>
+      </label>
+      <label class="projection-horizon-control" for="moneyProjectionHorizon">
+        <span>Prever hasta</span>
+        <select id="moneyProjectionHorizon" class="input-box">
+          {{#horizons}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/horizons}}
+        </select>
+      </label>
+      {{/hasClosedPeriods}}
+      <p class="projection-data-note">Solo se usan datos financieros de tu cuenta. Los gastos pendientes no cuentan como gastos reales y no se envían a servicios externos.</p>
+    </section>
+
+    {{#hasNoClosedPeriods}}
+    <div class="empty-state projection-empty-state">
+      <span class="empty-state-icon" aria-hidden="true">⌁</span>
+      <div><h4>Aún no hay períodos para analizar</h4><p>Cierra un período financiero para crear una referencia inicial.</p></div>
+    </div>
+    {{/hasNoClosedPeriods}}
+    {{#isLoading}}
+    <div class="card projection-loading" role="status"><span class="projection-spinner" aria-hidden="true"></span><span>Analizando tus períodos guardados…</span></div>
+    {{/isLoading}}
+    {{#hasError}}
+    <div class="callout callout-warn" role="alert">No se pudo calcular la proyección: {{errorMessage}}</div>
+    {{/hasError}}
+
+    {{#hasResults}}
+    <section class="projection-summary card">
+      <div>
+        <span class="view-eyebrow">MODELO ENTRENADO</span>
+        <h4>{{modelLabel}}</h4>
+        <span class="projection-summary-meta">{{selectedPeriodCount}} períodos · {{targetPeriodLabel}}</span>
+      </div>
+      <span class="projection-confidence {{confidenceClass}}">Confianza {{confidence}}</span>
+    </section>
+    <section class="projection-forecast-grid" aria-label="Períodos estimados">
+      {{#forecasts}}
+      <article class="card projection-forecast-card">
+        <div class="projection-forecast-heading"><div><span>{{label}}</span>{{#dateRange}}<small>{{dateRange}}</small>{{/dateRange}}</div><span class="badge badge-indigo">Estimación</span></div>
+        <div class="projection-metric">
+          <span>Ingresos</span><strong class="num val-primary">{{incomeFormatted}}</strong>
+          <small>Rango orientativo: {{incomeRange}}</small>
+        </div>
+        <div class="projection-metric">
+          <span>Gastos pagados</span><strong class="num val-rose">{{expenseFormatted}}</strong>
+          <small>Rango orientativo: {{expenseRange}}</small>
+        </div>
+        <div class="projection-balance {{balanceClass}}">
+          <span>Saldo estimado</span><strong class="num">{{balanceFormatted}}</strong>
+        </div>
+      </article>
+      {{/forecasts}}
+    </section>
+    <section class="projection-recommendations">
+      <div class="section-head"><div><h3>Señales y recomendaciones</h3><span class="section-subtitle">Explicadas a partir de las tendencias observadas</span></div></div>
+      {{#hasRecommendations}}
+      <div class="projection-recommendation-grid">
+        {{#recommendations}}
+        <article class="card projection-recommendation {{className}}">
+          <strong>{{title}}</strong><p>{{detail}}</p>
+        </article>
+        {{/recommendations}}
+      </div>
+      {{/hasRecommendations}}
+    </section>
+    {{#hasHistory}}
+    <details class="projection-history">
+      <summary>Ver períodos incluidos en el entrenamiento</summary>
+      <div class="card projection-history-list">
+        {{#history}}
+        <div class="projection-history-row">
+          <div><strong>{{dateRange}}</strong><span>{{daysLabel}}</span></div>
+          <span>Ingresos <strong class="num">{{income}}</strong></span>
+          <span>Gastos <strong class="num">{{expenses}}</strong></span>
+          <span>Saldo <strong class="num">{{balance}}</strong></span>
+        </div>
+        {{/history}}
+      </div>
+    </details>
+    {{/hasHistory}}
+    <p class="projection-disclaimer">Las proyecciones son estimaciones, no garantías. Con pocos períodos la incertidumbre es alta; valida cualquier decisión con tus registros.</p>
+    {{/hasResults}}
+  </section>
+  {{/showProjections}}
 </div>

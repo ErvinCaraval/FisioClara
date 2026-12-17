@@ -108,6 +108,21 @@ export function obtenerRemotoMetricas(inicio, fin, periodo = null, criterio = "p
   return solicitudJson(`./api/metrics?${params.toString()}`, { method: "GET" });
 }
 
+export function previsualizarFormulaGastoRemota(expression, variables) {
+  return solicitudJson("./api/expenses/formula/preview", {
+    method: "POST",
+    body: JSON.stringify({ expression, variables })
+  });
+}
+
+export function obtenerRemotoProyecciones(periodos, horizonte = 3) {
+  const params = new URLSearchParams({
+    periods: String(periodos),
+    horizon: String(horizonte)
+  });
+  return solicitudJson(`./api/finance/projections?${params.toString()}`, { method: "GET" });
+}
+
 export function cerrarSesion() {
   return solicitudJson("./api/auth/logout", { method: "POST", body: "{}" });
 }
@@ -152,5 +167,7 @@ export {
   restaurarRemotoRespaldo as restoreRemoteBackup,
   restablecerRemotoEstado as resetRemoteState,
   conciliarRemotoDiezmo as reconcileRemoteTithe,
-  obtenerRemotoMetricas as fetchRemoteMetrics
+  obtenerRemotoMetricas as fetchRemoteMetrics,
+  previsualizarFormulaGastoRemota as previewRemoteExpenseFormula,
+  obtenerRemotoProyecciones as fetchRemoteProjections
 };

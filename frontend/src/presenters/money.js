@@ -312,13 +312,48 @@ function crearAnalisisModelo(estado, servidorMetricas, anteriorMetricas) {
   };
 }
 
+function crearProyeccionesModelo(estado, {
+  projectionData: datosProyeccion = null,
+  projectionPeriodCount: cantidadPeriodos = 0,
+  projectionHorizon: horizonte = 3,
+  projectionLoading: cargando = false,
+  projectionError: error = null
+}) {
+  const periodosCerrados = (estado.periodosFinancieros || [])
+    .filter((periodo) => periodo.estado === "cerrado")
+    .sort((a, b) => a.fin.localeCompare(b.fin));
+  return {
+    tab: "proyecciones",
+    closedPeriodCount: periodosCerrados.length,
+    projectionPeriodCount: cantidadPeriodos,
+    projectionHorizon: horizonte,
+    projectionData: datosProyeccion,
+    projectionLoading: cargando,
+    projectionError: error
+  };
+}
+
 export function crearMoneyModelo(estado, {
   tab: pestana,
   periodSource: periodoOrigen,
   expenseFrequency: gastoFrecuencia,
   serverMetrics: servidorMetricas = null,
-  previousMetrics: anteriorMetricas = null
+  previousMetrics: anteriorMetricas = null,
+  projectionData: datosProyeccion = null,
+  projectionPeriodCount: cantidadPeriodos = 0,
+  projectionHorizon: horizonte = 3,
+  projectionLoading: proyeccionCargando = false,
+  projectionError: proyeccionError = null
 }) {
+  if (pestana === "proyecciones") {
+    return crearProyeccionesModelo(estado, {
+      projectionData: datosProyeccion,
+      projectionPeriodCount: cantidadPeriodos,
+      projectionHorizon: horizonte,
+      projectionLoading: proyeccionCargando,
+      projectionError: proyeccionError
+    });
+  }
   const obtenerActivoRango = crearRangoResolver(estado, periodoOrigen);
   const modelo =
     pestana === "ingresos"

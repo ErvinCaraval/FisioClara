@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { construirLimpioEstado } from "../../../database/src/postgres.js";
 import { eliminarCitasPendientesDePeriodos } from "../period-appointments.js";
 import { calcularServidorMetricas, conciliarDiezmoDeducciones } from "../finance.js";
+import { evaluarFormulaGasto } from "../finance/expense-formula.js";
+import { crearProyeccionesFinancieras } from "../finance/projections.js";
 import { validarEstadoPayload } from "../validation.js";
 import { validarConfiguracionPeriodo } from "../validation/structure.js";
 import { esAuthorized } from "../http/authorization.js";
@@ -382,6 +384,51 @@ export async function manejarApiSolicitud({
       const fechaCriterio = url.searchParams.get("basis") || "pago";
       const metricas = calcularServidorMetricas(estado, inicio, fin, periodo, fechaCriterio);
       enviarJson(res, 200, { metrics: metricas });
+      return;
+    }
+
+    if (pathname === "/api/expenses/formula/preview" && req.method === "POST") {
+      const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
+      if (
+        !cuerpo ||
+        typeof cuerpo !== "object" ||
+        Array.isArray(cuerpo) ||
+        Object.keys(cuerpo).some((clave) => !["expression", "variables"].includes(clave))
+      ) {
+        throw errorSolicitud("La solicitud de cálculo de gasto no es válida.");
+      }
+      const amount = evaluarFormulaGasto(cuerpo.expression, cuerpo.variables);
+      enviarJson(res, 200, { amount });
+      return;
+    }
+
+    if (pathname === "/api/finance/projections" && req.method === "GET") {
+      const instantanea = await dbUsuario.readState();
+      const textoPeriodos = url.searchParams.get("periods");
+      const textoHorizonte = url.searchParams.get("horizon") || "3";
+      if (
+        [...url.searchParams.keys()].some((clave) => !["periods", "horizon"].includes(clave)) ||
+        (textoPeriodos !== null && !/^[1-9]\d*$/.test(textoPeriodos)) ||
+        !/^[1-9]\d*$/.test(textoHorizonte)
+      ) {
+        throw errorSolicitud("Los parámetros de la proyección no son válidos.");
+      }
+      const periodosDisponibles = instantanea.state.periodosFinancieros
+        .filter((periodo) => periodo.estado === "cerrado").length;
+      const cantidadPeriodos = textoPeriodos === null
+        ? Math.min(6, periodosDisponibles)
+        : Number(textoPeriodos);
+      try {
+        const proyecciones = crearProyeccionesFinancieras(
+          instantanea.state,
+          cantidadPeriodos,
+          Number(textoHorizonte)
+        );
+        enviarJson(res, 200, proyecciones);
+      } catch (error) {
+        if (error instanceof RangeError) throw errorSolicitud(error.message);
+        throw error;
+      }
       return;
     }
 

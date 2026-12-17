@@ -29,6 +29,7 @@ export function mapearGastoEstado({
         fechaProgramada: isoFecha(row.fecha_programada)
       } : {}),
       estadoPago: row.estado_pago, valor: Number(row.valor),
+      ...(row.calculo_formula ? { calculoFormula: row.calculo_formula } : {}),
       nota: row.nota
     })),
     gastosRecurrentes: gastosRecurrentes.rows.map((row) => ({

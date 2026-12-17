@@ -12,13 +12,14 @@ export const NAV_TABS = Object.freeze({
 });
 
 export const AGENDA_TABS = Object.freeze(["citas", "personas", "servicios"]);
-export const MONEY_TABS = Object.freeze(["ingresos", "gastos", "apartados", "resumen"]);
+export const MONEY_TABS = Object.freeze(["ingresos", "gastos", "apartados", "resumen", "proyecciones"]);
 
 export const MONEY_PESTANA_LABELS = Object.freeze({
   ingresos: "Ingresos",
   gastos: "Gastos",
   apartados: "Apartados",
-  resumen: "Análisis"
+  resumen: "Análisis",
+  proyecciones: "Proyección"
 });
 
 export const PAGO_METHODS = Object.freeze([

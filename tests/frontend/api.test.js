@@ -10,7 +10,9 @@ import {
   obtenerHistorialFinancieroUsuarioAdmin,
   obtenerUsuariosAdmin,
   obtenerRemotoEstado,
-  obtenerRemotoMetricas
+  obtenerRemotoMetricas,
+  obtenerRemotoProyecciones,
+  previsualizarFormulaGastoRemota
 } from "../../frontend/src/core/api.js";
 
 test("authenticated API requests carry the current tab identifier", async (t) => {
@@ -43,6 +45,33 @@ test("metrics API sends the frontend-resolved range without period configuration
   assert.equal(url.searchParams.get("period"), "1m");
   assert.equal(url.searchParams.has("periodConfig"), false);
   assert.equal(url.searchParams.has("reference"), false);
+});
+
+test("expense formula preview and projection requests use the financial API endpoints", async (t) => {
+  establecerIdPestana("e".repeat(32));
+  establecerTokenCsrf("formula-csrf-token");
+  const mockFetch = t.mock.method(globalThis, "fetch", async () =>
+    new Response(JSON.stringify({ amount: 30000 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    })
+  );
+
+  await previsualizarFormulaGastoRemota("cantidad * precio", { cantidad: 3, precio: 10000 });
+  await obtenerRemotoProyecciones(4, 2);
+
+  const [formulaCall, projectionCall] = mockFetch.mock.calls;
+  assert.equal(new URL(formulaCall.arguments[0], "http://localhost").pathname, "/api/expenses/formula/preview");
+  assert.equal(formulaCall.arguments[1].method, "POST");
+  assert.deepEqual(JSON.parse(formulaCall.arguments[1].body), {
+    expression: "cantidad * precio",
+    variables: { cantidad: 3, precio: 10000 }
+  });
+  assert.equal(formulaCall.arguments[1].headers["X-CSRF-Token"], "formula-csrf-token");
+  const projectionUrl = new URL(projectionCall.arguments[0], "http://localhost");
+  assert.equal(projectionUrl.pathname, "/api/finance/projections");
+  assert.equal(projectionUrl.searchParams.get("periods"), "4");
+  assert.equal(projectionUrl.searchParams.get("horizon"), "2");
 });
 
 test("closed-period deletion sends the selected IDs and revision with CSRF protection", async (t) => {

@@ -12,6 +12,7 @@ import {
 import { leerEnteroSeguro } from "../../domain/validation.js";
 import { confirmarDialog, abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
+import { configurarEditorFormulaGasto } from "./expense-formula.js";
 
 export function abrirRegistrarGastoModal({
   onRender: alRepresentar = () => {},
@@ -51,8 +52,10 @@ export function abrirRegistrarGastoModal({
     (panel, cerrar) => {
       const categoriaEl = panel.querySelector("#registroGastoCategoria");
       const camposEl = panel.querySelector("#registroGastoCampos");
+      let limpiarEditorFormula = () => {};
 
       const representarCampos = (categoria) => {
+        limpiarEditorFormula();
         if (!categoria) {
           camposEl.innerHTML = '<p class="field-help expense-category-prompt">Elige una categoría para completar el registro.</p>';
           return;
@@ -68,13 +71,19 @@ export function abrirRegistrarGastoModal({
           defaultDate: estado.meta.hoyISO,
           periodLabel: contextoPeriodo.etiqueta,
           isDaily: frecuenciaInicial === "Diario",
-          maxDays: MAX_SERIES_DIAS
+          maxDays: MAX_SERIES_DIAS,
+          formulaExpression: ""
         });
 
         const diasEl = camposEl.querySelector("#registroGastoDias");
         const rangoEl = camposEl.querySelector("#registroGastoRango");
         const fechaEl = camposEl.querySelector("#registroGastoFecha");
         const valorCategoriaEl = camposEl.querySelector("#registroGastoValor");
+        const editorFormula = configurarEditorFormulaGasto(camposEl, {
+          almacen,
+          inputMonto: valorCategoriaEl
+        });
+        limpiarEditorFormula = editorFormula.cleanup;
 
         const actualizarPeriodo = () => {
           if (!diasEl) return;
@@ -136,11 +145,15 @@ export function abrirRegistrarGastoModal({
               fechaPago: fechaDia,
               estadoPago: "pagado",
               valor,
-              nota
+              nota,
+              ...(editorFormula.getSnapshot()
+                ? { calculoFormula: editorFormula.getSnapshot() }
+                : {})
             });
           });
           almacen.addAudit("Gasto registrado", `${categoria} · ${fechas.length} días`, "—", formatearCOP(valor * fechas.length));
           almacen.saveState();
+          limpiarEditorFormula();
           cerrar();
           mostrarToast(`Gasto registrado por ${fechas.length} día(s)`);
           alRepresentar();
@@ -220,6 +233,8 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
       hideDaysWrap: frecuenciaInicial !== "Diario",
       maxDays: MAX_SERIES_DIAS,
       defaultNote: existente?.nota || "",
+      formulaExpression: existente?.calculoFormula?.expression || "",
+      hasFormula: Boolean(existente?.calculoFormula),
       deleteHelp: "Al eliminarlo, se actualizarán los totales del período.",
       submitLabel: existente ? "Guardar cambios" : "Registrar gasto",
       isEdit: Boolean(existente)
@@ -234,6 +249,11 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
       const pagoFechaEl = panel.querySelector("#otroGastoFechaPago");
       const pagoEstadoEl = panel.querySelector("#otroGastoEstadoPago");
       const pagoFechaCampo = panel.querySelector("#otroGastoFechaPagoWrap");
+      const editorFormula = configurarEditorFormulaGasto(panel, {
+        almacen,
+        inputMonto: panel.querySelector("#otroGastoValor"),
+        formulaInicial: existente?.calculoFormula || null
+      });
 
       const actualizarPagoFields = () => {
         const esPagado = pagoEstadoEl.value === "pagado";
@@ -301,10 +321,13 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
           valor,
           nota: panel.querySelector("#otroGastoNota").value.trim()
         };
+        const calculoFormula = editorFormula.getSnapshot();
+        if (calculoFormula) payload.calculoFormula = calculoFormula;
 
         let createdCantidad = 1;
         if (existente) {
           const anterior = formatearCOP(existente.valor);
+          if (!calculoFormula) delete existente.calculoFormula;
           Object.assign(existente, payload);
           almacen.addAudit("Editar gasto", payload.categoria, anterior, formatearCOP(valor));
         } else {
@@ -350,6 +373,7 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
         }
 
         almacen.saveState();
+        editorFormula.cleanup();
         cerrar();
         mostrarToast(existente ? "Gasto guardado" : `Gasto registrado por ${createdCantidad} día(s)`);
         alRepresentar();
@@ -380,6 +404,7 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
         }
         almacen.addAudit("Eliminar gasto", existente.categoria, formatearCOP(existente.valor), "Eliminado");
         almacen.saveState();
+        editorFormula.cleanup();
         cerrar();
         mostrarToast("Gasto eliminado");
         alRepresentar();

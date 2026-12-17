@@ -59,6 +59,86 @@ test("authenticated API requests resolve the database from the verified session 
   assert.deepEqual(JSON.parse(res.body), instantanea);
 });
 
+test("expense formula preview and financial projections use the authenticated backend", async () => {
+  const tenantIds = [];
+  const state = {
+    periodosFinancieros: [{
+      id: "period_closed",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado"
+    }],
+    cobros: [{ periodoId: "period_closed", fecha: "2026-01-10", monto: 100000 }],
+    otrosGastos: [{
+      periodoId: "period_closed",
+      fechaPago: "2026-01-15",
+      estadoPago: "pagado",
+      categoria: "Insumos",
+      valor: 40000
+    }]
+  };
+  const db = {
+    forUser(userId) {
+      tenantIds.push(userId);
+      return { readState: async () => ({ state }) };
+    }
+  };
+  const invoke = async ({ method, path, body = "" }) => {
+    const res = {
+      writeHead(statusCode, headers) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+      },
+      end(content = "") {
+        this.body = content;
+      }
+    };
+    await manejarApiSolicitud({
+      req: {
+        method,
+        headers: {},
+        async *[Symbol.asyncIterator]() {
+          if (body) yield Buffer.from(body);
+        }
+      },
+      res,
+      url: new URL(`https://app.example${path}`),
+      db,
+      config: { authRequired: true, maxBodyBytes: 2048 },
+      auth: {
+        handleRequest: async () => false,
+        getSession: async () => ({ userId: 42, role: "usuario" }),
+        validateProtectedRequest: () => true
+      }
+    });
+    return res;
+  };
+
+  const preview = await invoke({
+    method: "POST",
+    path: "/api/expenses/formula/preview",
+    body: JSON.stringify({ expression: "cantidad * precio", variables: { cantidad: 2, precio: 25000 } })
+  });
+  assert.equal(preview.statusCode, 200);
+  assert.deepEqual(JSON.parse(preview.body), { amount: 50000 });
+
+  const scientificPreview = await invoke({
+    method: "POST",
+    path: "/api/expenses/formula/preview",
+    body: JSON.stringify({ expression: "raiz(area) + base^exponente", variables: { area: 81, base: 2, exponente: 3 } })
+  });
+  assert.equal(scientificPreview.statusCode, 200);
+  assert.deepEqual(JSON.parse(scientificPreview.body), { amount: 17 });
+
+  const projection = await invoke({
+    method: "GET",
+    path: "/api/finance/projections?periods=1&horizon=1"
+  });
+  assert.equal(projection.statusCode, 200);
+  assert.equal(JSON.parse(projection.body).historical[0].income, 100000);
+  assert.deepEqual(tenantIds, [42, 42, 42]);
+});
+
 test("closed-period API deletion persists only appointments still awaiting care", async () => {
   const estado = construirLimpioEstado("2026-12-01");
   const periodo = {
@@ -462,7 +542,12 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
       fechaPago: "2026-12-05",
       estadoPago: "pagado",
       valor: 5000,
-      nota: "Reparación"
+      nota: "Reparación",
+      calculoFormula: {
+        version: 1,
+        expression: "precio_unitario + mano_obra",
+        variables: { precio_unitario: 2000, mano_obra: 3000 }
+      }
     });
     const diezmoRegla = siguienteEstado.apartados.find((elemento) => elemento.id === "apa_diezmo");
     diezmoRegla.fechaInicio = "2026-12-01";
@@ -504,6 +589,7 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
     assert.equal(guardado.state.otrosGastos[0].fechaOcurrencia, "2026-12-01");
     assert.equal(guardado.state.otrosGastos[0].fechaPago, "2026-12-05");
     assert.equal(guardado.state.otrosGastos[0].estadoPago, "pagado");
+    assert.deepEqual(guardado.state.otrosGastos[0].calculoFormula, siguienteEstado.otrosGastos[0].calculoFormula);
     assert.equal(guardado.state.config.selectorGlobal.modoPeriodo, "anclado");
     assert.equal(guardado.state.config.selectorGlobal.fechaAncla, "2026-12-10");
     assert.deepEqual(guardado.state.config.selectorGlobal.ajustesPorPeriodo, siguienteEstado.config.selectorGlobal.ajustesPorPeriodo);

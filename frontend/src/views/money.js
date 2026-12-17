@@ -3,6 +3,7 @@ import { formatearFechaCorto } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
 import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
+import { representarProyecciones } from "../presenters/projections.js";
 
 function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
   return representarNavegacionPeriodo(rango, configuracion, mostrarHoyBoton, "Navegación del período");
@@ -445,9 +446,25 @@ export function representarMoneyVista(modelo) {
     active: modelo.tab === identificador
   }));
 
-  const vista = {
+  const vistaBase = {
     tabs,
     metricsUnavailable: Boolean(modelo.metricsUnavailable),
+    showProjections: modelo.tab === "proyecciones",
+    showIncome: modelo.tab === "ingresos",
+    showExpenses: modelo.tab === "gastos",
+    showApartments: modelo.tab === "apartados",
+    showSummary: modelo.tab === "resumen"
+  };
+
+  if (modelo.tab === "proyecciones") {
+    return representarPlantilla("money", {
+      ...vistaBase,
+      ...representarProyecciones(modelo)
+    });
+  }
+
+  const vista = {
+    ...vistaBase,
     periodCustomization: representarPersonalizacionPeriodo(
       modelo.config || modelo.info?.config,
       {
@@ -455,10 +472,6 @@ export function representarMoneyVista(modelo) {
         lockMessage: modelo.periodCustomizationLockMessage
       }
     ),
-    showIncome: modelo.tab === "ingresos",
-    showExpenses: modelo.tab === "gastos",
-    showApartments: modelo.tab === "apartados",
-    showSummary: modelo.tab === "resumen"
   };
 
   Object.assign(

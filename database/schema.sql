@@ -517,9 +517,11 @@ CREATE TABLE otros_gastos (
     fecha_pago date,
     estado_pago text NOT NULL,
     valor bigint NOT NULL,
+    calculo_formula jsonb,
     nota text NOT NULL,
     gasto_recurrente_id text,
     fecha_programada date,
+    CONSTRAINT ck_otros_gastos_calculo_formula CHECK (((calculo_formula IS NULL) OR ((jsonb_typeof(calculo_formula) = 'object'::text) AND ((calculo_formula ->> 'version'::text) = '1'::text) AND (jsonb_typeof((calculo_formula -> 'expression'::text)) = 'string'::text) AND (jsonb_typeof((calculo_formula -> 'variables'::text)) = 'object'::text)))),
     CONSTRAINT ck_otros_gastos_fecha_pendiente CHECK (((estado_pago <> 'pendiente'::text) OR (fecha_pago IS NULL))),
     CONSTRAINT ck_otros_gastos_frecuencia CHECK ((frecuencia = ANY (ARRAY['Diario'::text, 'Semanal'::text, 'Quincenal'::text, 'Mensual'::text, 'Trimestral'::text, 'Semestral'::text, 'Anual'::text, 'Ocasional'::text]))),
     CONSTRAINT ck_otros_gastos_programados CHECK ((((gasto_recurrente_id IS NULL) AND (fecha_programada IS NULL)) OR ((gasto_recurrente_id IS NOT NULL) AND (fecha_programada IS NOT NULL)))),
@@ -1635,7 +1637,8 @@ VALUES
   ('20261228_add_admin_access_audit'),
   ('20261229_admin_bootstrap_and_role_management'),
   ('20261230_admin_setup_link_consumer'),
-  ('20261231_period_customization_lock')
+  ('20261231_period_customization_lock'),
+  ('20270101_expense_formula_snapshots')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

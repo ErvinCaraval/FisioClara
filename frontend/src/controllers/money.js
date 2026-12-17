@@ -24,9 +24,14 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   let activoSubPestana = "ingresos";
   let periodoOrigen = "global";
   let gastoFrecuencia = "Todos";
+  let cantidadPeriodosProyeccion = null;
+  let horizonteProyeccion = 3;
+  let solicitudProyeccionId = 0;
 
   function establecerSubPestana(pestana) {
-    activoSubPestana = MONEY_TABS.includes(pestana) ? pestana : "ingresos";
+    const siguiente = MONEY_TABS.includes(pestana) ? pestana : "ingresos";
+    if (siguiente !== "proyecciones") solicitudProyeccionId += 1;
+    activoSubPestana = siguiente;
   }
 
   function establecerPeriodoOrigen(origen) {
@@ -283,6 +288,73 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     });
   }
 
+  function vincularProyeccionesActions(container, cantidadDisponible) {
+    const slider = container.querySelector("#moneyProjectionPeriods");
+    const etiqueta = container.querySelector("#moneyProjectionPeriodsLabel");
+    slider?.addEventListener("input", () => {
+      if (etiqueta) etiqueta.textContent = slider.value;
+    });
+    slider?.addEventListener("change", () => {
+      cantidadPeriodosProyeccion = Number(slider.value);
+      alRepresentar();
+    });
+    container.querySelector("#moneyProjectionHorizon")?.addEventListener("change", (event) => {
+      horizonteProyeccion = Number(event.currentTarget.value);
+      alRepresentar();
+    });
+    if (cantidadDisponible === 0) cantidadPeriodosProyeccion = 0;
+  }
+
+  function crearModeloProyecciones(estado, { cargando = false, resultado = null, error = null } = {}) {
+    const cantidadDisponible = (estado.periodosFinancieros || [])
+      .filter((periodo) => periodo.estado === "cerrado").length;
+    if (cantidadPeriodosProyeccion === null || cantidadPeriodosProyeccion > cantidadDisponible) {
+      cantidadPeriodosProyeccion = cantidadDisponible;
+    }
+    return crearMoneyModelo(estado, {
+      tab: "proyecciones",
+      periodSource: periodoOrigen,
+      expenseFrequency: gastoFrecuencia,
+      projectionData: resultado,
+      projectionPeriodCount: cantidadPeriodosProyeccion,
+      projectionHorizon: horizonteProyeccion,
+      projectionLoading: cargando,
+      projectionError: error
+    });
+  }
+
+  async function representarProyecciones(container, estado, esActualRepresentar) {
+    const solicitudId = ++solicitudProyeccionId;
+    const cantidadDisponible = (estado.periodosFinancieros || [])
+      .filter((periodo) => periodo.estado === "cerrado").length;
+    const modeloInicial = crearModeloProyecciones(estado, { cargando: cantidadDisponible > 0 });
+    container.innerHTML = representarMoneyVista(modeloInicial);
+    vincularPestanaNavegacion(container);
+    vincularProyeccionesActions(container, cantidadDisponible);
+    if (!cantidadDisponible || !esActualRepresentar()) return;
+
+    try {
+      if (typeof almacen.fetchProjections !== "function") {
+        throw new Error("Las proyecciones requieren conexión con el backend.");
+      }
+      const resultado = await almacen.fetchProjections(
+        cantidadPeriodosProyeccion,
+        horizonteProyeccion
+      );
+      if (solicitudId !== solicitudProyeccionId || !esActualRepresentar()) return;
+      container.innerHTML = representarMoneyVista(
+        crearModeloProyecciones(estado, { resultado })
+      );
+    } catch (error) {
+      if (solicitudId !== solicitudProyeccionId || !esActualRepresentar()) return;
+      container.innerHTML = representarMoneyVista(
+        crearModeloProyecciones(estado, { error: error.message || "Error de conexión." })
+      );
+    }
+    vincularPestanaNavegacion(container);
+    vincularProyeccionesActions(container, cantidadDisponible);
+  }
+
   async function cargarMetricas(inicio, fin, opcion) {
     if (typeof almacen.fetchMetrics !== "function") return null;
     try {
@@ -294,6 +366,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   }
 
   async function representar(container, estado, esActualRepresentar = () => true) {
+    if (activoSubPestana === "proyecciones") {
+      await representarProyecciones(container, estado, esActualRepresentar);
+      return;
+    }
     const obtenerRango = (moduloClave) => {
       const referenciaFecha = estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO;
       if (moduloClave) {
