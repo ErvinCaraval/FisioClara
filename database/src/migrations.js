@@ -37,6 +37,14 @@ const migrations = await Promise.all(migrationVersions.map(async (version) => [
   await fs.readFile(path.join(migrationDirectorio, `${version}.sql`), "utf8")
 ]));
 
+/**
+ * Ejecuta las migraciones SQL pendientes de forma transaccional y protegida por lock.
+ * @param {import("pg").Pool} grupoConexiones Pool con permisos DDL sobre el esquema destino.
+ * @param {{schema?: string|null, initializeSchema?: boolean}} opciones Contexto del esquema.
+ * @returns {Promise<void>} Resuelve cuando todas las migraciones han sido verificadas/aplicadas.
+ * @throws {Error} Si el nombre del esquema es inválido o falla alguna sentencia SQL.
+ * @sideeffect Crea el esquema si aplica, carga esquema base y registra versiones aplicadas.
+ */
 export async function ejecutarMigrations(grupoConexiones, { schema = null, initializeSchema = false } = {}) {
   if (schema && !/^fisioclara_usuario_[1-9]\d*_[a-f0-9]{16}$/.test(schema)) {
     throw new Error("El esquema de usuario PostgreSQL no es válido.");

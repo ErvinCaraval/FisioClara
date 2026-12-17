@@ -66,13 +66,25 @@ Restaurar una copia de seguridad validada.
 
 Body: `{ "ids": string[], "expectedRevision": number }`.
 
-Solo elimina períodos cerrados y movimientos dependientes válidos.
+Solo elimina períodos cerrados y movimientos dependientes válidos. Devuelve también `deletedAppointmentCount` y `deletedAppointmentIds` asociados a las citas del período eliminado.
 
 ### `GET /api/metrics`
 
 Parámetros: `start`, `end`, `period`, `basis`.
 
 Devuelve métricas financieras calculadas por el servidor.
+
+### `POST /api/expenses/formula/preview`
+
+Parámetros: `{ "cantidad": number, "operacion": string, "valorOperacion": number }`.
+
+Calcula una vista previa validada en el servidor del subtotal y fórmula estructurada para gastos variables o por unidad.
+
+### `GET /api/finance/projections`
+
+Parámetros: `start`, `end`, `horizon`, `period`.
+
+Devuelve proyecciones financieras calculadas en el servidor según los períodos activos y el horizonte solicitado.
 
 ### `POST /api/tithe/reconcile`
 

@@ -1,5 +1,12 @@
 const ESTADOS_PENDIENTES = new Set(["programada", "confirmada"]);
 
+/**
+ * Lista las citas pendientes (`programada`/`confirmada`) dentro de períodos seleccionados y fuera de otros cerrados conservados.
+ * @param {Array<Object>} citas Citas registradas del usuario.
+ * @param {Array<Object>} periodosSeleccionados Períodos cerrados marcados para eliminación.
+ * @param {Array<Object>} [periodosConservados] Períodos cerrados que permanecerán activos.
+ * @returns {Array<Object>} Citas pendientes candidatas a eliminarse.
+ */
 export function obtenerCitasPendientesEnPeriodos(citas, periodosSeleccionados, periodosConservados = []) {
   return (citas || []).filter((cita) =>
     ESTADOS_PENDIENTES.has(cita.estado) &&
@@ -8,6 +15,12 @@ export function obtenerCitasPendientesEnPeriodos(citas, periodosSeleccionados, p
   );
 }
 
+/**
+ * Elimina citas pendientes cubiertas exclusivamente por los períodos eliminados y ajusta sus series.
+ * @param {Object} estado Estado mutable de la aplicación.
+ * @param {Array<Object>} periodosSeleccionados Períodos cerrados eliminados.
+ * @returns {Array<string>} Identificadores de las citas eliminadas.
+ */
 export function eliminarCitasPendientesDePeriodos(estado, periodosSeleccionados) {
   const idsPeriodo = new Set(periodosSeleccionados.map((periodo) => periodo.id));
   const periodosConservados = (estado.periodosFinancieros || []).filter(

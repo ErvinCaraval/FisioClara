@@ -333,6 +333,12 @@ function crearProyeccionesModelo(estado, {
   };
 }
 
+/**
+ * Construye el view-model completo de la vista Dinero según la subpestaña y métricas activas.
+ * @param {object} estado Estado normalizado de la aplicación.
+ * @param {object} opciones Estado local del controlador (`tab`, `periodSource`, `expenseFrequency`, métricas y proyecciones).
+ * @returns {object} Modelo de datos listo para `representarMoneyVista`.
+ */
 export function crearMoneyModelo(estado, {
   tab: pestana,
   periodSource: periodoOrigen,

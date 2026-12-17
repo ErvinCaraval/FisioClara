@@ -4,6 +4,11 @@ import { representarPlantilla } from "../../core/templates.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
+/**
+ * Crea los manejadores de modales para listar, crear y editar categorías de gastos.
+ * @param {object} [opciones] Dependencias inyectables del modal.
+ * @returns {{openCategoriasGastosModal: Function, openCategoriaGastoEditor: Function}} Métodos para abrir los modales.
+ */
 export function crearCategoriaModals({
   store: almacen = obtenerAlmacen(),
   sheetOpener: panelOpener = abrirPanel,
@@ -185,10 +190,21 @@ export function crearCategoriaModals({
   };
 }
 
+/**
+ * Abre el modal principal de administración de categorías de gastos.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirCategoriasGastosModal({ onRender: alRepresentar = () => {} } = {}) {
   return crearCategoriaModals({ onRender: alRepresentar }).openCategoriasGastosModal();
 }
 
+/**
+ * Abre el modal de creación o edición de una categoría de gastos específica.
+ * @param {object|null} existente Categoría existente a editar o `null` para crear una nueva.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirCategoriaGastoEditor(existente, { onRender: alRepresentar = () => {} } = {}) {
   return crearCategoriaModals({ onRender: alRepresentar }).openCategoriaGastoEditor(existente);
 }

@@ -7,6 +7,15 @@ import {
 import { PERIODO_FRECUENCIA_POR_OPCION } from "../config/constants.js";
 import { createFinancialPeriodId } from "../core/periods.js";
 
+/**
+ * Construye el reporte CSV UTF-8 (con BOM) de resumen financiero y movimientos del rango.
+ * @param {Object} estado Estado completo de la aplicación.
+ * @param {{start: string, end: string}} rango Rango de fechas consultado.
+ * @param {string|null} [periodoOpcion] Opción de período aplicada.
+ * @param {Object|null} [servidorMetricas] Métricas calculadas por el servidor.
+ * @param {string|null} [periodoId] Identificador explícito del período.
+ * @returns {string} Contenido CSV listo para descarga.
+ */
 export function construirFinanceCSV(estado, rango, periodoOpcion = null, servidorMetricas = null, periodoId = null) {
   const idPeriodo = periodoId || createFinancialPeriodId(rango.start, rango.end);
   const activoFrecuencia = PERIODO_FRECUENCIA_POR_OPCION[periodoOpcion] || null;
@@ -50,12 +59,14 @@ export function construirFinanceCSV(estado, rango, periodoOpcion = null, servido
     .filter((pago) =>
       pago.periodoId ? pago.periodoId === idPeriodo : enRango(pago.fecha, rango.start, rango.end)
     )
-    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""))
     .forEach((pago) => {
+      const esDevolucion = Boolean(pago.esDevolucion || Number(pago.monto) < 0);
+      const detalle = [pago.pagador, pago.nota].filter(Boolean).join(" · ") || (pago.citaId ? "Pago de cita" : "Ingreso");
       rows.push([
-        pago.fecha,
-        pago.esDevolucion ? "Devolución" : "Ingreso",
-        pago.citaId ? "Pago de cita" : "Ingreso",
+        pago.fecha || "",
+        esDevolucion ? "Devolución" : "Ingreso",
+        detalle,
         "",
         "",
         pago.medio || "",
@@ -73,8 +84,8 @@ export function construirFinanceCSV(estado, rango, periodoOpcion = null, servido
         : enRango(fecha, rango.start, rango.end);
     })
     .sort((a, b) => {
-      const fechaA = a.estadoPago === "pendiente" ? a.fechaOcurrencia || a.fecha : a.fechaPago || a.fechaOcurrencia || a.fecha;
-      const fechaB = b.estadoPago === "pendiente" ? b.fechaOcurrencia || b.fecha : b.fechaPago || b.fechaOcurrencia || b.fecha;
+      const fechaA = (a.estadoPago === "pendiente" ? a.fechaOcurrencia || a.fecha : a.fechaPago || a.fechaOcurrencia || a.fecha) || "";
+      const fechaB = (b.estadoPago === "pendiente" ? b.fechaOcurrencia || b.fecha : b.fechaPago || b.fechaOcurrencia || b.fecha) || "";
       return fechaA.localeCompare(fechaB);
     })
     .forEach((gasto) => {

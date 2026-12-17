@@ -34,7 +34,10 @@ La política del proyecto se mantiene en `database/neon.ts` y el contexto local 
 npm --prefix database run neon:status
 npm --prefix database run neon:plan
 npm --prefix database run neon:deploy
+npm --prefix database run migrate:neon
 ```
+
+`migrate:neon` sincroniza de forma no destructiva todas las migraciones pendientes tanto en el esquema `public` como en los esquemas tenant activos configurados para los usuarios registrados.
 
 El backend aplica las migraciones pendientes al iniciar. Para Neon, configura `DATABASE_URL_UNPOOLED` con la conexión directa; prueba cada migración en una rama derivada de producción antes de desplegarla en el branch de producción.
 

@@ -7,6 +7,11 @@ const MESES_CORTO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "se
 
 export { PERIODO_OPCIONES, PERIODO_OPCIONES as PERIOD_OPTIONS };
 
+/**
+ * Obtiene la fecha actual en formato ISO (`YYYY-MM-DD`) según la zona horaria de Bogotá.
+ * @param {Date} [ahora] Fecha/instante de referencia.
+ * @returns {string} Fecha ISO actual.
+ */
 export function obtenerHoyISO(ahora = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TIMEZONE,
@@ -18,6 +23,11 @@ export function obtenerHoyISO(ahora = new Date()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+/**
+ * Obtiene la hora actual (`HH:MM`, formato 24h) en la zona horaria configurada.
+ * @param {Date} [ahora] Fecha/instante de referencia.
+ * @returns {string} Hora formateada `HH:MM`.
+ */
 export function obtenerActualHoraBogota(ahora = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: TIMEZONE,
@@ -53,12 +63,24 @@ function diasEnMes(y, m) {
   return fechaUTC(y, m, 0).getUTCDate();
 }
 
+/**
+ * Suma o resta días calendario a una fecha ISO sin depender de la zona horaria local.
+ * @param {string} iso Fecha base (`YYYY-MM-DD`).
+ * @param {number} delta Cantidad de días a sumar o restar.
+ * @returns {string} Nueva fecha ISO.
+ */
 export function agregarDiasISO(iso, delta) {
   const { y, m, d } = analizarFecha(iso);
   const dt = fechaUTC(y, m - 1, d + delta);
   return aISO(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
 }
 
+/**
+ * Calcula la diferencia en días enteros entre dos fechas ISO.
+ * @param {string} inicioISO Fecha inicial (`YYYY-MM-DD`).
+ * @param {string} finISO Fecha final (`YYYY-MM-DD`).
+ * @returns {number} Días de diferencia (`finISO - inicioISO`).
+ */
 export function diferenciaDiasISO(inicioISO, finISO) {
   const a = analizarFecha(inicioISO);
   const b = analizarFecha(finISO);
@@ -80,12 +102,23 @@ export function agregarMesesClamped(anclaISO, mesesAAgregar, anclaDiaSobrescribi
   return aISO(destinoY, destinoM, Math.min(anclaDia, maxD));
 }
 
+/**
+ * Formatea una fecha ISO en etiqueta corta legible (`d mes yyyy`).
+ * @param {string} iso Fecha ISO (`YYYY-MM-DD`).
+ * @returns {string} Fecha corta formateada o cadena vacía.
+ */
 export function formatearFechaCorto(iso) {
   if (!iso) return "";
   const { y, m, d } = analizarFecha(iso);
   return `${d} ${MESES_CORTO[m - 1]} ${y}`;
 }
 
+/**
+ * Formatea un rango de fechas ISO en una etiqueta compacta en español.
+ * @param {string} inicioISO Fecha inicial (`YYYY-MM-DD`).
+ * @param {string} finISO Fecha final (`YYYY-MM-DD`).
+ * @returns {string} Etiqueta legible del rango.
+ */
 export function formatearRangoEtiqueta(inicioISO, finISO) {
   if (inicioISO === finISO) return formatearFechaCorto(inicioISO);
   const a = analizarFecha(inicioISO);
@@ -108,6 +141,13 @@ export function resolverPeriodoRango(configuracion, refISO) {
   return resolvePeriodRange(configuracion, ref);
 }
 
+/**
+ * Verifica si una fecha ISO está dentro de un rango inclusivo `[inicioISO, finISO]`.
+ * @param {string} fechaISO Fecha a evaluar.
+ * @param {string} inicioISO Límite inferior inclusivo.
+ * @param {string} finISO Límite superior inclusivo.
+ * @returns {boolean} `true` si la fecha pertenece al rango.
+ */
 export function enRango(fechaISO, inicioISO, finISO) {
   return fechaISO >= inicioISO && fechaISO <= finISO;
 }

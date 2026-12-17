@@ -20,6 +20,11 @@ import {
   vincularConfiguracionPeriodo
 } from "../core/period-config.js";
 
+/**
+ * Crea el controlador de la vista Dinero para gestionar ingresos, gastos, apartados, proyecciones y cierres.
+ * @param {object} opciones Dependencias del controlador (`store`, `modals`, `onRender`).
+ * @returns {{render: Function, bind: Function}} API del controlador financiero.
+ */
 export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modals, onRender: alRepresentar }) {
   let activoSubPestana = "ingresos";
   let periodoOrigen = "global";

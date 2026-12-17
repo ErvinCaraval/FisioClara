@@ -14,6 +14,12 @@ import {
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
+/**
+ * Abre el modal para registrar una devolución parcial o total sobre un cobro existente.
+ * @param {string} cobroIdentificador Identificador del cobro original.
+ * @param {object} [opciones] Opciones de período y callback (`onRender`, `periodContext`).
+ * @returns {void}
+ */
 export function abrirDevolucionModal(cobroIdentificador, {
   onRender: alRepresentar = () => {},
   periodContext: contextoPeriodoPropio = null
@@ -70,6 +76,13 @@ export function abrirDevolucionModal(cobroIdentificador, {
   );
 }
 
+/**
+ * Abre el modal para registrar o editar un ingreso o cobro asociado o independiente de una cita.
+ * @param {string|null} citaIdentificador Identificador de la cita asociada, si aplica.
+ * @param {string|null} cobroIdentificador Identificador del cobro a editar o `null` para crear uno nuevo.
+ * @param {object} [opciones] Opciones del modal (`onRender`, `onOpenCita`, `periodContext`).
+ * @returns {void}
+ */
 export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
   onRender: alRepresentar = () => {},
   onOpenCita: alAbrirCita = null,

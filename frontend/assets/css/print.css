@@ -20,7 +20,7 @@
   body.printing-history-report .bottom-nav,
   body.printing-history-report .history-export-panel,
   body.printing-history-report .history-period-actions,
-  body.printing-history-report > .toast-container {
+  body.printing-history-report #toast {
     display: none !important;
   }
 
@@ -65,7 +65,7 @@
     break-inside: auto;
   }
 
-  body.printing-history-report .history-period-card + .history-period-card {
+  body.printing-history-report:not(.printing-history-single-period) .history-period-card + .history-period-card {
     break-before: page;
   }
 
@@ -80,6 +80,7 @@
   body.printing-history-report .history-chart,
   body.printing-history-report .history-period-pending,
   body.printing-history-report .history-period-tithe,
+  body.printing-history-report .history-period-savings,
   body.printing-history-report .history-period-after-close {
     break-inside: avoid;
   }
@@ -108,13 +109,18 @@
     break-inside: avoid;
   }
 
+  body.printing-history-report .history-overview-card,
+  body.printing-history-report .history-period-card h4,
   body.printing-history-report .history-chart-label,
+  body.printing-history-report .history-chart-value,
   body.printing-history-report .history-period-summary,
   body.printing-history-report .history-period-totals,
   body.printing-history-report .history-period-pending,
   body.printing-history-report .history-period-tithe,
+  body.printing-history-report .history-period-savings,
   body.printing-history-report .history-period-after-close,
-  body.printing-history-report .history-movement-details {
+  body.printing-history-report .history-movement-details,
+  body.printing-history-report .tx-title {
     color: #17212b !important;
   }
 
@@ -133,6 +139,7 @@
 
   body.printing-finance-report .app-header,
   body.printing-finance-report .bottom-nav,
+  body.printing-finance-report #toast,
   body.printing-finance-report .money-page > .seg-tabs,
   body.printing-finance-report .money-page > .money-income,
   body.printing-finance-report .money-page > .money-expenses,

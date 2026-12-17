@@ -43,6 +43,13 @@ function validarPeriodoActivo(configuracion, etiqueta) {
   }
 }
 
+/**
+ * Valida un objeto de configuración de período (`calendario`, `anclado` o `rango`).
+ * @param {Object} configuracion Configuración a validar.
+ * @param {string} [etiqueta] Nombre contextual para mensajes de error.
+ * @returns {Object} La misma configuración validada.
+ * @throws {Error} Error HTTP `400` si el modo, intervalo o fechas son incompatibles.
+ */
 export function validarConfiguracionPeriodo(configuracion, etiqueta = "período") {
   verificar(
     configuracion && typeof configuracion === "object" && !Array.isArray(configuracion),
@@ -102,6 +109,12 @@ export function validarConfiguracionPeriodo(configuracion, etiqueta = "período"
   return configuracion;
 }
 
+/**
+ * Valida la estructura de alto nivel del estado (`meta`, `config`, listas obligatorias y períodos cerrados).
+ * @param {Object} payload Estado JSON recibido.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si faltan listas o hay claves/períodos inválidos.
+ */
 export function validarPayloadStructure(payload) {
 verificar(payload && typeof payload === "object" && !Array.isArray(payload), "El estado debe ser un objeto JSON.");
 verificarSoloKeys(

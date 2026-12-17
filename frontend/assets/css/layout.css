@@ -83,17 +83,21 @@
 }
 
 .sync-pill {
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
@@ -102,11 +106,18 @@
 }
 
 .sync-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--text-light);
   flex-shrink: 0;
+}
+
+.header-badges .logout-button {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
 .sync-pill-synced {

@@ -13,6 +13,12 @@ const FRECUENCIAS_GASTO = new Set([
 ]);
 const TIPOS_GASTO = new Set(["Trabajo", "Personal", "Sin clasificar"]);
 
+/**
+ * Valida categorías, programaciones recurrentes, gastos registrados e instantáneas de fórmula.
+ * @param {Object} payload Estado completo a validar.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si existen inconsistencias en categorías, montos o fórmulas.
+ */
 export function validarGastos(payload) {
   const categoriasPorNombre = new Set();
   const nombreCategoriaPorClave = new Map();

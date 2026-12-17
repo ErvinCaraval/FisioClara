@@ -38,6 +38,11 @@ function actualizarSeriesForUnicoEdit(estado, seriesIdentificador) {
   series.fechaInicio = members[0].fecha;
 }
 
+/**
+ * Valida y guarda una cita nueva, su serie recurrente o la edición de una cita/serie existente.
+ * @param {Object} opciones Referencias al panel modal, estado, callbacks de cierre/render y tienda.
+ * @returns {Promise<void>}
+ */
 export async function guardarCita({
   sheet: panel,
   state: estado,
@@ -228,7 +233,7 @@ export async function guardarCita({
     }
 
     almacen.addAudit(
-      series && editAlcance !== "one" ? "Serie de citas editada" : "Cita editada",
+      series && updates.length > 1 ? "Serie de citas editada" : "Cita editada",
       paciente.nombre,
       anterior,
       `${fecha} ${inicio} (${estadoCita})`

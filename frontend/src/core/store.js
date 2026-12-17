@@ -10,6 +10,11 @@ import { obtenerActualHoraBogota, obtenerHoyISO } from "./periods.js";
 import { obtenerNavegadorAlmacenamiento } from "./storage.js";
 import { conciliarCitaSeries } from "../domain/appointments.js";
 
+/**
+ * Crea el almacén central de estado con persistencia local, sincronización remota y cola optimista.
+ * @param {object} [opciones] Dependencias (`storage`, `api`, `onError`, `nowProvider`, `userId`).
+ * @returns {object} Instancia del almacén de estado.
+ */
 export function crearAlmacen({
   storage: almacenamiento = obtenerNavegadorAlmacenamiento(),
   api = predeterminadoApi,
@@ -608,6 +613,10 @@ export function crearAlmacen({
 
 let predeterminadoAlmacen = null;
 
+/**
+ * Devuelve la instancia compartida del almacén por defecto, creándola si aún no existe.
+ * @returns {object} Almacén predeterminado de la aplicación.
+ */
 export function obtenerAlmacen() {
   if (!predeterminadoAlmacen) {
     predeterminadoAlmacen = crearAlmacen();
@@ -615,6 +624,11 @@ export function obtenerAlmacen() {
   return predeterminadoAlmacen;
 }
 
+/**
+ * Reemplaza la instancia global del almacén por defecto (útil en pruebas o cambio de sesión).
+ * @param {object|null} instancia Nueva instancia de almacén.
+ * @returns {void}
+ */
 export function establecerPredeterminadoAlmacen(instancia) {
   predeterminadoAlmacen = instancia;
 }

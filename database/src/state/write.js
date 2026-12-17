@@ -10,6 +10,15 @@ import {
 import { escribirPagos } from "./write/payments.js";
 import { escribirAhorros } from "./write/savings.js";
 
+/**
+ * Reemplaza de forma transaccional el estado relacional completo del tenant activo.
+ * @param {import("pg").PoolClient} cliente Conexión PostgreSQL dentro de una transacción activa.
+ * @param {Object} estado Estado validado de la aplicación.
+ * @param {number} revision Nueva revisión optimista a registrar en `app_state_meta`.
+ * @returns {Promise<Date>} Marca de tiempo de actualización persistida.
+ * @throws {Error} Si falla alguna restricción relacional o de integridad.
+ * @sideeffect Limpia y reescribe todas las tablas de dominio del esquema activo.
+ */
 export async function escribirEstadoInternal(cliente, estado, revision) {
   const eliminarTables = [
     "asignaciones_cobro", "cita_servicios", "paciente_servicios", "serie_cita_dias",

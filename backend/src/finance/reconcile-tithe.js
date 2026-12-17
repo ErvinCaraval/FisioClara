@@ -2,6 +2,12 @@ import { agregarDiasISO, PERIODO_FRECUENCIA_POR_OPCION } from "./calendar.js";
 import { calcularServidorMetricas } from "./metrics.js";
 import { calcularMontoDiezmo, primeroDiezmoIntervalo, obtenerDiezmoConfiguracion } from "./tithe-config.js";
 
+/**
+ * Genera deducciones definitivas de diezmo para períodos cerrados e intervalos vencidos aún sin conciliar.
+ * @param {Object} estado Estado mutable del usuario.
+ * @param {string} hoyISO Fecha actual `YYYY-MM-DD` en Bogotá.
+ * @returns {{added: number, deductions: Array<Object>}} Cantidad agregada y lista actualizada de deducciones.
+ */
 export function conciliarDiezmoDeducciones(estado, hoyISO) {
   const diezmo = (estado.apartados || []).find(
     (a) => a.id === "apa_diezmo" || (a.nombre || "").trim().toLocaleLowerCase() === "diezmo"

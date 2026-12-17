@@ -7,10 +7,13 @@ Este índice describe el propósito de los módulos propios. Los símbolos expor
 - `backend/src/server.js`: arranque HTTP/HTTPS, base de datos, recurrencias y cierre controlado.
 - `backend/src/router.js`: rutas HTTP, errores y límites de tasa.
 - `backend/src/routes/api.js`: endpoints REST y orquestación de permisos/datos.
+- `backend/src/routes/admin.js`: rutas administrativas de usuarios, aprobaciones y auditoría de acceso.
+- `backend/src/routes/closed-periods.js`: eliminación transaccional de períodos cerrados y limpieza de citas dependientes.
+- `backend/src/period-appointments.js`: filtrado y recorte seguro de citas y series recurrentes asociadas a períodos.
 - `backend/src/config.js`: variables de entorno y validación de configuración.
 - `backend/src/auth/google.js`: OAuth Google, sesiones, CSRF y tablas de usuario.
 - `backend/src/http/`: autorización por clave, lectura JSON y respuestas.
-- `backend/src/finance/`: calendario, métricas, diezmos y gastos recurrentes.
+- `backend/src/finance/`: calendario, métricas, fórmulas de gastos, proyecciones, diezmos y gastos recurrentes.
 - `backend/src/validation/`: validación estructural y financiera.
 
 ## Base de datos
@@ -21,6 +24,7 @@ Este índice describe el propósito de los módulos propios. Los símbolos expor
 - `database/src/state/read*.js`: lectura relacional y conversión a estado de aplicación.
 - `database/src/state/write*.js`: escritura relacional y protección de relaciones.
 - `database/migrations/*.sql`: cambio incremental aplicado una sola vez.
+- `database/scripts/migrate-neon.mjs`: sincronización no destructiva de migraciones en Neon (esquema `public` y tenants activos).
 
 ## Frontend
 

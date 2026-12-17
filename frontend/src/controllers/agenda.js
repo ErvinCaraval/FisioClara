@@ -10,6 +10,11 @@ import {
   seleccionarOpcionPeriodo
 } from "../core/period-config.js";
 
+/**
+ * Crea el controlador de la sección Agenda (citas, personas y servicios).
+ * @param {{store?: Object, modals: Object, onRender: Function}} opciones
+ * @returns {{render: Function, setAgendaTab: Function, getHeaderMeta: Function}}
+ */
 export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), modals, onRender: alRepresentar }) {
   let agendaPestana = "citas";
   let personaBuscar = "";
@@ -66,13 +71,17 @@ export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), moda
     if (agendaPestana === "personas") {
       container.querySelector("#agPacSearch")?.addEventListener("input", (evento) => {
         const desplazarTop = container.scrollTop;
+        const selStart = evento.target.selectionStart;
+        const selEnd = evento.target.selectionEnd;
         personaBuscar = evento.target.value;
         representar(container, estado);
         container.scrollTop = desplazarTop;
         const entrada = container.querySelector("#agPacSearch");
         if (entrada) {
-          entrada.focus();
-          entrada.setSelectionRange(personaBuscar.length, personaBuscar.length);
+          entrada.focus({ preventScroll: true });
+          const start = typeof selStart === "number" ? Math.min(selStart, personaBuscar.length) : personaBuscar.length;
+          const end = typeof selEnd === "number" ? Math.min(selEnd, personaBuscar.length) : start;
+          entrada.setSelectionRange(start, end);
         }
       });
 

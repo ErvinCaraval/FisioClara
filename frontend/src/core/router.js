@@ -18,6 +18,11 @@ function obtenerPestanaDesdeRuta(ruta) {
   return PESTANAS_RUTAS[ruta] || null;
 }
 
+/**
+ * Inicializa el router SPA basado en rutas limpias del historial del navegador.
+ * @param {object} [opciones] Callbacks (`onNavigate`) y objeto `window` inyectable.
+ * @returns {{navigate: Function, getCurrentTab: Function, destroy: Function}} Controlador de navegación.
+ */
 export function crearRouter({ onNavigate: alNavegar, windowObject = globalThis.window } = {}) {
   if (!windowObject?.history || !windowObject.location) {
     throw new Error("El router necesita un objeto de ventana con historial y ubicación.");

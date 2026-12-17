@@ -1,5 +1,14 @@
 import { obtenerGastoFrecuencia, obtenerGastoMetricasEnRango, movimientoPerteneceAlRango } from "./common.js";
 
+/**
+ * Agrega gastos pagados y pendientes por tipo, categoría y frecuencia dentro del rango.
+ * @param {Object} estado Estado del usuario.
+ * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo `YYYY-MM-DD`.
+ * @param {"pago"|"ocurrencia"} fechaCriterio Criterio temporal activo.
+ * @param {string|null} [periodoId] ID del período consultado si existe.
+ * @returns {Object} Totales y desgloses de gastos para el rango.
+ */
 export function calcularGastoMetricas(estado, inicioISO, finISO, fechaCriterio, periodoId = null) {
   const otrosGastosPeriodo = obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio, periodoId);
   const gastosPendientes = (estado.otrosGastos || []).filter(

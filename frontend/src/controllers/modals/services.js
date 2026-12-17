@@ -5,6 +5,12 @@ import { leerEnteroSeguro } from "../../domain/validation.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
+/**
+ * Abre el modal para crear o editar un servicio ofrecido en la clínica o a domicilio.
+ * @param {string|null} servicioIdentificador Identificador del servicio o `null` para crear uno nuevo.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirServicioModal(servicioIdentificador, { onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();

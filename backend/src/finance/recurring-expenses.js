@@ -15,6 +15,12 @@ function siguienteFecha(gasto, fecha) {
   );
 }
 
+/**
+ * Materializa en `otrosGastos` las ocurrencias vencidas de programaciones recurrentes hasta `fechaHoy`.
+ * @param {Object} estado Estado mutable del usuario.
+ * @param {string} fechaHoy Fecha límite `YYYY-MM-DD`.
+ * @returns {{changed: boolean, createdCount: number}} Indica si hubo cambios y cuántos gastos se crearon.
+ */
 export function materializarGastosRecurrentes(estado, fechaHoy) {
   let creados = 0;
   let changed = false;
@@ -73,6 +79,12 @@ export function materializarGastosRecurrentes(estado, fechaHoy) {
   return { changed, createdCount: creados };
 }
 
+/**
+ * Crea un procesador serializado por usuario que materializa gastos recurrentes en PostgreSQL con reintentos ante conflictos `409`.
+ * @param {Object} db Adaptador PostgreSQL.
+ * @param {{fechaHoy?: Function}} [opciones] Proveedor opcional de fecha actual para pruebas.
+ * @returns {Function} Función asíncrona `(userId?: number|null) => Promise<Object>` que retorna la instantánea actualizada.
+ */
 export function crearProcesadorGastosRecurrentes(db, { fechaHoy = obtenerHoyISO } = {}) {
   const enCursoPorUsuario = new Map();
 

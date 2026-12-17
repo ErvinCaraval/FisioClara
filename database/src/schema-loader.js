@@ -12,6 +12,11 @@ export const esquemaModules = [
   "40_auth.sql"
 ];
 
+/**
+ * Lee y concatena los módulos SQL base del esquema en su orden de dependencias.
+ * @returns {Promise<string>} Script SQL completo para inicializar un esquema vacío.
+ * @throws {Error} Si falta alguno de los archivos en `database/schema/`.
+ */
 export async function cargarEsquemaSql() {
   const modules = await Promise.all(
     esquemaModules.map((nombre) => fs.readFile(path.join(esquemaDirectorio, nombre), "utf8"))

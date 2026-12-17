@@ -25,12 +25,24 @@ function daysInMonth(year, month) {
   return utcDate(year, month, 0).getUTCDate();
 }
 
+/**
+ * Suma o resta días calendario a una fecha ISO sin depender de la zona horaria local.
+ * @param {string} iso Fecha base (`YYYY-MM-DD`).
+ * @param {number} delta Días a sumar (o restar si es negativo).
+ * @returns {string} Fecha resultante en formato ISO (`YYYY-MM-DD`).
+ */
 export function addDaysISO(iso, delta) {
   const { year, month, day } = parseISODate(iso);
   const date = utcDate(year, month - 1, day + delta);
   return toISO(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
+/**
+ * Calcula la diferencia entera en días calendario entre dos fechas ISO.
+ * @param {string} startISO Fecha inicial (`YYYY-MM-DD`).
+ * @param {string} endISO Fecha final (`YYYY-MM-DD`).
+ * @returns {number} Cantidad de días (`endISO - startISO`).
+ */
 export function differenceDaysISO(startISO, endISO) {
   const start = parseISODate(startISO);
   const end = parseISODate(endISO);
@@ -40,6 +52,13 @@ export function differenceDaysISO(startISO, endISO) {
   );
 }
 
+/**
+ * Suma meses a una fecha ancla ajustando el día al último día válido del mes destino.
+ * @param {string} anchorISO Fecha base (`YYYY-MM-DD`).
+ * @param {number} months Meses a sumar o restar.
+ * @param {number} [anchorDayOverride] Día ancla explícito a preservar cuando sea posible.
+ * @returns {string} Fecha destino en formato ISO (`YYYY-MM-DD`).
+ */
 export function addMonthsClampedISO(anchorISO, months, anchorDayOverride) {
   const { year, month, day } = parseISODate(anchorISO);
   const anchorDay = anchorDayOverride || day;
@@ -177,6 +196,13 @@ function resolveAnchoredPeriod(config, reference) {
   );
 }
 
+/**
+ * Resuelve inicio, fin, navegación y etiqueta de un período en modo calendario, anclado o rango exacto.
+ * @param {object} [config] Configuración del período.
+ * @param {string} [referenceISO] Fecha de referencia para ubicar el período activo.
+ * @returns {object} Rango resuelto con fechas límite y navegabilidad.
+ * @throws {TypeError|RangeError} Si faltan parámetros obligatorios o el rango es inválido.
+ */
 export function resolvePeriodRange(config = {}, referenceISO) {
   const reference = referenceISO || config.fechaReferencia;
   if (!reference) throw new TypeError("Se requiere una fecha de referencia válida para calcular el período.");
@@ -216,6 +242,12 @@ export function resolvePeriodRange(config = {}, referenceISO) {
   return resolveCalendarPeriod(config.opcion || "1m", reference, config.weekStartDay);
 }
 
+/**
+ * Construye el identificador canónico de período financiero para un par inicio/fin ISO.
+ * @param {string} startISO Fecha inicial (`YYYY-MM-DD`).
+ * @param {string} endISO Fecha final (`YYYY-MM-DD`).
+ * @returns {string} Identificador con formato `period_<startISO>_<endISO>`.
+ */
 export function createFinancialPeriodId(startISO, endISO) {
   return `period_${startISO}_${endISO}`;
 }

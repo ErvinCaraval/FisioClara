@@ -6,7 +6,14 @@ import { esNombrePersonaValido, esTelefonoValido } from "../../domain/validation
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
-export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, { onRender: alRepresentar = () => {} } = {}) {
+/**
+ * Abre el modal para crear o editar una persona/paciente y sus servicios asignados.
+ * @param {string|null} personaIdentificador ID del paciente a editar o `null` para uno nuevo.
+ * @param {Function|null} [alGuardadoRetrollamada] Callback opcional `(persona) => void` tras guardar.
+ * @param {{onRender?: Function, stack?: boolean}} [opciones]
+ * @returns {void}
+ */
+export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, { onRender: alRepresentar = () => {}, stack = false } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();
   const existente = personaIdentificador ? estado.pacientes.find((persona) => persona.id === personaIdentificador) : null;
@@ -35,6 +42,7 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
       note: existente ? existente.nota : "",
       isEdit: Boolean(existente),
       isActive: existente ? existente.activo : true,
+      appointmentCount: existente ? estado.citas.filter((cita) => cita.pacienteId === existente.id).length : 0,
       submitLabel: existente ? "Guardar cambios" : "Guardar persona"
     }),
     (panel, cerrar) => {
@@ -73,28 +81,33 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
           nota: panel.querySelector("#npNota").value.trim(),
           activo: esActivo
         };
+        let guardadoPersona = existente;
         if (existente) {
           Object.assign(existente, payload);
           almacen.addAudit("Persona editada", nombre, "—", "Actualizada");
         } else {
-          estado.pacientes.push({
+          guardadoPersona = {
             id: almacen.genId("pac"),
             fechaAutorizacion: estado.meta.hoyISO,
             ...payload
-          });
+          };
+          estado.pacientes.push(guardadoPersona);
           almacen.addAudit("Persona creada", nombre, "—", "Activa");
         }
         almacen.saveState();
         cerrar();
         mostrarToast("Paciente guardado");
-        if (alGuardadoRetrollamada) alGuardadoRetrollamada();
+        if (alGuardadoRetrollamada) alGuardadoRetrollamada(guardadoPersona);
         else alRepresentar();
       });
 
       panel.querySelector("#btnDeletePac")?.addEventListener("click", (evento) => {
         if (!confirmarDel) {
           confirmarDel = true;
-          evento.target.textContent = "Confirmar eliminación definitiva";
+          const citasAsociadas = estado.citas.filter((cita) => cita.pacienteId === existente.id).length;
+          evento.target.textContent = citasAsociadas > 0
+            ? `Confirmar eliminación (borrará ${citasAsociadas} citas)`
+            : "Confirmar eliminación definitiva";
           return;
         }
         estado.pacientes = estado.pacientes.filter((persona) => persona.id !== existente.id);
@@ -106,10 +119,17 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
         mostrarToast("Persona y sus citas eliminadas");
         alRepresentar();
       });
-    }
+    },
+    { stack }
   );
 }
 
+/**
+ * Abre un modal de confirmación para eliminar una persona junto con sus citas asociadas.
+ * @param {string} personaIdentificador ID de la persona.
+ * @param {{onRender?: Function}} [opciones]
+ * @returns {void}
+ */
 export function abrirConfirmarEliminarPersonaModal(personaIdentificador, { onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();

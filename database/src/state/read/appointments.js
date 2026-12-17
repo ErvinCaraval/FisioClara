@@ -1,5 +1,10 @@
 import { isoFecha } from "../mapping.js";
 
+/**
+ * Reconstruye series de citas y citas individuales desde filas PostgreSQL.
+ * @param {{appointmentSeries: Object, weekdaysBySeries: Map, appointments: Object, servicesByAppointment: Map}} datos
+ * @returns {{seriesCitas: Array<Object>, citas: Array<Object>}} Subconjunto de agenda del estado.
+ */
 export function mapearCitaEstado({
   appointmentSeries: citaSeries,
   weekdaysBySeries: diasSemanaPorSeries,

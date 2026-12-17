@@ -8,6 +8,12 @@ import { validarAhorros } from "./validation/savings.js";
 
 export { esValidoISOFecha, esValidoISOFecha as isValidISODate, horaAMinutos, horaAMinutos as timeToMinutes } from "./validation/primitives.js";
 
+/**
+ * Valida integralmente la estructura, tipos y reglas referenciales del estado enviado al servidor.
+ * @param {Object} payload Instantánea completa del estado a persistir.
+ * @returns {Object} El mismo payload validado.
+ * @throws {Error} Error HTTP `400` ante cualquier campo inválido o incoherencia referencial.
+ */
 export function validarEstadoPayload(payload) {
   validarPayloadStructure(payload);
   const servicioIds = new Set(payload.servicios.map((servicio) => servicio.id));

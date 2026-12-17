@@ -6,6 +6,16 @@ import { calcularIngresoMetricas } from "./metrics/income.js";
 import { calcularAhorrosMetricas } from "./metrics/savings.js";
 import { calcularDiezmoMetricas } from "./metrics/tithe.js";
 
+/**
+ * Calcula en el servidor todas las métricas financieras y de citas para un rango dado.
+ * @param {Object} estado Estado completo del tenant.
+ * @param {string} inicioISO Inicio inclusivo del rango `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo del rango `YYYY-MM-DD`.
+ * @param {string|null} [periodoOpcion] Código de opción de período (`1d`, `7d`, `1m`, etc.).
+ * @param {"pago"|"ocurrencia"} [fechaCriterio] Criterio de fecha para gastos pagados.
+ * @returns {Object} Resumen de ingresos, gastos, diezmo definitivo/provisional, apartados y citas.
+ * @throws {Error} Error HTTP `400` si el rango o el criterio temporal son inválidos.
+ */
 export function calcularServidorMetricas(estado, inicioISO, finISO, periodoOpcion = null, fechaCriterio = "pago") {
   if (!esValidoISOFecha(inicioISO) || !esValidoISOFecha(finISO) || inicioISO > finISO) {
     const error = new Error("Rango de fechas inválido (usa YYYY-MM-DD con inicio <= fin).");

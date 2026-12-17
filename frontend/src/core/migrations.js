@@ -8,6 +8,11 @@ import {
 import { obtenerHoyISO } from "./periods.js";
 import { esValidoISOFecha } from "../domain/dates.js";
 
+/**
+ * Construye una estructura de estado inicial limpia y lista para un usuario o respaldo vacío.
+ * @param {string} [hoyISO] Fecha de referencia ISO (`YYYY-MM-DD`).
+ * @returns {object} Estado inicial completo de la aplicación.
+ */
 export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
   return {
     categoriasGastos: [],
@@ -148,6 +153,12 @@ function individualizarCobros(cobros) {
   return cobros.flatMap((cobro) => filasPorCobro.get(cobro.id) || [cobro]);
 }
 
+/**
+ * Normaliza y migra un objeto de estado guardado al esquema vigente del frontend.
+ * @param {object} guardado Estado crudo recuperado o importado.
+ * @param {string} [hoyISO] Fecha de referencia actual (`YYYY-MM-DD`).
+ * @returns {{state: object, categoriesChanged: boolean}} Estado normalizado e indicador de ajuste en categorías.
+ */
 export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
   const defaults = construirLimpioEstado(hoyISO);
   const normalized = {
@@ -392,6 +403,11 @@ export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
   return { state: normalized, categoriesChanged: categoriasCambiado };
 }
 
+/**
+ * Comprueba si el estado carece de movimientos, citas, pacientes o registros significativos.
+ * @param {object} estado Estado normalizado a inspeccionar.
+ * @returns {boolean} `true` si el estado se considera vacío.
+ */
 export function esEstadoEfectivamenteVacio(estado) {
   return (
     (estado.categoriasGastos?.length || 0) === 0 &&
@@ -406,6 +422,13 @@ export function esEstadoEfectivamenteVacio(estado) {
   );
 }
 
+/**
+ * Valida la estructura mínima de un respaldo JSON antes de normalizarlo e importarlo.
+ * @param {unknown} guardado Contenido parseado del respaldo.
+ * @param {string} [hoyISO] Fecha de referencia para completar metadatos faltantes.
+ * @returns {object} Estado normalizado listo para restaurar.
+ * @throws {TypeError} Si el respaldo no cumple el esquema esperado.
+ */
 export function validarRespaldo(guardado, hoyISO = obtenerHoyISO()) {
   if (!guardado || typeof guardado !== "object" || Array.isArray(guardado)) {
     throw new TypeError("El respaldo debe contener un objeto JSON válido.");

@@ -1,3 +1,10 @@
+/**
+ * Lee y analiza un cuerpo JSON HTTP respetando un límite máximo de bytes.
+ * @param {import("node:http").IncomingMessage} req Flujo de solicitud HTTP.
+ * @param {number} maxBytes Tamaño máximo permitido en bytes.
+ * @returns {Promise<any>} Objeto JSON analizado.
+ * @throws {Error} Errores HTTP `413` si excede el tamaño o `400` si está vacío/malformado.
+ */
 export async function leerJsonCuerpo(req, maxBytes) {
   const chunks = [];
   let total = 0;

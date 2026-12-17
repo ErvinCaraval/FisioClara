@@ -7,6 +7,12 @@ import {
   esValidoISOFecha
 } from "./primitives.js";
 
+/**
+ * Valida reglas de apartados, diezmo, historial de configuraciones, deducciones y entregas.
+ * @param {Object} payload Estado completo a validar.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si hay importes, fechas o vínculos inconsistentes.
+ */
 export function validarAhorros(payload) {
 const configuracionIds = new Set();
 const deduccionIds = new Set();

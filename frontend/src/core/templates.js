@@ -21,6 +21,11 @@ const STATIC_PLANTILLA_PATHS = {
 
 const templates = new Map();
 
+/**
+ * Escapa caracteres HTML reservados para prevenir inyección al renderizar plantillas.
+ * @param {unknown} valor Valor a escapar.
+ * @returns {string} Cadena segura para HTML.
+ */
 export function escapeHtml(valor) {
   return String(valor == null ? "" : valor)
     .replace(/&/g, "&amp;")
@@ -127,6 +132,13 @@ function analizar(plantilla, scopes) {
   return html;
 }
 
+/**
+ * Extrae el contenido interno de un bloque `<template id="...">` desde un documento fuente.
+ * @param {string} origen HTML fuente que contiene la plantilla.
+ * @param {string} nombre Identificador de la plantilla.
+ * @param {string} [url] URL de origen para contextualizar errores.
+ * @returns {string} Cuerpo interno de la plantilla.
+ */
 export function extractPlantilla(origen, nombre, url = "") {
   const openingTag = `<template id="${nombre}">`;
   const inicio = origen.indexOf(openingTag);
@@ -137,16 +149,30 @@ export function extractPlantilla(origen, nombre, url = "") {
   return origen.slice(contenidoInicio, fin);
 }
 
+/**
+ * Registra en caché un diccionario de plantillas precompiladas para evitar peticiones en tiempo de ejecución.
+ * @param {Record<string, string>} precompiladoMapear Mapa nombre -> HTML de plantilla.
+ * @returns {void}
+ */
 export function registrarPrecompilado(precompiladoMapear) {
   Object.entries(precompiladoMapear || {}).forEach(([nombre, origen]) => {
     templates.set(nombre, origen);
   });
 }
 
+/**
+ * Indica si existen plantillas cargadas o precompiladas en memoria.
+ * @returns {boolean} `true` cuando el registro de plantillas no está vacío.
+ */
 export function tienePrecompiladoTemplates() {
   return templates.size > 0;
 }
 
+/**
+ * Carga y registra todas las plantillas estáticas y de modales desde el manifiesto del frontend.
+ * @param {object} [opciones] Opciones de carga (`forceReload`).
+ * @returns {Promise<void>} Promesa resuelta al finalizar la carga.
+ */
 export async function cargarTemplates({ forceReload: forzarReload = false } = {}) {
   if (!forzarReload && templates.size > 0) return;
 
@@ -195,6 +221,12 @@ export async function cargarTemplates({ forceReload: forzarReload = false } = {}
   loaded.forEach(([nombre, plantilla]) => templates.set(nombre, plantilla));
 }
 
+/**
+ * Renderiza una plantilla registrada interpolando variables, condicionales y listas.
+ * @param {string} nombre Clave de la plantilla en caché.
+ * @param {object} [datos] Modelo de datos a interpolar.
+ * @returns {string} HTML renderizado.
+ */
 export function representarPlantilla(nombre, datos = {}) {
   const plantilla = templates.get(nombre);
   if (plantilla === undefined) throw new Error(`HTML template "${nombre}" has not been loaded`);

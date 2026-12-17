@@ -1,5 +1,15 @@
 import { enRango } from "../calendar.js";
 
+/**
+ * Calcula metas esperadas, entregas reales y saldo restante por regla de ahorro (excluyendo diezmo).
+ * @param {Object} estado Estado del usuario.
+ * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
+ * @param {string} finISO Fin inclusivo `YYYY-MM-DD`.
+ * @param {number} saldoEstimado Ganancia neta estimada después del diezmo.
+ * @param {number} gananciaAntesDiezmo Ganancia antes de aplicar diezmo.
+ * @param {number} ingresos Ingresos netos del período.
+ * @returns {{apartadosDetalle: Array<Object>, apartadosTotal: number, apartadosPendientes: number, saldoTrasApartados: number}}
+ */
 export function calcularAhorrosMetricas(
   estado,
   inicioISO,

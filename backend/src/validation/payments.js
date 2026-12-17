@@ -13,6 +13,12 @@ function obtenerOrigenLegadoDevolucion(pago) {
     : null;
 }
 
+/**
+ * Valida cobros y devoluciones asegurando origen válido y que los reembolsos no superen el cobro original.
+ * @param {Object} payload Estado completo a validar.
+ * @returns {void}
+ * @throws {Error} Error HTTP `400` si algún cobro o devolución viola reglas financieras.
+ */
 export function validarPagos(payload) {
   const pagosPorIdentificador = new Map(payload.cobros.map((cobro) => [cobro.id, cobro]));
   const reembolsadoTotals = new Map();

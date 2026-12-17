@@ -14,6 +14,11 @@ import { confirmarDialog, abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 import { configurarEditorFormulaGasto } from "./expense-formula.js";
 
+/**
+ * Abre el flujo rápido para registrar un gasto según la categoría seleccionada.
+ * @param {object} [opciones] Opciones de período y callback (`onRender`, `periodContext`).
+ * @returns {void}
+ */
 export function abrirRegistrarGastoModal({
   onRender: alRepresentar = () => {},
   periodContext: contextoPeriodoPropio = null
@@ -165,6 +170,12 @@ export function abrirRegistrarGastoModal({
   );
 }
 
+/**
+ * Abre el modal para crear o editar un gasto manual o calculado por fórmula.
+ * @param {string|null} gastoIdentificador Identificador del gasto a editar o `null` para uno nuevo.
+ * @param {object} [opciones] Opciones de período y callback (`onRender`, `periodContext`).
+ * @returns {Promise<void>}
+ */
 export async function abrirOtroGastoModal(gastoIdentificador, {
   onRender: alRepresentar = () => {},
   periodContext: contextoPeriodoPropio = null
@@ -413,6 +424,12 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
   );
 }
 
+/**
+ * Abre el modal para programar, editar o eliminar un gasto recurrente periódico.
+ * @param {string|null} gastoRecurrenteId Identificador de la plantilla recurrente o `null` para crear una.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirGastoRecurrenteModal(gastoRecurrenteId, { onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();

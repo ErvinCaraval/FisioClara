@@ -11,6 +11,7 @@
     "test": "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env.development --test ../tests/database/*.test.js",
     "schema:generate": "bash scripts/verify-schema-docker.sh",
     "schema:check": "bash scripts/verify-schema-docker.sh --check",
+    "migrate:neon": "node --env-file-if-exists=../.env.docker.development --env-file-if-exists=../.env.local scripts/migrate-neon.mjs",
     "neon:status": "neon --context-file .neon config status",
     "neon:plan": "neon --context-file .neon config plan --config neon.ts",
     "neon:deploy": "neon --context-file .neon config apply --config neon.ts"

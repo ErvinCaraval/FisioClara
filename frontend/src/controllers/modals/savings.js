@@ -6,6 +6,12 @@ import { leerEnteroSeguro, leerNumeroFinito } from "../../domain/validation.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
+/**
+ * Abre el modal para crear o configurar un apartado de ahorro o la regla de diezmo.
+ * @param {string|null} apIdentificador Identificador del apartado a editar o `null` para crear uno nuevo.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();
@@ -168,6 +174,12 @@ export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = 
   );
 }
 
+/**
+ * Abre el modal para registrar un aporte manual hacia un apartado existente.
+ * @param {string} apIdentificador Identificador del apartado destino.
+ * @param {object} [opciones] Opciones del modal (`onRender`).
+ * @returns {void}
+ */
 export function abrirAporteApartadoModal(apIdentificador, { onRender: alRepresentar = () => {} } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();
