@@ -24,6 +24,9 @@ function crearPanelMock(values = {}) {
     "#citRecInterval": "1",
     "#citRecCount": "4",
     "#citRecEndDate": "2027-01-03",
+    "#citRecStatus": "programada",
+    "#citRecStatusScope": "all",
+    "#citRecPaymentScope": "first",
     "#citEditScope": "one",
     "#citFechaCobro": "2026-12-06",
     "#citMontoPagado": "70000",
@@ -45,6 +48,18 @@ function crearPanelMock(values = {}) {
     querySelectorAll(selector) {
       if (selector === "[data-cit-weekday]:checked") {
         return (values.weekdays || []).map((valor) => ({ value: String(valor) }));
+      }
+      if (selector.includes("#citRecStatusDates")) {
+        return (values.statusDates || []).map((valor) => ({
+          value: valor,
+          getAttribute: () => valor
+        }));
+      }
+      if (selector.includes("#citRecPaymentDates")) {
+        return (values.paymentDates || []).map((valor) => ({
+          value: valor,
+          getAttribute: () => valor
+        }));
       }
       return [];
     }
@@ -79,6 +94,34 @@ function crearSampleEstado() {
     periodosFinancieros: [],
     auditoria: []
   };
+}
+
+async function guardarCitaRepetida({ state = crearSampleEstado(), values = {}, isPaid = false } = {}) {
+  const panel = crearPanelMock({ "#citRepetir": true, weekdays: [1], ...values });
+  let nextId = 0;
+  let guardado = false;
+  await guardarCita({
+    sheet: panel,
+    state,
+    existing: null,
+    close: () => {},
+    getSelectedServiceIds: () => ["srv_masaje"],
+    isPaid,
+    selectedPaymentMethod: "Nequi",
+    serviceSelectionTouched: false,
+    appointmentValueTouched: false,
+    store: {
+      genId: (prefix) => `${prefix}_${++nextId}`,
+      addAudit: () => {},
+      saveState: () => {
+        guardado = true;
+      }
+    },
+    toast: () => {},
+    confirm: async () => true,
+    onRender: () => {}
+  });
+  return { state, panel, guardado };
 }
 
 test("saveAppointment schedules a new unpaid appointment with value and note", async () => {
@@ -229,6 +272,103 @@ test("saveAppointment creates a series using selected weekdays and stores its ru
     diasSemana: [1, 3],
     fin: { tipo: "cantidad", cantidad: 5 }
   }]);
+});
+
+test("repeated appointment applies the chosen status and payment to every occurrence", async () => {
+  const { state, guardado } = await guardarCitaRepetida({
+    isPaid: true,
+    values: {
+      "#citFecha": "2026-12-07",
+      "#citRecCount": "4",
+      "#citRecStatus": "confirmada",
+      "#citRecStatusScope": "all",
+      "#citRecPaymentScope": "all",
+      "#citMontoPagado": "35000"
+    }
+  });
+
+  assert.equal(guardado, true);
+  assert.equal(state.citas.length, 4);
+  assert.deepEqual(state.citas.map((cita) => cita.estado), Array(4).fill("confirmada"));
+  assert.equal(state.cobros.length, 4);
+  assert.deepEqual(
+    state.cobros.map((cobro) => cobro.citaId),
+    state.citas.map((cita) => cita.id)
+  );
+  assert.deepEqual(state.cobros.map((cobro) => cobro.monto), Array(4).fill(35000));
+  assert.deepEqual(state.cobros.map((cobro) => cobro.medio), Array(4).fill("Nequi"));
+  assert.equal(new Set(state.cobros.map((cobro) => cobro.id)).size, 4);
+});
+
+test("repeated appointment applies status and payment only to selected dates", async () => {
+  const { state, guardado } = await guardarCitaRepetida({
+    isPaid: true,
+    values: {
+      "#citFecha": "2026-12-07",
+      "#citRecCount": "4",
+      "#citRecStatus": "confirmada",
+      "#citRecStatusScope": "selected",
+      statusDates: ["2026-12-14", "2026-12-28"],
+      "#citRecPaymentScope": "selected",
+      paymentDates: ["2026-12-21"]
+    }
+  });
+
+  assert.equal(guardado, true);
+  assert.deepEqual(state.citas.map((cita) => cita.estado), [
+    "programada",
+    "confirmada",
+    "programada",
+    "confirmada"
+  ]);
+  assert.equal(state.cobros.length, 1);
+  assert.equal(state.cobros[0].citaId, state.citas[2].id);
+});
+
+test("repeated appointment can leave every status and payment at its default", async () => {
+  const { state, guardado } = await guardarCitaRepetida({
+    isPaid: true,
+    values: {
+      "#citFecha": "2026-12-07",
+      "#citRecCount": "3",
+      "#citRecStatus": "confirmada",
+      "#citRecStatusScope": "none",
+      "#citRecPaymentScope": "none"
+    }
+  });
+
+  assert.equal(guardado, true);
+  assert.deepEqual(state.citas.map((cita) => cita.estado), Array(3).fill("programada"));
+  assert.equal(state.cobros.length, 0);
+});
+
+test("repeated appointment blocks a conflict in a later recurrence period", async () => {
+  const state = crearSampleEstado();
+  state.citas.push({
+    id: "cit_later_conflict",
+    pacienteId: "pac_1",
+    servicioIds: ["srv_masaje"],
+    fecha: "2026-12-21",
+    inicio: "16:15",
+    fin: "17:00",
+    lugar: "Consultorio Norte",
+    valor: 70000,
+    estado: "programada",
+    nota: ""
+  });
+  const { panel, guardado } = await guardarCitaRepetida({
+    state,
+    values: {
+      "#citFecha": "2026-12-07",
+      "#citRecCount": "4"
+    }
+  });
+
+  assert.equal(guardado, false);
+  assert.equal(state.citas.length, 1);
+  assert.equal(state.seriesCitas.length, 0);
+  assert.equal(panel.conflictClasses.has("hidden"), false);
+  assert.match(panel.conflictBox.textContent, /se cruza/);
 });
 
 test("saveAppointment updates an existing appointment including note and status", async () => {

@@ -1,4 +1,5 @@
-const PREDETERMINADO_TIEMPOESPERA_MS = 3500;
+const PREDETERMINADO_TIEMPOESPERA_MS = 15_000;
+const SALUD_TIEMPOESPERA_MS = 8_000;
 const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
 let tokenCsrf = null;
 let idPestana = null;
@@ -60,7 +61,7 @@ async function solicitudJson(url, opciones = {}, tiempoEsperaMs = PREDETERMINADO
 
 export async function comprobarSalud() {
   try {
-    const datos = await solicitudJson("./api/health", { method: "GET" }, 1800);
+    const datos = await solicitudJson("./api/health", { method: "GET" }, SALUD_TIEMPOESPERA_MS);
     return Boolean(datos?.ok);
   } catch {
     return false;
@@ -107,6 +108,21 @@ export function obtenerRemotoMetricas(inicio, fin, periodo = null, criterio = "p
   return solicitudJson(`./api/metrics?${params.toString()}`, { method: "GET" });
 }
 
+export function previsualizarFormulaGastoRemota(expression, variables) {
+  return solicitudJson("./api/expenses/formula/preview", {
+    method: "POST",
+    body: JSON.stringify({ expression, variables })
+  });
+}
+
+export function obtenerRemotoProyecciones(periodos, horizonte = 3) {
+  const params = new URLSearchParams({
+    periods: String(periodos),
+    horizon: String(horizonte)
+  });
+  return solicitudJson(`./api/finance/projections?${params.toString()}`, { method: "GET" });
+}
+
 export function cerrarSesion() {
   return solicitudJson("./api/auth/logout", { method: "POST", body: "{}" });
 }
@@ -151,5 +167,7 @@ export {
   restaurarRemotoRespaldo as restoreRemoteBackup,
   restablecerRemotoEstado as resetRemoteState,
   conciliarRemotoDiezmo as reconcileRemoteTithe,
-  obtenerRemotoMetricas as fetchRemoteMetrics
+  obtenerRemotoMetricas as fetchRemoteMetrics,
+  previsualizarFormulaGastoRemota as previewRemoteExpenseFormula,
+  obtenerRemotoProyecciones as fetchRemoteProjections
 };

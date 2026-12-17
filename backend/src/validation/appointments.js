@@ -29,6 +29,9 @@ function fechaPerteneceASerie(series, fechaISO) {
 
 export function validarCitas(payload, pacienteIds, citaSeriesIds) {
   const citaSeries = payload.seriesCitas || [];
+  const duracionPorServicio = new Map(
+    payload.servicios.map((servicio) => [servicio.id, servicio.duracionMin])
+  );
 // Validar citas y detectar superposiciones activas
 const activoPorFecha = new Map();
 for (const cita of payload.citas) {
@@ -80,7 +83,12 @@ for (const cita of payload.citas) {
   if (cita.nota !== undefined) verificarTexto(cita.nota, `Nota de cita ${cita.id}`);
 
   if (cita.estado !== "cancelada" && cita.estado !== "no_asistio") {
-    const intervaloFin = finMinimo !== null && finMinimo > inicioMinimo ? finMinimo : inicioMinimo + 60;
+    const duracionServicios = (cita.servicioIds || []).reduce(
+      (total, servicioIdentificador) => total + (duracionPorServicio.get(servicioIdentificador) || 60),
+      0
+    );
+    const intervaloFin =
+      finMinimo !== null && finMinimo > inicioMinimo ? finMinimo : inicioMinimo + (duracionServicios || 60);
     const lista = activoPorFecha.get(cita.fecha) || [];
     for (const prev of lista) {
       if (inicioMinimo < prev.end && prev.start < intervaloFin) {

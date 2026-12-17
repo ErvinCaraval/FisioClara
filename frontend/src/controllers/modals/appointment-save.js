@@ -6,6 +6,7 @@ import {
   obtenerCitaDuracion,
   obtenerCitaIntervalo,
   obtenerCitaServicioIds,
+  obtenerCitaSerieConflicts,
   obtenerFinHora,
   obtenerRecurrenteCitaDates,
   MAX_RECURRENTE_CITAS,
@@ -269,12 +270,26 @@ export async function guardarCita({
     return;
   }
 
-  const conflicts = dates.flatMap((citaFecha) =>
-    obtenerCitaConflicts(
-      estado.citas,
-      { fecha: citaFecha, inicio: inicio, servicioIds: servicioIds },
-      estado.servicios
-    ).map((conflictingCita) => ({ fecha: citaFecha, appointment: conflictingCita }))
+  const obtenerFechasMarcadas = (selector) =>
+    new Set(
+      [...(panel.querySelectorAll?.(`${selector} [data-cit-repeat-date]:checked`) || [])]
+        .map((entrada) => entrada.getAttribute?.("data-cit-repeat-date") || entrada.value)
+        .filter(Boolean)
+    );
+  const estadoScope = repeat ? panel.querySelector("#citRecStatusScope")?.value || "all" : "none";
+  const estadoSeleccionado = panel.querySelector("#citRecStatus")?.value || "programada";
+  const estadoFechasMarcadas = obtenerFechasMarcadas("#citRecStatusDates");
+  const estadoParaFecha = (citaFecha) =>
+    repeat &&
+    (estadoScope === "all" || (estadoScope === "selected" && estadoFechasMarcadas.has(citaFecha)))
+      ? estadoSeleccionado
+      : "programada";
+  const conflicts = obtenerCitaSerieConflicts(
+    estado.citas,
+    dates,
+    { fecha, inicio, servicioIds },
+    estado.servicios,
+    estadoParaFecha
   );
 
   if (conflicts.length) {
@@ -289,8 +304,20 @@ export async function guardarCita({
     return;
   }
 
+  const paymentScope = repeat ? panel.querySelector("#citRecPaymentScope")?.value || "first" : "all";
+  const paymentDatesMarked = obtenerFechasMarcadas("#citRecPaymentDates");
+  const paymentDates = !esPagado
+    ? []
+    : !repeat || paymentScope === "all"
+      ? dates
+      : paymentScope === "selected"
+        ? dates.filter((citaFecha) => paymentDatesMarked.has(citaFecha))
+        : paymentScope === "none"
+          ? []
+          : dates.slice(0, 1);
+  const paymentDateSet = new Set(paymentDates);
   const pagoFecha = esPagado ? panel.querySelector("#citFechaCobro").value : null;
-  if (esPagado && (!esValidoISOFecha(pagoFecha) || pagadoMonto === null || pagadoMonto <= 0)) {
+  if (paymentDates.length && (!esValidoISOFecha(pagoFecha) || pagadoMonto === null || pagadoMonto <= 0)) {
     toast("Indica una fecha real y un monto válido para el cobro");
     return;
   }
@@ -305,7 +332,7 @@ export async function guardarCita({
   }
 
   let periodoIdPago = null;
-  if (esPagado) {
+  if (paymentDates.length) {
     const contextoPeriodo = obtenerContextoPeriodo(estado);
     const periodo = asegurarPeriodoAbierto(estado, contextoPeriodo);
     if (!periodo) {
@@ -342,12 +369,12 @@ export async function guardarCita({
       fin: fin,
       lugar: lugar,
       valor: valor,
-      estado: "programada",
+      estado: estadoParaFecha(citaFecha),
       nota: note
     };
     estado.citas.push(cita);
 
-    if (indice === 0 && esPagado) {
+    if (paymentDateSet.has(citaFecha)) {
       estado.cobros.push({
         id: almacen.genId("cob"),
         citaId: cita.id,
@@ -366,14 +393,16 @@ export async function guardarCita({
     "Cita agendada",
     `${paciente.nombre}${dates.length > 1 ? ` (${dates.length} citas)` : ""}`,
     "—",
-    `${fecha} ${inicio}${esPagado ? " · Cobrada" : ""}`
+    `${fecha} ${inicio}${paymentDates.length ? ` · ${paymentDates.length} cobro(s)` : ""}`
   );
   almacen.saveState();
   cerrar();
   toast(
     dates.length > 1
-      ? `${dates.length} citas agendadas`
-      : esPagado
+      ? paymentDates.length
+        ? `${dates.length} citas agendadas; cobros registrados para ${paymentDates.length}`
+        : `${dates.length} citas agendadas`
+      : paymentDates.length
         ? "Cita agendada e ingreso sumado en Dinero"
         : "Cita agendada y visible en Ingresos por cobrar"
   );

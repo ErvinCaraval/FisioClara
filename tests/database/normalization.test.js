@@ -1317,7 +1317,10 @@ test("normalization migration preserves known legacy values and removes JSON col
        WHERE table_schema = current_schema() AND data_type IN ('json', 'jsonb')
        ORDER BY table_name, column_name`
     );
-    assert.deepEqual(jsonColumnas.rows, []);
+    assert.deepEqual(jsonColumnas.rows, [{
+      table_name: "otros_gastos",
+      column_name: "calculo_formula"
+    }]);
 
     const removedTables = await grupoConexiones.query(
       `SELECT to_regclass(format('%I.%I', current_schema(), table_name)) AS name

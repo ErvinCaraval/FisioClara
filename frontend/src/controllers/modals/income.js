@@ -157,8 +157,12 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
 
       panel.querySelectorAll("[data-medio]").forEach((b) => {
         b.addEventListener("click", () => {
-          panel.querySelectorAll("[data-medio]").forEach((x) => x.classList.remove("selected"));
+          panel.querySelectorAll("[data-medio]").forEach((x) => {
+            x.classList.remove("selected");
+            x.setAttribute("aria-pressed", "false");
+          });
           b.classList.add("selected");
+          b.setAttribute("aria-pressed", "true");
           seleccionadoMedio = b.getAttribute("data-medio");
         });
       });

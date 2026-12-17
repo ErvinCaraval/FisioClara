@@ -5,7 +5,8 @@
   "description": "Servidor HTTP y base de datos PostgreSQL para FisioClara.",
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=../.env.development src/server.js",
+    "start": "node --env-file-if-exists=../.env.development --env-file-if-exists=../.env.local src/server.js",
+    "start:neon": "HOST=127.0.0.1 node --env-file-if-exists=../.env.docker.development --env-file-if-exists=../.env.local src/server.js",
     "admin:setup-link": "node --env-file-if-exists=../.env.development scripts/create-admin-setup-link.js",
     "test": "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env.development --test ../tests/backend/*.test.js"
   },

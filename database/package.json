@@ -10,10 +10,16 @@
     "pretest": "npm run schema:generate",
     "test": "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env.development --test ../tests/database/*.test.js",
     "schema:generate": "bash scripts/verify-schema-docker.sh",
-    "schema:check": "bash scripts/verify-schema-docker.sh --check"
+    "schema:check": "bash scripts/verify-schema-docker.sh --check",
+    "neon:status": "neon --context-file .neon config status",
+    "neon:plan": "neon --context-file .neon config plan --config neon.ts",
+    "neon:deploy": "neon --context-file .neon config apply --config neon.ts"
   },
   "dependencies": {
     "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@neon/config": "^1.14.20"
   },
   "engines": {
     "node": ">=24.0.0"

@@ -8,6 +8,7 @@ import {
 } from "./migrations.js";
 import { obtenerActualHoraBogota, obtenerHoyISO } from "./periods.js";
 import { obtenerNavegadorAlmacenamiento } from "./storage.js";
+import { conciliarCitaSeries } from "../domain/appointments.js";
 
 export function crearAlmacen({
   storage: almacenamiento = obtenerNavegadorAlmacenamiento(),
@@ -343,6 +344,9 @@ export function crearAlmacen({
         estado.periodosFinancieros = estado.periodosFinancieros.filter(
           (periodo) => !idsEliminados.has(periodo.id)
         );
+        const citasEliminadas = new Set(resultado.deletedAppointmentIds || []);
+        estado.citas = estado.citas.filter((cita) => !citasEliminadas.has(cita.id));
+        if (citasEliminadas.size) conciliarCitaSeries(estado);
         estado.cobros = estado.cobros.filter((pago) => !idsEliminados.has(pago.periodoId));
         estado.otrosGastos = estado.otrosGastos.filter((gasto) => !idsEliminados.has(gasto.periodoId));
         const diezmo = estado.apartados.find(
@@ -374,26 +378,29 @@ export function crearAlmacen({
     });
   }
 
+  async function asegurarEstadoRemotoSincronizado() {
+    const actualEstado = JSON.stringify(estado);
+    if (actualEstado === ultimoSyncedEstado) return;
+    const estadoInstantanea = JSON.parse(actualEstado);
+    try {
+      const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
+      remotoRevision = synced.revision;
+    } catch (error) {
+      if (error.status !== 409 || error.data?.currentRevision === undefined) throw error;
+      const masReciente = await api.fetchRemoteState();
+      remotoRevision = masReciente.revision;
+      const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
+      remotoRevision = synced.revision;
+    }
+    ultimoSyncedEstado = actualEstado;
+  }
+
   async function obtenerMetricas(inicio, fin, periodo = null) {
     if (!servidorEnabled || typeof api.fetchRemoteMetrics !== "function") return null;
     const solicitud = metricasQueue.then(async () => {
       try {
         return await encolarRemotoOperacion(async () => {
-          const actualEstado = JSON.stringify(estado);
-          if (actualEstado !== ultimoSyncedEstado) {
-            const estadoInstantanea = JSON.parse(actualEstado);
-            try {
-              const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
-              remotoRevision = synced.revision;
-            } catch (error) {
-              if (error.status !== 409 || error.data?.currentRevision === undefined) throw error;
-              const masReciente = await api.fetchRemoteState();
-              remotoRevision = masReciente.revision;
-              const synced = await api.pushRemoteState(estadoInstantanea, remotoRevision);
-              remotoRevision = synced.revision;
-            }
-            ultimoSyncedEstado = actualEstado;
-          }
+          await asegurarEstadoRemotoSincronizado();
           const resultado = await api.fetchRemoteMetrics(inicio, fin, periodo);
           return resultado.metrics;
         });
@@ -408,6 +415,36 @@ export function crearAlmacen({
     });
     metricasQueue = solicitud.then(() => undefined, () => undefined);
     return solicitud;
+  }
+
+  async function obtenerProyecciones(periodos, horizonte = 3) {
+    if (!servidorEnabled || typeof api.fetchRemoteProjections !== "function") {
+      throw new Error("Las proyecciones requieren conexión con el backend.");
+    }
+    const solicitud = metricasQueue.then(async () => {
+      try {
+        return await encolarRemotoOperacion(async () => {
+          await asegurarEstadoRemotoSincronizado();
+          return api.fetchRemoteProjections(periodos, horizonte);
+        });
+      } catch (error) {
+        if (error.status && error.status >= 400 && error.status < 500) {
+          establecerSincronizacionEstado("error", error.message || "El servidor rechazó la consulta de proyecciones");
+        } else {
+          establecerSincronizacionEstado("offline", "Sin conexión · Proyecciones no disponibles");
+        }
+        throw error;
+      }
+    });
+    metricasQueue = solicitud.then(() => undefined, () => undefined);
+    return solicitud;
+  }
+
+  function previsualizarFormulaGasto(expression, variables) {
+    if (!servidorEnabled || typeof api.previewRemoteExpenseFormula !== "function") {
+      throw new Error("La vista previa de fórmulas requiere conexión con el backend.");
+    }
+    return encolarRemotoOperacion(() => api.previewRemoteExpenseFormula(expression, variables));
   }
 
   async function inicializarRemotoSincronizacion() {
@@ -552,6 +589,8 @@ export function crearAlmacen({
     subscribeSync: suscribirSincronizacion,
     initRemoteSync: inicializarRemotoSincronizacion,
     fetchMetrics: obtenerMetricas,
+    fetchProjections: obtenerProyecciones,
+    previewExpenseFormula: previsualizarFormulaGasto,
     retrySync: flushRemotoSincronizacion,
     reconcileTithe: conciliarDiezmoRemoto,
     deleteClosedPeriods: eliminarPeriodosCerrados,

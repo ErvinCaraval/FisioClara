@@ -1,11 +1,14 @@
 <div class="summary-page">
   {{#metricsUnavailable}}
-  <div class="callout callout-info" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
+  <div class="callout callout-warn" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
   {{/metricsUnavailable}}
+  <div class="summary-period-navigation">
+    {{{periodNavigation}}}
+  </div>
   <div class="summary-toolbar period-controls-panel">
     <div class="control-group period-options-control">
       <span class="control-group-label">Período del resumen</span>
-      <div class="period-options-row">
+      <div class="period-options-row responsive-period-options-row">
         <div class="carousel-shell" data-carousel>
           <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver períodos anteriores"></button>
           <div class="carousel-track" role="tablist" aria-label="Período financiero">
@@ -15,11 +18,7 @@
           </div>
           <button type="button" class="carousel-arrow" data-car-next aria-label="Ver períodos siguientes"></button>
         </div>
-        {{{periodCustomization}}}
       </div>
-    </div>
-    <div class="summary-period-controls">
-      {{{periodNavigation}}}
     </div>
   </div>
 

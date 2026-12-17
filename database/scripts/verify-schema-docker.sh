@@ -117,7 +117,9 @@ VALUES
   ('20261227_add_admin_user_approval'),
   ('20261228_add_admin_access_audit'),
   ('20261229_admin_bootstrap_and_role_management'),
-  ('20261230_admin_setup_link_consumer')
+  ('20261230_admin_setup_link_consumer'),
+  ('20261231_period_customization_lock'),
+  ('20270101_expense_formula_snapshots')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

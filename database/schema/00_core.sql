@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS application_settings (
   period_interval SMALLINT NOT NULL DEFAULT 1,
   period_anchor_date DATE,
   period_custom_start DATE,
-  period_custom_end DATE
+  period_custom_end DATE,
+  period_customization_lock TEXT
 );
 
 CREATE TABLE IF NOT EXISTS periodicidades (

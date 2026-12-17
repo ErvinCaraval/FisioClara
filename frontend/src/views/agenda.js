@@ -96,7 +96,6 @@ export function representarAgendaVista(modelo) {
       ...opcion,
       active: modelo.viewMode === opcion.id
     })),
-    periodCustomization: modelo.periodCustomization || "",
     statusFilters: modelo.statusFilters || [],
     hasStatusFilters: Boolean(modelo.statusFilters?.length),
     periodLabel: modelo.periodLabel || "",

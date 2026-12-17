@@ -26,6 +26,18 @@ El comando falla si `database/schema.sql` difiere del resultado generado por Pos
 
 GitHub Actions ejecuta esta comprobación en pull requests y en cambios a `main`.
 
+## Neon
+
+La política del proyecto se mantiene en `database/neon.ts` y el contexto local en `database/.neon`. Usa estos comandos desde la raíz; `neon:deploy` aplica la política al branch seleccionado y no ejecuta migraciones SQL:
+
+```sh
+npm --prefix database run neon:status
+npm --prefix database run neon:plan
+npm --prefix database run neon:deploy
+```
+
+El backend aplica las migraciones pendientes al iniciar. Para Neon, configura `DATABASE_URL_UNPOOLED` con la conexión directa; prueba cada migración en una rama derivada de producción antes de desplegarla en el branch de producción.
+
 ## Crear una migración
 
 No modifiques migraciones que ya hayan sido aplicadas. Crea un archivo nuevo con el siguiente formato:
@@ -42,3 +54,9 @@ Después de crear la migración:
 2. Revisa el cambio generado en `database/schema.sql`.
 3. Ejecuta `npm --prefix database test`.
 4. Confirma que `npm --prefix database run schema:check` termina correctamente.
+
+## Fórmulas de gastos y proyecciones
+
+Los gastos calculados con fórmula guardan una instantánea versionada (`calculo_formula`) junto al importe. El backend acepta suma, resta, multiplicación, división, paréntesis y `porcentaje(base, tasa)`, y vuelve a comprobar que el resultado redondeado a pesos coincide con el importe antes de persistirlo; no se ejecuta código de usuario. La columna JSONB es opcional, por lo que los gastos manuales existentes no requieren cambios.
+
+Las proyecciones se calculan bajo demanda mediante regresión lineal supervisada sobre ingresos y gastos diarios de los períodos cerrados del usuario autenticado. No se persisten entrenamientos ni se envían datos financieros a servicios externos; la respuesta incluye la cantidad de períodos usada, intervalos orientativos y un nivel de confianza para contextualizar la estimación.

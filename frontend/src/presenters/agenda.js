@@ -4,7 +4,6 @@ import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
 import { obtenerCitaServicioIds, obtenerServicioPrecio } from "../domain/appointments.js";
 import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
 import { formatearDiaHeading } from "./summary.js";
-import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 
 const ESTADO_FILTRAR_OPCIONES = [
   { id: "todas", label: "Todas" },
@@ -92,7 +91,6 @@ export function crearAgendaModelo(estado, { tab: pestana, viewMode: vistaModo, s
     statusFilter: estadoFiltrar,
     statusFilters: ESTADO_FILTRAR_OPCIONES.map((opt) => ({ ...opt, active: opt.id === estadoFiltrar })),
     periodOptions: PERIODO_OPCIONES,
-    periodCustomization: representarPersonalizacionPeriodo(periodoConfiguracion),
     viewMode: activoModo,
     periodLabel: seleccionadoPeriodoOpcion?.label || "",
     periodConfig: periodoConfiguracion,

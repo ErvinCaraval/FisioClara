@@ -41,9 +41,13 @@
   }
 
   body.printing-history-report .history-overview {
+    display: block !important;
+    margin-bottom: 16px;
+  }
+
+  body.printing-history-report .history-overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px !important;
-    margin-bottom: 16px;
   }
 
   body.printing-history-report .history-overview-card {

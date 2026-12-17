@@ -1,7 +1,6 @@
 import { PERIODO_CONTEXTO_LABELS } from "../config/constants.js";
 import { formatearFechaCorto } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
-import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 
 export function representarResumenVista({
@@ -35,7 +34,6 @@ export function representarResumenVista({
   return representarPlantilla("summary", {
     metricsUnavailable: metricasUnavailable,
     periodOptions: periodoOpciones.map((opcion) => ({ ...opcion, active: configuracion.opcion === opcion.id })),
-    periodCustomization: representarPersonalizacionPeriodo(configuracion),
     periodNavigation: representarNavegacionPeriodo(
       rango,
       configuracion,

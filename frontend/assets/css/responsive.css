@@ -15,21 +15,43 @@
 
   .bottom-nav {
     display: flex;
-    top: 76px;
-    right: 0;
+    top: 84px;
+    right: auto;
     bottom: auto;
-    left: 0;
+    left: 50%;
+    width: min(calc(100% - 32px), 900px);
     height: 56px;
-    padding: 0 clamp(24px, 4vw, 64px);
-    border-top: 0;
-    border-bottom: 1px solid var(--border);
+    padding: 5px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    background: var(--bg-subtle);
+    box-shadow: 0 8px 24px rgba(23, 40, 36, 0.08);
     justify-content: center;
+    gap: 6px;
+    transform: translateX(-50%);
   }
 
   .nav-item {
-    flex: 0 1 190px;
-    height: 100%;
-    min-height: 44px;
+    flex: 1 1 190px;
+    max-width: 190px;
+    height: 44px;
+    min-height: 0;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg-card);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .nav-item:hover:not(.active) {
+    border-color: var(--border-strong);
+    background: var(--bg-subtle);
+  }
+
+  .nav-item.active {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+    box-shadow: 0 2px 8px rgba(11, 116, 104, 0.1);
   }
 
   .app-main {
@@ -39,26 +61,77 @@
     padding-bottom: 40px;
   }
 
+  .summary-page {
+    gap: var(--space-5);
+  }
+
   .agenda-page,
   .money-page {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: var(--space-5);
     min-width: 0;
   }
 
-  .agenda-page > .seg-tabs,
-  .money-page > .seg-tabs {
-    align-self: center;
-    width: min(100%, 760px);
+  .agenda-section,
+  .money-section {
+    gap: var(--space-5);
+  }
+
+  .agenda-page > .agenda-tabs {
+    align-self: flex-start;
+    width: min(100%, 720px);
+  }
+
+  .money-page > .money-navigation-row {
+    align-self: stretch;
+    width: 100%;
   }
 
   .income-period-controls,
   .money-period-controls {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr);
+    align-items: center;
+    gap: 14px 18px;
+  }
+
+  .income-period-controls > .control-group.period-options-control,
+  .money-period-controls > .control-group.period-options-control {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .responsive-period-options-row > .carousel-shell {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .summary-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .summary-toolbar > .control-group.period-options-control {
+    grid-column: 1 / -1;
+  }
+
+  .income-period-controls > .period-navigation-shell,
+  .money-period-controls > .period-navigation-shell {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(100%, 520px);
+  }
+
+  .income-period-controls > .period-close-button,
+  .income-period-controls > .period-close-status,
+  .money-period-controls > .period-close-button,
+  .money-period-controls > .period-close-status {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    width: min(100%, 360px);
+    min-height: 46px;
   }
 
   .ind-grid {
@@ -91,18 +164,17 @@
   }
 
   .bottom-nav {
-    top: 82px;
+    top: 90px;
     height: 64px;
+    padding-top: 7px;
+    padding-bottom: 7px;
   }
 
   .nav-item {
     height: 48px;
-    margin: 8px 5px;
-    border-radius: 14px;
-    transition: background 0.15s ease, color 0.15s ease;
   }
 
-  .nav-item:hover {
+  .nav-item:hover:not(.active) {
     background: var(--bg-subtle);
   }
 
@@ -133,7 +205,7 @@
   .money-section {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: var(--space-5);
     min-width: 0;
   }
 
@@ -164,8 +236,8 @@
   .income-period-controls,
   .money-period-controls {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
+    grid-template-columns: minmax(0, 1.2fr) minmax(240px, 0.8fr);
+    align-items: center;
     gap: 18px;
   }
 
@@ -174,18 +246,38 @@
     width: 100%;
   }
 
-  .income-period-controls > .period-navigation,
-  .money-period-controls > .period-navigation {
-    max-width: 460px;
+  .income-period-controls > .control-group.period-options-control,
+  .money-period-controls > .control-group.period-options-control {
+    grid-column: 1 / -1;
+  }
+
+  .income-period-controls > .period-navigation-shell,
+  .money-period-controls > .period-navigation-shell {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(100%, 520px);
+  }
+
+  .income-period-controls > .period-close-button,
+  .income-period-controls > .period-close-status,
+  .money-period-controls > .period-close-button,
+  .money-period-controls > .period-close-status {
+    grid-column: 2;
+    grid-row: 2;
     justify-self: end;
+    width: min(100%, 360px);
   }
 
   .income-overview {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-column: 1 / -1;
     align-items: stretch;
     gap: 18px;
+  }
+
+  .income-total-card {
+    width: min(100%, 720px);
   }
 
   .income-overview > * {
@@ -271,12 +363,15 @@
     grid-column: 1 / -1;
   }
 
-  .money-summary > .ind-grid {
+  .money-summary > .analysis-details {
     grid-column: 1 / -1;
+  }
+
+  .money-summary .analysis-details .ind-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .money-summary > .ind-grid .span-2 {
+  .money-summary .analysis-details .ind-grid .span-2 {
     grid-column: 1 / -1;
   }
 
@@ -326,7 +421,7 @@
   .summary-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    gap: var(--space-5);
     width: 100%;
     min-width: 0;
   }
@@ -339,12 +434,12 @@
   }
 
   .summary-toolbar {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.8fr);
-    gap: 22px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .summary-period-controls .period-navigation {
-    width: min(100%, 460px);
+  .summary-toolbar > .control-group.period-options-control {
+    grid-column: 1 / -1;
   }
 
   .summary-stats {
@@ -498,15 +593,24 @@
   .bottom-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    height: calc(72px + env(safe-area-inset-bottom));
-    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
-    box-shadow: 0 -10px 28px rgba(23, 40, 36, 0.08);
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 12px;
+    height: 72px;
+    padding: 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    background: var(--bg-subtle);
+    box-shadow: 0 8px 24px rgba(23, 40, 36, 0.1);
   }
 
   .nav-item {
     min-width: 0;
     min-height: 54px;
-    margin: 3px 4px;
+    margin: 0 3px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg-card);
     flex-direction: column;
     gap: 4px;
     padding: 5px 2px;
@@ -522,6 +626,9 @@
 
   .nav-item.active {
     color: var(--primary);
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+    box-shadow: 0 2px 8px rgba(11, 116, 104, 0.1);
   }
 
   .nav-item span {
@@ -629,8 +736,10 @@
   .agenda-tabs,
   .money-tabs {
     display: grid;
+    width: 100%;
     overflow: visible;
-    gap: 3px;
+    align-self: stretch;
+    gap: 4px;
   }
 
   .agenda-tabs {
@@ -638,22 +747,33 @@
   }
 
   .money-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .agenda-tabs .seg-tab,
   .money-tabs .seg-tab {
     min-width: 0;
     flex: 1;
-    padding: 8px 4px;
-    font-size: 12px;
+    min-height: 48px;
+    padding: 7px 3px;
+    font-size: clamp(11.5px, 3.2vw, 13px);
+    line-height: 1.15;
     white-space: normal;
   }
 
-  .summary-period-controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 7px;
+  .agenda-tabs .seg-tab {
+    gap: 5px;
+  }
+
+  .agenda-tabs .seg-tab span {
+    min-width: 20px;
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  .agenda-page .view-eyebrow,
+  .money-page .view-eyebrow {
+    display: none;
   }
 
   .summary-stats {
@@ -695,12 +815,12 @@
 
   .agenda-page,
   .money-page {
-    gap: 20px;
+    gap: var(--space-4);
   }
 
   .agenda-section,
   .money-section {
-    gap: 18px;
+    gap: var(--space-4);
   }
 
   .tx-row {
@@ -730,11 +850,68 @@
 
   .agenda-appointments-toolbar {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 12px;
   }
 
   .period-controls-panel {
     padding: 12px;
+  }
+
+  .income-period-controls,
+  .money-period-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .income-period-controls > .control-group,
+  .money-period-controls > .control-group,
+  .income-period-controls > .period-navigation-shell,
+  .money-period-controls > .period-navigation-shell,
+  .income-period-controls > .period-close-button,
+  .income-period-controls > .period-close-status,
+  .money-period-controls > .period-close-button,
+  .money-period-controls > .period-close-status {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+  }
+
+  .income-period-controls > .period-close-button,
+  .money-period-controls > .period-close-button {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .money-navigation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .money-navigation-row .money-tabs {
+    width: 100%;
+    max-width: none;
+  }
+
+  .money-period-settings {
+    justify-content: stretch;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .money-period-settings .period-customize,
+  .money-period-settings .period-customize-trigger {
+    width: 100%;
+  }
+
+  .money-period-settings .period-customize-trigger {
+    min-height: 46px;
+  }
+
+  .expense-frequency-filter .carousel-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .appointments-heading .view-section-heading {
@@ -774,6 +951,10 @@
     grid-column: 1 / -1;
   }
 
+  .money-report-actions .btn-sm:first-child {
+    grid-column: auto;
+  }
+
   .expense-schedule-row {
     flex-direction: column;
   }
@@ -800,7 +981,8 @@
     justify-content: flex-start;
   }
 
-  .service-grid {
+  .service-grid,
+  .people-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -880,14 +1062,6 @@
   .empty-state {
     min-height: 104px;
     padding: 16px;
-  }
-
-  .income-guidance {
-    flex-wrap: wrap;
-  }
-
-  .income-guidance > span:nth-child(2) {
-    flex-basis: calc(100% - 42px);
   }
 
   .seg-tab {
@@ -1048,7 +1222,7 @@
   }
 
   .money-tabs .seg-tab {
-    font-size: 11.5px;
+    font-size: clamp(11.5px, 3.2vw, 12.5px);
   }
 
   .hero-card {

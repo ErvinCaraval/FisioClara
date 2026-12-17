@@ -24,14 +24,15 @@ export async function escribirGastos(cliente, estado, categoriaIdentificadorFor)
     await cliente.query(
       `INSERT INTO otros_gastos
          (id, sort_order, periodo_id, categoria_id, frecuencia, fecha_ocurrencia, fecha_pago,
-          estado_pago, valor, nota, gasto_recurrente_id, fecha_programada)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          estado_pago, valor, nota, gasto_recurrente_id, fecha_programada, calculo_formula)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         alternativoIdentificador(gasto, "otro_gasto", indice), indice, gasto.periodoId || null, categoriaIdentificador,
         gasto.frecuencia || "Ocasional", optionalFecha(gasto.fechaOcurrencia || gasto.fecha),
         pagadoEstado === "pendiente" ? null : optionalFecha(gasto.fechaPago || gasto.fecha),
         pagadoEstado, Math.round(Number(gasto.valor) || 0), gasto.nota || "",
-        gasto.recurrenteId || null, optionalFecha(gasto.fechaProgramada)
+        gasto.recurrenteId || null, optionalFecha(gasto.fechaProgramada),
+        gasto.calculoFormula ? JSON.stringify(gasto.calculoFormula) : null
       ]
     );
   }

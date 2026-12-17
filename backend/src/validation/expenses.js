@@ -5,6 +5,7 @@ import {
   verificarImporte,
   esValidoISOFecha
 } from "./primitives.js";
+import { evaluarFormulaGasto } from "../finance/expense-formula.js";
 
 const FRECUENCIAS_GASTO = new Set([
   "Diario", "Semanal", "Quincenal", "Mensual", "Trimestral",
@@ -92,7 +93,8 @@ export function validarGastos(payload) {
       gasto,
       new Set([
         "id", "frecuencia", "categoria", "tipo", "fecha", "fechaOcurrencia",
-        "fechaPago", "estadoPago", "valor", "nota", "recurrenteId", "fechaProgramada", "periodoId"
+        "fechaPago", "estadoPago", "valor", "nota", "recurrenteId", "fechaProgramada", "periodoId",
+        "calculoFormula"
       ]),
       "gastos registrados"
     );
@@ -107,6 +109,30 @@ export function validarGastos(payload) {
     if (gasto.tipo !== undefined) verificar(TIPOS_GASTO.has(gasto.tipo), `Tipo inválido en gasto ${gasto.id || ""}.`);
     verificar(esValidoISOFecha(gasto.fecha), "Fecha inválida en gasto registrado.");
     verificarImporte(gasto.valor, "El valor del gasto", { minimo: 1 });
+    if (gasto.calculoFormula !== undefined) {
+      verificarSoloKeys(
+        gasto.calculoFormula,
+        new Set(["version", "expression", "variables"]),
+        `fórmula del gasto ${gasto.id || ""}`
+      );
+      verificar(
+        gasto.calculoFormula.version === 1,
+        `La versión de la fórmula del gasto ${gasto.id || ""} no es compatible.`
+      );
+      let valorCalculado = null;
+      try {
+        valorCalculado = evaluarFormulaGasto(
+          gasto.calculoFormula.expression,
+          gasto.calculoFormula.variables
+        );
+      } catch (error) {
+        verificar(false, `La fórmula del gasto ${gasto.id || ""} no es válida: ${error.message}`);
+      }
+      verificar(
+        valorCalculado === gasto.valor,
+        `El valor del gasto ${gasto.id || ""} no coincide con su fórmula.`
+      );
+    }
     if (gasto.nota !== undefined) verificarTexto(gasto.nota, `Nota del gasto ${gasto.id || ""}`);
     if (gasto.recurrenteId !== undefined || gasto.fechaProgramada !== undefined) {
       verificar(

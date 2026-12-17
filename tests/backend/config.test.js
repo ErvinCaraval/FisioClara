@@ -4,8 +4,10 @@ import { cargarConfiguracion } from "../../backend/src/config.js";
 
 test("migration database URL defaults to the runtime URL and can be configured separately", () => {
   const original = process.env.DATABASE_MIGRATIONS_URL;
+  const originalUnpooled = process.env.DATABASE_URL_UNPOOLED;
   try {
     delete process.env.DATABASE_MIGRATIONS_URL;
+    delete process.env.DATABASE_URL_UNPOOLED;
     assert.equal(
       cargarConfiguracion({ databaseUrl: "postgres://runtime" }).migrationDatabaseUrl,
       "postgres://runtime"
@@ -24,6 +26,30 @@ test("migration database URL defaults to the runtime URL and can be configured s
   } finally {
     if (original === undefined) delete process.env.DATABASE_MIGRATIONS_URL;
     else process.env.DATABASE_MIGRATIONS_URL = original;
+    if (originalUnpooled === undefined) delete process.env.DATABASE_URL_UNPOOLED;
+    else process.env.DATABASE_URL_UNPOOLED = originalUnpooled;
+  }
+});
+
+test("Neon unpooled URL is preferred for migrations when no explicit override is set", () => {
+  const originalMigrationsUrl = process.env.DATABASE_MIGRATIONS_URL;
+  const originalUnpooled = process.env.DATABASE_URL_UNPOOLED;
+  try {
+    delete process.env.DATABASE_MIGRATIONS_URL;
+    process.env.DATABASE_URL_UNPOOLED = "postgres://neon-direct";
+    assert.equal(cargarConfiguracion().migrationDatabaseUrl, "postgres://neon-direct");
+    assert.equal(
+      cargarConfiguracion({ databaseUrl: "postgres://explicit-runtime" }).migrationDatabaseUrl,
+      "postgres://explicit-runtime"
+    );
+
+    process.env.DATABASE_MIGRATIONS_URL = "postgres://explicit-migrations";
+    assert.equal(cargarConfiguracion().migrationDatabaseUrl, "postgres://explicit-migrations");
+  } finally {
+    if (originalMigrationsUrl === undefined) delete process.env.DATABASE_MIGRATIONS_URL;
+    else process.env.DATABASE_MIGRATIONS_URL = originalMigrationsUrl;
+    if (originalUnpooled === undefined) delete process.env.DATABASE_URL_UNPOOLED;
+    else process.env.DATABASE_URL_UNPOOLED = originalUnpooled;
   }
 });
 test("Google authentication allows an optional initial administrator email", () => {

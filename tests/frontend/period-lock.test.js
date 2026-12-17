@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { bloquearPersonalizacionPeriodo, desbloquearPersonalizacionPeriodo } from "../../frontend/src/core/financial-periods.js";
+import { vincularConfiguracionPeriodo } from "../../frontend/src/core/period-config.js";
+import { normalizarEstado } from "../../frontend/src/core/migrations.js";
+import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
+import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
+import { crearResumenModelo } from "../../frontend/src/presenters/summary.js";
+import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
+import { representarMoneyVista } from "../../frontend/src/views/money.js";
+import { representarResumenVista } from "../../frontend/src/views/summary.js";
+import { cargarTemplates } from "../../frontend/src/core/templates.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend");
+globalThis.document = { baseURI: "http://localhost/" };
+globalThis.fetch = async (url) => {
+  const parsedUrl = new URL(url);
+  if (parsedUrl.pathname === "/templates/modals/manifest.json") {
+    const manifestPath = path.join(ROOT, "templates/modals/manifest.json");
+    const content = await fs.readFile(manifestPath, "utf8");
+    return { ok: true, status: 200, json: async () => JSON.parse(content) };
+  }
+  const [, group, relativePath] = parsedUrl.pathname.match(/^\/templates\/(views|modals|icons)\/(.+)$/) || [];
+  const filePath = path.join(ROOT, "templates", group || "views", relativePath || "");
+  const content = await fs.readFile(filePath, "utf8");
+  return { ok: true, status: 200, text: async () => content };
+};
+
+test.before(async () => {
+  await cargarTemplates();
+});
+
+test("period personalization lock is released only by closing its matching period", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-16");
+  const configuracion = estado.config.selectorGlobal;
+  configuracion.modoPeriodo = "rango";
+  configuracion.customStart = "2026-12-10";
+  configuracion.customEnd = "2027-01-10";
+  configuracion.fechaReferencia = configuracion.customStart;
+
+  const periodoBloqueado = bloquearPersonalizacionPeriodo(estado, configuracion);
+  assert.equal(periodoBloqueado, "period_2026-12-10_2027-01-10");
+  assert.equal(estado.config.periodCustomizationLock, periodoBloqueado);
+  assert.equal(desbloquearPersonalizacionPeriodo(estado, "period_2026-12-11_2027-01-11"), false);
+  assert.equal(estado.config.periodCustomizationLock, periodoBloqueado);
+  assert.equal(desbloquearPersonalizacionPeriodo(estado, periodoBloqueado), true);
+  assert.equal(estado.config.periodCustomizationLock, null);
+});
+
+test("locked period customization is available only in the shared Money navigation", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-16");
+  estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
+
+  const resumen = representarResumenVista(crearResumenModelo(estado));
+  const agendaModelo = crearAgendaModelo(estado, {
+    tab: "citas",
+    viewMode: "1m",
+    selectedDate: "2026-12-16"
+  });
+  const agenda = representarAgendaVista(agendaModelo);
+  const dineroModelo = crearMoneyModelo(estado, {
+    tab: "ingresos",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  });
+  const dinero = representarMoneyVista(dineroModelo);
+
+  assert.doesNotMatch(resumen, /data-period-customize/);
+  assert.doesNotMatch(agenda, /data-period-customize/);
+  assert.equal([...dinero.matchAll(/data-period-customize/g)].length, 1);
+  assert.match(dinero, /data-period-customize[^>]*disabled/);
+  for (const html of [resumen, agenda, dinero]) {
+    assert.doesNotMatch(html, /Personalización pausada hasta cerrar el período/);
+  }
+});
+
+test("period customization handler refuses to open while the lock is active", () => {
+  const listeners = new Map();
+  let modalOpens = 0;
+  const trigger = {
+    disabled: false,
+    addEventListener: (event, callback) => listeners.set(`trigger-${event}`, callback),
+    setAttribute() {}
+  };
+  const panel = {
+    open: false,
+    showModal: () => { modalOpens += 1; },
+    addEventListener() {}
+  };
+  const modo = { value: "calendario", addEventListener() {} };
+  const rangeStart = { hidden: false };
+  const rangeEnd = { hidden: false };
+  const guardar = { addEventListener: (event, callback) => listeners.set(`save-${event}`, callback) };
+  const elementos = new Map([
+    ["[data-period-customize]", trigger],
+    ["[data-period-config-panel]", panel],
+    ["[data-period-mode]", modo],
+    ["[data-period-anchored-fields]", rangeStart],
+    ["[data-period-range-fields]", rangeEnd],
+    ["[data-period-apply]", guardar]
+  ]);
+  const container = {
+    querySelector: (selector) => elementos.get(selector) || null,
+    querySelectorAll: () => []
+  };
+
+  vincularConfiguracionPeriodo(container, {}, {
+    locked: true,
+    guardar() {},
+    representar() {}
+  });
+  listeners.get("trigger-click")();
+
+  assert.equal(trigger.disabled, true);
+  assert.equal(modalOpens, 0);
+});

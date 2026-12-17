@@ -4,7 +4,7 @@
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
   {{#appointmentContext}}
-  <div class="callout callout-info callout-row">
+  <div class="income-appointment-context">
     <span><strong>{{patientName}}</strong> · {{date}} {{start}}</span>
     <button type="button" class="link-btn link-btn-compact" id="btnVerCitaOrigen">Ver cita →</button>
   </div>
@@ -17,7 +17,7 @@
   {{/periodClosed}}
   {{^periodClosed}}
   {{^isEdit}}
-  <div class="callout callout-info">Se guardará en el período financiero {{periodLabel}}.</div>
+  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
   {{/isEdit}}
   {{/periodClosed}}
   <div class="form-grid-2">
@@ -32,9 +32,9 @@
   </div>
   <div class="field-group">
     <span class="field-label">Tipo de pago</span>
-    <div class="chip-select">
+    <div class="chip-select" role="group" aria-label="Tipo de pago">
       {{#methods}}
-      <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-medio="{{name}}">{{name}}</button>
+      <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
       {{/methods}}
     </div>
   </div>
@@ -73,7 +73,7 @@
   <div class="callout callout-warn">
     Se registra un movimiento negativo vinculado a <strong>{{payer}}</strong>. Disponible para devolver: <strong>{{maxRefundFormatted}}</strong>.
   </div>
-  <div class="callout callout-info">La devolución se guardará en el período financiero {{periodLabel}}.</div>
+  <p class="field-help">La devolución se guardará en el período financiero {{periodLabel}}.</p>
   <div class="field-group">
     <label class="field-label" for="devFecha">Fecha real de devolución</label>
     <input type="date" id="devFecha" class="input-box" value="{{defaultDate}}" />

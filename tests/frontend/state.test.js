@@ -29,6 +29,19 @@ test("legacy active period customization migrates into its frequency-specific se
   });
 });
 
+test("local state normalization preserves a formula snapshot on an expense", () => {
+  const formula = {
+    version: 1,
+    expression: "cantidad * precio",
+    variables: { cantidad: 2, precio: 15000 }
+  };
+  const { state } = normalizarEstado({
+    otrosGastos: [{ id: "expense-formula", calculoFormula: formula }]
+  }, "2026-12-10");
+
+  assert.deepEqual(state.otrosGastos[0].calculoFormula, formula);
+});
+
 test("authenticated users keep browser state under separate local storage keys", () => {
   const values = new Map();
   const storage = {
@@ -313,6 +326,42 @@ test("metrics failures remain visible to callers instead of silently returning f
   assert.equal(almacen.getSyncInfo().status, "offline");
 });
 
+test("projection queries sync the user's latest state and formula previews stay server-validated", async () => {
+  let revision = 1;
+  let stateSent = null;
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-05",
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({ revision, isEmpty: true, state: {} }),
+      pushRemoteState: async (state) => {
+        stateSent = state;
+        revision += 1;
+        return { revision };
+      },
+      fetchRemoteProjections: async (periods, horizon) => ({ periods, horizon }),
+      previewRemoteExpenseFormula: async () => ({ amount: 30000 })
+    }
+  });
+  await almacen.initRemoteSync();
+  almacen.update((state) => state.periodosFinancieros.push({
+    id: "period-1",
+    inicio: "2026-01-01",
+    fin: "2026-01-31",
+    estado: "cerrado"
+  }));
+
+  const projections = await almacen.fetchProjections(1, 2);
+  const preview = await almacen.previewExpenseFormula("cantidad * precio", {
+    cantidad: 3,
+    precio: 10000
+  });
+
+  assert.equal(stateSent.periodosFinancieros[0].id, "period-1");
+  assert.deepEqual(projections, { periods: 1, horizon: 2 });
+  assert.deepEqual(preview, { amount: 30000 });
+});
+
 test("remote state writes from saves and metric requests are serialized", async () => {
   let revision = 0;
   let concurrentWrites = 0;
@@ -455,8 +504,15 @@ test("closed-period deletion persists the confirmed server state locally", async
         );
         remoto.cobros = remoto.cobros.filter((pago) => !ids.includes(pago.periodoId));
         remoto.otrosGastos = remoto.otrosGastos.filter((gasto) => !ids.includes(gasto.periodoId));
+        remoto.citas = remoto.citas.filter((cita) => cita.id !== "cit-pending");
         revision += 1;
-        return { revision, state: structuredClone(remoto), deletedPeriodIds: ids };
+        return {
+          revision,
+          state: structuredClone(remoto),
+          deletedPeriodIds: ids,
+          deletedAppointmentCount: 1,
+          deletedAppointmentIds: ["cit-pending"]
+        };
       }
     }
   });
@@ -481,14 +537,24 @@ test("closed-period deletion persists the confirmed server state locally", async
       fecha: "2026-01-06",
       valor: 100
     });
+    estado.citas.push({
+      id: "cit-pending",
+      pacienteId: "pacient-1",
+      fecha: "2026-01-15",
+      inicio: "09:00",
+      valor: 100,
+      estado: "programada"
+    });
   });
   await almacen.retrySync();
   const resultado = await almacen.deleteClosedPeriods([periodId]);
 
   assert.deepEqual(resultado.deletedPeriodIds, [periodId]);
+  assert.equal(resultado.deletedAppointmentCount, 1);
   assert.deepEqual(almacen.getState().periodosFinancieros, []);
   assert.deepEqual(almacen.getState().cobros, []);
   assert.deepEqual(almacen.getState().otrosGastos, []);
+  assert.deepEqual(almacen.getState().citas, []);
   assert.deepEqual(JSON.parse(serializado).periodosFinancieros, []);
   assert.equal(almacen.getSyncInfo().revision, revision);
 });

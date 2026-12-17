@@ -11,57 +11,81 @@
     <div>
       <span class="view-eyebrow">PERÍODOS CERRADOS</span>
       <h3>Historial de movimientos</h3>
-      <p>Consulta movimientos, saldos, diezmo y aportes a reglas automáticas por período. Descarga cada período o todo el historial en PDF y Excel.</p>
+      <p>Consulta los resultados y movimientos archivados, y descarga reportes por período o el historial completo.</p>
     </div>
     {{/adminReadOnly}}
   </section>
   {{#hasPeriods}}
   {{^adminReadOnly}}
-  <div class="callout callout-info">Los períodos cerrados están protegidos. Puedes eliminar uno o todo el historial; la operación elimina sus cobros y gastos asignados, pero conserva y desvincula los aportes a reglas automáticas.</div>
   <section class="history-export-panel" aria-label="Descargar historial completo">
     <div class="history-export-copy">
       <span class="view-eyebrow">DESCARGAS</span>
-      <strong>Guarda una copia de tu historial</strong>
-      <p>Incluye los resúmenes, gráficos y movimientos archivados.</p>
+      <strong>Historial completo</strong>
+      <p>Exporta todos los períodos cerrados y sus movimientos.</p>
     </div>
-    <div class="history-actions" role="group" aria-label="Formatos del historial completo">
-      <button type="button" class="btn-sm btn-soft" data-history-print="all">Guardar historial completo como PDF</button>
-      <button type="button" class="btn-sm btn-primary" data-history-export-xlsx="all">Descargar historial completo en Excel</button>
-      <button type="button" class="btn-sm btn-danger-soft" data-history-delete-all>Eliminar todos los períodos</button>
+    <div class="history-actions" role="group" aria-label="Acciones para el historial completo">
+      <button type="button" class="btn-sm btn-soft history-export-button" data-history-print="all" aria-label="Guardar historial completo como PDF">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v5h5M4 8v13h3M10 13h5M10 17h5"></path></svg>
+        <span>Guardar PDF</span>
+      </button>
+      <button type="button" class="btn-sm btn-primary history-export-button" data-history-export-xlsx="all" aria-label="Descargar historial completo en Excel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"></path><path d="m9 8 6 8m0-8-6 8M8 3v18"></path></svg>
+        <span>Descargar Excel</span>
+      </button>
+      <button type="button" class="btn-sm btn-danger-soft history-export-button" data-history-delete-all aria-label="Eliminar todos los períodos del historial">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"></path></svg>
+        <span>Eliminar historial</span>
+      </button>
     </div>
-    <p class="history-export-hint">Para el PDF, selecciona «Guardar como PDF» en el diálogo de impresión.</p>
+    <p class="history-export-hint">Para crear el PDF, selecciona «Guardar como PDF» en el diálogo de impresión.</p>
   </section>
   {{/adminReadOnly}}
   <section class="history-overview" aria-label="Resumen de períodos cerrados">
-    <article class="card history-overview-card">
-      <span>Períodos guardados</span>
-      <strong>{{closedPeriodCount}}</strong>
-      <small>{{movementSummaryLabel}}</small>
-    </article>
-    <article class="card history-overview-card">
-      <span>Ingresos netos</span>
-      <strong class="val-primary num">{{incomeTotal}}</strong>
-      <small>Brutos {{grossIncomeTotal}} · devoluciones {{refundTotal}}</small>
-    </article>
-    <article class="card history-overview-card">
-      <span>Gastos pagados</span>
-      <strong class="val-rose num">{{expensesTotal}}</strong>
-      <small>En períodos cerrados</small>
-    </article>
-    <article class="card history-overview-card">
-      <span>Saldo después del diezmo</span>
-      <strong class="num">{{netAfterTitheTotal}}</strong>
-      <small>Ingresos netos menos gastos y diezmo registrado</small>
-    </article>
-    <article class="card history-overview-card">
-      <span>Diezmo pendiente de entregar</span>
-      <strong class="num val-rose">{{tithePendingTotal}}</strong>
-      <small>Deducciones registradas menos entregas</small>
-    </article>
+    <div class="history-section-heading">
+      <div>
+        <span class="view-eyebrow">CONSOLIDADO</span>
+        <h4>Resumen acumulado</h4>
+      </div>
+    </div>
+    <div class="history-overview-grid">
+      <article class="card history-overview-card">
+        <span>Períodos guardados</span>
+        <strong>{{closedPeriodCount}}</strong>
+        <small>{{movementSummaryLabel}}</small>
+      </article>
+      <article class="card history-overview-card">
+        <span>Ingresos netos</span>
+        <strong class="val-primary num">{{incomeTotal}}</strong>
+        <small>Brutos {{grossIncomeTotal}} · devoluciones {{refundTotal}}</small>
+      </article>
+      <article class="card history-overview-card">
+        <span>Gastos pagados</span>
+        <strong class="val-rose num">{{expensesTotal}}</strong>
+        <small>En períodos cerrados</small>
+      </article>
+      <article class="card history-overview-card">
+        <span>Saldo después del diezmo</span>
+        <strong class="num">{{netAfterTitheTotal}}</strong>
+        <small>Ingresos netos menos gastos y diezmo registrado</small>
+      </article>
+      <article class="card history-overview-card">
+        <span>Diezmo pendiente de entregar</span>
+        <strong class="num val-rose">{{tithePendingTotal}}</strong>
+        <small>Deducciones registradas menos entregas</small>
+      </article>
+    </div>
   </section>
-  <section class="history-period-list" aria-label="Historial de períodos financieros">
-    {{#periods}}
-    <article class="card history-period-card" data-history-period-id="{{id}}">
+  <section class="history-archive" aria-label="Historial de períodos financieros">
+    <div class="history-section-heading">
+      <div>
+        <span class="view-eyebrow">ARCHIVO</span>
+        <h4>Períodos cerrados</h4>
+      </div>
+      <span class="section-subtitle">Más recientes primero</span>
+    </div>
+    <div class="history-period-list">
+      {{#periods}}
+      <article class="card history-period-card" data-history-period-id="{{id}}">
       <header class="history-period-summary">
         <div>
           <span class="badge badge-indigo">{{type}}</span>
@@ -76,8 +100,10 @@
           {{/hasAvailableAfterSavings}}
           {{^adminReadOnly}}
           <div class="history-period-actions" role="group" aria-label="Acciones para {{label}}">
-            <button type="button" class="btn-sm btn-soft" data-history-print="{{id}}">Guardar PDF</button>
-            <button type="button" class="btn-sm btn-soft" data-history-export-xlsx="{{id}}">Descargar Excel</button>
+            <div class="history-period-downloads">
+              <button type="button" class="btn-sm btn-soft" data-history-print="{{id}}">Guardar PDF</button>
+              <button type="button" class="btn-sm btn-soft" data-history-export-xlsx="{{id}}">Descargar Excel</button>
+            </div>
             <button type="button" class="btn-sm btn-danger-soft" data-history-delete="{{id}}">Eliminar período</button>
           </div>
           {{/adminReadOnly}}
@@ -156,8 +182,9 @@
         {{^hasMovements}}<p class="expense-empty">El período se cerró sin movimientos registrados.</p>{{/hasMovements}}
         </div>
       </details>
-    </article>
-    {{/periods}}
+      </article>
+      {{/periods}}
+    </div>
   </section>
   {{/hasPeriods}}
   {{^hasPeriods}}

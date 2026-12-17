@@ -3,6 +3,7 @@ import { formatearFechaCorto } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
 import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
+import { representarProyecciones } from "../presenters/projections.js";
 
 function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
   return representarNavegacionPeriodo(rango, configuracion, mostrarHoyBoton, "Navegación del período");
@@ -10,14 +11,13 @@ function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
 
 function controlCierrePeriodo(modelo) {
   return modelo.periodClosed
-    ? '<div class="callout callout-info period-close-status">Período cerrado · <a href="/historial">Ver historial</a></div>'
+    ? '<div class="period-close-status" role="status">Período cerrado · <a href="/historial">Ver historial</a></div>'
     : '<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period>Cerrar y guardar período</button>';
 }
 
 function periodoCarousel(configuracion, section, opciones) {
   return representarPlantilla("periodCarousel", {
     section,
-    periodCustomization: representarPersonalizacionPeriodo(configuracion),
     options: opciones.map((opcion) => ({
       ...opcion,
       active: configuracion.opcion === opcion.id
@@ -53,11 +53,14 @@ function representarIngreso(modelo) {
   }));
 
   return {
-    periodCarousel: periodoCarousel(informacion.config, "Ingresos", periodoOpciones),
+    periodCarousel: periodoCarousel(
+      informacion.config,
+      "Ingresos",
+      periodoOpciones
+    ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
     periodCloseControl: controlCierrePeriodo(modelo),
     incomeTotal: formatearCOP(metricas.ingresos),
-    paymentCount: `${cobros.length} ${cobros.length === 1 ? "cobro recibido" : "cobros recibidos"}`,
     paymentCountNumber: cobros.length,
     paymentMethodsBreakdown: pagoMethodsBreakdown,
     hasMethodBreakdown: pagoMethodsBreakdown.length > 0,
@@ -121,7 +124,6 @@ function representarGastos(modelo) {
 
   return {
     scopeCarousel: representarPlantilla("expenseScopeCarousel", {
-      periodCustomization: representarPersonalizacionPeriodo(configuracion),
       options: alcanceOpciones.map((opcion) => ({ ...opcion, active: alcance === opcion.id }))
     }),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
@@ -218,7 +220,11 @@ function representarApartments(modelo) {
   ];
 
   return {
-    periodCarousel: periodoCarousel(informacion.config, "Apartados", periodoOpciones),
+    periodCarousel: periodoCarousel(
+      informacion.config,
+      "Apartados",
+      periodoOpciones
+    ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
     periodCloseControl: controlCierrePeriodo(modelo),
     apartmentCallout: metricas.diezmoReglaConfigurada
@@ -228,7 +234,6 @@ function representarApartments(modelo) {
     availableAfterApartments: formatearCOP(metricas.saldoTrasApartados),
     plannedApartments: formatearCOP(metricas.apartadosTotal),
     pendingApartments: formatearCOP(metricas.apartadosPendientes),
-    availableBalance: formatearCOP(saldoEstimado),
     hasTitheConfiguration: Boolean(diezmoConfiguracion),
     titheConfigurationValue: diezmoConfiguracion?.value || "Sin configurar",
     titheConfigurationMeta: diezmoConfiguracion
@@ -416,7 +421,11 @@ function representarAnalisis(modelo) {
   ];
 
   return {
-    periodCarousel: periodoCarousel(configuracion, "Análisis", periodoOpciones),
+    periodCarousel: periodoCarousel(
+      configuracion,
+      "Análisis",
+      periodoOpciones
+    ),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
     periodCloseControl: controlCierrePeriodo(modelo),
     comparisonLabel: comparacionEtiqueta,
@@ -437,13 +446,32 @@ export function representarMoneyVista(modelo) {
     active: modelo.tab === identificador
   }));
 
-  const vista = {
+  const vistaBase = {
     tabs,
     metricsUnavailable: Boolean(modelo.metricsUnavailable),
+    showProjections: modelo.tab === "proyecciones",
     showIncome: modelo.tab === "ingresos",
     showExpenses: modelo.tab === "gastos",
     showApartments: modelo.tab === "apartados",
     showSummary: modelo.tab === "resumen"
+  };
+
+  if (modelo.tab === "proyecciones") {
+    return representarPlantilla("money", {
+      ...vistaBase,
+      ...representarProyecciones(modelo)
+    });
+  }
+
+  const vista = {
+    ...vistaBase,
+    periodCustomization: representarPersonalizacionPeriodo(
+      modelo.config || modelo.info?.config,
+      {
+        locked: Boolean(modelo.periodCustomizationLockMessage),
+        lockMessage: modelo.periodCustomizationLockMessage
+      }
+    ),
   };
 
   Object.assign(

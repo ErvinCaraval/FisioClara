@@ -20,6 +20,7 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
     config: {
       tipoEmpresa: "PN",
       recordatorios: [],
+      periodCustomizationLock: null,
       selectorGlobal: {
         opcion: "1m",
         fechaReferencia: hoyISO,
@@ -162,6 +163,10 @@ export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
       ...defaults.config,
       ...(guardado.config || {}),
       recordatorios: Array.isArray(guardado.config?.recordatorios) ? guardado.config.recordatorios : [],
+      periodCustomizationLock:
+        typeof guardado.config?.periodCustomizationLock === "string"
+          ? guardado.config.periodCustomizationLock
+          : null,
       selectorGlobal: {
         ...defaults.config.selectorGlobal,
         ...(guardado.config?.selectorGlobal || {})

@@ -34,7 +34,10 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
     diezmoMonto: 0,
     saldoDisponible: 0,
     pendienteCobro: 0,
-    citasPendientesCobro: []
+    citasPendientesCobro: [],
+    cobrosCount: 0,
+    citasCount: 0,
+    citasRealizadasCount: 0
   };
   const seleccionadoOpcion =
     PERIODO_OPCIONES.find((opcion) => opcion.id === configuracion.opcion) ||

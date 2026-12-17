@@ -19,6 +19,32 @@ export function obtenerContextoPeriodo(estado, contexto = null) {
   return crearContextoPeriodo(configuracion, resolverPeriodoRango(configuracion, referencia));
 }
 
+export function bloquearPersonalizacionPeriodo(estado, configuracion) {
+  const referencia = estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO;
+  const rango = resolverPeriodoRango(configuracion, referencia);
+  const contexto = crearContextoPeriodo(configuracion, rango);
+  estado.config.periodCustomizationLock = contexto.id;
+  return contexto.id;
+}
+
+export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
+  if (estado.config?.periodCustomizationLock) {
+    return "Personalización pausada hasta cerrar el período en el que se aplicó.";
+  }
+  if (estado.periodosFinancieros?.some(
+    (periodo) => periodo.id === contexto?.id && periodo.estado === "cerrado"
+  )) {
+    return "Este período ya está cerrado; cambia a uno abierto para personalizarlo.";
+  }
+  return "";
+}
+
+export function desbloquearPersonalizacionPeriodo(estado, periodoId) {
+  if (estado.config?.periodCustomizationLock !== periodoId) return false;
+  estado.config.periodCustomizationLock = null;
+  return true;
+}
+
 export function avanzarPeriodoCerradoSeleccionado(estado) {
   const configuracion = estado.config?.selectorGlobal;
   const periodosCerrados = new Set(
