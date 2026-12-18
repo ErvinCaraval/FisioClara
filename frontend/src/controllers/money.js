@@ -14,6 +14,7 @@ import { representarMoneyVista } from "../views/money.js";
 import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
 import {
   moverPeriodoConfigurado,
+  notificarPeriodoSeleccionado,
   seleccionarOpcionPeriodo,
   mismosAjustesPorPeriodo
 } from "../core/period-config.js";
@@ -56,6 +57,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       boton.addEventListener("click", () => {
         seleccionarOpcionPeriodo(periodoConfiguracion, boton.getAttribute("data-period-option"));
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(
+          periodoConfiguracion,
+          estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO
+        );
         alRepresentar();
       });
     });
@@ -70,6 +75,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
           estado.meta.hoyISO
         );
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(
+          periodoConfiguracion || estado.config.selectorGlobal,
+          estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO
+        );
         alRepresentar();
       });
     });
@@ -169,10 +178,11 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       }
       mostrarToast(
         diezmoActualizado
-          ? "Período archivado; cálculo del diezmo actualizado."
+          ? `${contexto.etiqueta} archivado; cálculo del diezmo actualizado.`
           : falloConciliacion
-            ? "Período archivado, pero no se pudo calcular el diezmo. Revisa la sincronización."
-            : "Período archivado; el diezmo se actualizará al sincronizar."
+            ? `${contexto.etiqueta} archivado, pero no se pudo calcular el diezmo. Revisa la sincronización.`
+            : `${contexto.etiqueta} archivado; el diezmo se actualizará al sincronizar.`,
+        { duration: 5000, variant: "period" }
       );
       alRepresentar();
     });
@@ -302,7 +312,13 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   function crearModeloProyecciones(estado, { cargando = false, resultado = null, error = null } = {}) {
     const cantidadDisponible = (estado.periodosFinancieros || [])
       .filter((periodo) => periodo.estado === "cerrado").length;
-    if (cantidadPeriodosProyeccion === null || cantidadPeriodosProyeccion > cantidadDisponible) {
+    if (cantidadDisponible === 0) {
+      cantidadPeriodosProyeccion = 0;
+    } else if (
+      cantidadPeriodosProyeccion === null ||
+      cantidadPeriodosProyeccion < 1 ||
+      cantidadPeriodosProyeccion > cantidadDisponible
+    ) {
       cantidadPeriodosProyeccion = cantidadDisponible;
     }
     return crearMoneyModelo(estado, {

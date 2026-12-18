@@ -4,6 +4,7 @@ import { csvCell } from "../../frontend/src/core/formatters.js";
 import { resolverPeriodoRango } from "../../frontend/src/core/periods.js";
 import { registrarPrecompilado, representarPlantilla } from "../../frontend/src/core/templates.js";
 import {
+  moverPeriodoConfigurado,
   obtenerRangoCalendarioPersonalizado,
   seleccionarOpcionPeriodo
 } from "../../frontend/src/core/period-config.js";
@@ -129,6 +130,46 @@ test("exact-range defaults follow the selected calendar period without restricti
   );
 });
 
+test("calendar defaults resolve the natural end for each cadence", () => {
+  const cases = [
+    ["1d", "2024-02-29", "2024-02-29"],
+    ["7d", "2026-12-15", "2026-12-20"],
+    ["15d", "2026-12-10", "2026-12-15"],
+    ["15d", "2026-12-20", "2026-12-31"],
+    ["1m", "2024-02-10", "2024-02-29"],
+    ["3m", "2026-11-15", "2026-12-31"],
+    ["6m", "2026-08-15", "2026-12-31"],
+    ["1y", "2026-06-01", "2026-12-31"]
+  ];
+
+  for (const [opcion, inicio, finEsperado] of cases) {
+    assert.equal(
+      obtenerRangoCalendarioPersonalizado({ opcion }, inicio).end,
+      finEsperado,
+      `natural end for ${opcion} from ${inicio}`
+    );
+  }
+});
+
+test("exact-range endpoints stay aligned when their calendar period crosses New Year", () => {
+  const cases = [
+    ["1d", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"],
+    ["7d", "2026-12-31", "2027-01-03", "2027-01-01", "2026-12-28"],
+    ["15d", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"],
+    ["1m", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"],
+    ["3m", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"],
+    ["6m", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"],
+    ["1y", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01"]
+  ];
+
+  for (const [opcion, inicio, finEsperado, fin, inicioEsperado] of cases) {
+    const rangoDesde = obtenerRangoCalendarioPersonalizado({ opcion }, inicio);
+    const rangoHasta = obtenerRangoCalendarioPersonalizado({ opcion }, fin);
+    assert.equal(rangoDesde.end, finEsperado, `end for ${opcion} from ${inicio}`);
+    assert.equal(rangoHasta.start, inicioEsperado, `start for ${opcion} from ${fin}`);
+  }
+});
+
 test("anchored cycles honor each selected cadence across month and year boundaries", () => {
   const cases = [
     ["1d", "2026-12-31", "2027-01-01", "2027-01-01", "2027-01-01"],
@@ -148,6 +189,85 @@ test("anchored cycles honor each selected cadence across month and year boundari
     assert.equal(range.start, expectedStart, `start for ${opcion}`);
     assert.equal(range.end, expectedEnd, `end for ${opcion}`);
   }
+});
+
+test("exact-range navigation preserves its cadence anchor across variable month lengths", () => {
+  const config = {
+    opcion: "1m",
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: "2024-01-31",
+    customStart: "2024-01-31",
+    customEnd: "2024-02-28"
+  };
+  const referenceConfig = {};
+
+  moverPeriodoConfigurado(
+    config,
+    referenceConfig,
+    resolverPeriodoRango(config, config.customStart),
+    "next",
+    "2024-02-05"
+  );
+  assert.equal(config.customStart, "2024-02-29");
+  assert.equal(config.customEnd, "2024-03-30");
+
+  moverPeriodoConfigurado(
+    config,
+    referenceConfig,
+    resolverPeriodoRango(config, config.customStart),
+    "next",
+    "2024-02-05"
+  );
+  assert.equal(config.customStart, "2024-03-31");
+  assert.equal(config.customEnd, "2024-04-29");
+
+  moverPeriodoConfigurado(
+    config,
+    referenceConfig,
+    resolverPeriodoRango(config, config.customStart),
+    "today",
+    "2024-02-29"
+  );
+  assert.equal(config.customStart, "2024-02-29");
+  assert.equal(config.customEnd, "2024-03-30");
+});
+
+test("exact ranges edited from their end keep the exclusive boundary as their navigation anchor", () => {
+  const config = {
+    opcion: "1m",
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: "2024-03-31",
+    customStart: "2024-02-29",
+    customEnd: "2024-03-30"
+  };
+  const range = resolverPeriodoRango(config, config.customStart);
+
+  assert.equal(range.nextStart, "2024-03-31");
+  assert.equal(range.nextEnd, "2024-04-29");
+});
+
+test("exact-range navigation retains fixed-length behavior for manually sized ranges", () => {
+  const config = {
+    opcion: "1m",
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: null,
+    customStart: "2024-02-01",
+    customEnd: "2024-02-09"
+  };
+  const referenceConfig = {};
+
+  moverPeriodoConfigurado(
+    config,
+    referenceConfig,
+    resolverPeriodoRango(config, config.customStart),
+    "next",
+    "2024-02-05"
+  );
+  assert.equal(config.customStart, "2024-02-10");
+  assert.equal(config.customEnd, "2024-02-18");
 });
 
 test("per-frequency period settings remain isolated while switching options", () => {

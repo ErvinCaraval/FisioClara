@@ -4,7 +4,10 @@ import {
   calcularServidorMetricas,
   conciliarDiezmoDeducciones
 } from "../../backend/src/finance.js";
-import { materializarGastosRecurrentes } from "../../backend/src/finance/recurring-expenses.js";
+import {
+  crearProcesadorGastosRecurrentes,
+  materializarGastosRecurrentes
+} from "../../backend/src/finance/recurring-expenses.js";
 import { validarEstadoPayload } from "../../backend/src/validation.js";
 import { construirLimpioEstado } from "../../database/src/postgres.js";
 
@@ -104,6 +107,73 @@ test("recurring expense processing creates only due occurrences and is idempoten
   const repetido = materializarGastosRecurrentes(estado, "2026-12-10");
   assert.deepEqual(repetido, { changed: false, createdCount: 0 });
   assert.equal(estado.otrosGastos.length, 3);
+});
+
+test("concurrent recurring processing re-reads state after an in-flight write", async () => {
+  let estado = {
+    categoriasGastos: [{ nombre: "Servicios", frecuencia: "Mensual", tipo: "Trabajo" }],
+    otrosGastos: [],
+    gastosRecurrentes: []
+  };
+  let revision = 0;
+  let lecturas = 0;
+  let iniciarPrimeraLectura;
+  let liberarPrimeraLectura;
+  const primeraLecturaIniciada = new Promise((resolver) => {
+    iniciarPrimeraLectura = resolver;
+  });
+  const primeraLecturaLiberada = new Promise((resolver) => {
+    liberarPrimeraLectura = resolver;
+  });
+  const db = {
+    async readState() {
+      const instantanea = {
+        state: JSON.parse(JSON.stringify(estado)),
+        revision
+      };
+      if (++lecturas === 1) {
+        iniciarPrimeraLectura();
+        await primeraLecturaLiberada;
+      }
+      return instantanea;
+    },
+    async writeState(siguienteEstado, { expectedRevision }) {
+      assert.equal(expectedRevision, revision);
+      estado = JSON.parse(JSON.stringify(siguienteEstado));
+      revision += 1;
+    }
+  };
+  const procesar = crearProcesadorGastosRecurrentes(db, {
+    fechaHoy: () => "2026-12-18"
+  });
+
+  const primeraSolicitud = procesar();
+  await primeraLecturaIniciada;
+  await db.writeState({
+    ...estado,
+    gastosRecurrentes: [{
+      id: "rec_due_today",
+      nombre: "Internet",
+      descripcion: "",
+      categoria: "Servicios",
+      frecuencia: "Diario",
+      intervalo: 1,
+      valor: 65000,
+      tipoImporte: "fijo",
+      fechaInicio: "2026-12-18",
+      fechaFin: "2026-12-20",
+      estado: "activa",
+      ocurrencias: []
+    }]
+  }, { expectedRevision: revision });
+  const segundaSolicitud = procesar();
+  liberarPrimeraLectura();
+
+  const [primera, segunda] = await Promise.all([primeraSolicitud, segundaSolicitud]);
+  assert.equal(primera.state.otrosGastos.length, 0);
+  assert.equal(segunda.state.otrosGastos.length, 1);
+  assert.equal(segunda.state.otrosGastos[0].recurrenteId, "rec_due_today");
+  assert.equal(segunda.state.gastosRecurrentes[0].ocurrencias[0].fecha, "2026-12-18");
 });
 
 test("monthly recurring expenses preserve their anchored day and interval", () => {

@@ -1855,6 +1855,22 @@ test("state validation rejects fields without a relational schema", () => {
   };
   assert.throws(() => validarEstadoPayload(rangoFrecuenciaInvalido), /rango personalizado.*fechas válidas/);
 
+  const rangoConAncla = construirLimpioEstado("2026-12-05");
+  const configuracionRango = {
+    modoPeriodo: "rango",
+    intervalo: 1,
+    fechaAncla: "2027-01-05",
+    customStart: "2027-01-05",
+    customEnd: "2027-07-04"
+  };
+  Object.assign(rangoConAncla.config.selectorGlobal, {
+    opcion: "6m",
+    ...configuracionRango,
+    fechaReferencia: "2027-01-05",
+    ajustesPorPeriodo: { "6m": configuracionRango }
+  });
+  assert.doesNotThrow(() => validarEstadoPayload(rangoConAncla));
+
   const ajusteActivoInconsistente = construirLimpioEstado("2026-12-05");
   ajusteActivoInconsistente.config.selectorGlobal.ajustesPorPeriodo = {
     "1m": { modoPeriodo: "anclado", intervalo: 1, fechaAncla: "2026-12-01" }

@@ -308,7 +308,11 @@ export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
     ) {
       periodoConfiguracion.modoPeriodo = "calendario";
     }
-    if (periodoConfiguracion.modoPeriodo !== "anclado") periodoConfiguracion.fechaAncla = null;
+    if (periodoConfiguracion.modoPeriodo === "rango") {
+      if (!esValidoISOFecha(periodoConfiguracion.fechaAncla)) periodoConfiguracion.fechaAncla = null;
+    } else if (periodoConfiguracion.modoPeriodo !== "anclado") {
+      periodoConfiguracion.fechaAncla = null;
+    }
     if (periodoConfiguracion.modoPeriodo !== "rango") {
       periodoConfiguracion.customStart = null;
       periodoConfiguracion.customEnd = null;
@@ -342,7 +346,10 @@ export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
       ajustesNormalizados[opcion] = {
         modoPeriodo: modoValido,
         intervalo,
-        fechaAncla: modoValido === "anclado" ? ajuste.fechaAncla : null,
+        fechaAncla:
+          modoValido === "anclado" || (modoValido === "rango" && anclaValida)
+            ? ajuste.fechaAncla
+            : null,
         customStart: modoValido === "rango" ? ajuste.customStart : null,
         customEnd: modoValido === "rango" ? ajuste.customEnd : null
       };

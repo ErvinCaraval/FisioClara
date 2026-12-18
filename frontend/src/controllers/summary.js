@@ -5,9 +5,14 @@ import { crearResumenModelo } from "../presenters/summary.js";
 import { mostrarToast } from "../ui/toast.js";
 import { representarResumenVista } from "../views/summary.js";
 import { resolverPeriodoRango } from "../core/periods.js";
-import { bloquearPersonalizacionPeriodo } from "../core/financial-periods.js";
+import {
+  bloquearPersonalizacionPeriodo,
+  obtenerBloqueoPersonalizacionPeriodo,
+  obtenerContextoPeriodo
+} from "../core/financial-periods.js";
 import {
   moverPeriodoConfigurado,
+  notificarPeriodoSeleccionado,
   seleccionarOpcionPeriodo,
   vincularConfiguracionPeriodo
 } from "../core/period-config.js";
@@ -43,6 +48,10 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
       boton.addEventListener("click", () => {
         seleccionarOpcionPeriodo(modelo.config, boton.getAttribute("data-hoy-per"));
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(
+          modelo.config,
+          modelo.config.fechaReferencia || estado.meta.hoyISO
+        );
         alRepresentar();
       });
     });
@@ -52,13 +61,22 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
         const paso = boton.getAttribute("data-period-step");
         moverPeriodoConfigurado(modelo.config, modelo.config, modelo.range, paso, estado.meta.hoyISO);
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(
+          modelo.config,
+          modelo.config.fechaReferencia || estado.meta.hoyISO
+        );
         alRepresentar();
       });
     });
     vincularConfiguracionPeriodo(container, modelo.config, {
       locked: Boolean(modelo.periodCustomizationLockMessage),
-      lockMessage: modelo.periodCustomizationLockMessage,
-      onApply: () => bloquearPersonalizacionPeriodo(estado, modelo.config),
+      onApply: () => {
+        bloquearPersonalizacionPeriodo(estado, modelo.config);
+        mostrarToast(
+          obtenerBloqueoPersonalizacionPeriodo(estado, obtenerContextoPeriodo(estado)),
+          { duration: 7000, variant: "period" }
+        );
+      },
       guardar: () => almacen.saveState({ notify: false }),
       representar: alRepresentar
     });

@@ -688,6 +688,11 @@ test("the financial period close control appears only in Projections", () => {
       tab === "proyecciones" ? 1 : 0,
       `The close control should only appear in the Projections tab (got ${tab})`
     );
+    if (tab === "proyecciones") {
+      assert.match(html, /Cerrar período seleccionado/);
+      assert.match(html, /period-close-range/);
+      assert.doesNotMatch(html, /data-period-jump-date/);
+    }
   }
 });
 
@@ -815,8 +820,8 @@ test("savings rule form offers a base after tithe and reserves base selection fo
 test("summary view escapes dynamic labels and renders period navigation", () => {
   const html = representarResumenVista({
     periodOptions: [{ id: "1m", label: "Mensual" }],
-    config: { opcion: "1m" },
-    range: { label: "<script>periodo</script>" },
+    config: { opcion: "1m", fechaReferencia: "2026-12-05" },
+    range: { label: "<script>periodo</script>", start: "2026-12-01" },
     selectedOption: { id: "1m", label: "Mensual" },
     metrics: {
       ingresos: 100000,
@@ -840,6 +845,7 @@ test("summary view escapes dynamic labels and renders period navigation", () => 
 
   assert.match(html, /&lt;script&gt;periodo&lt;\/script&gt;/);
   assert.match(html, /data-period-step="prev"/);
+  assert.doesNotMatch(html, /data-period-jump-date|Ir a fecha/);
   assert.match(html, /Ingresos recibidos/);
   assert.match(html, /Gastos del período \(Mensual\)/);
   assert.match(html, /Categorías con frecuencia Mensual/);

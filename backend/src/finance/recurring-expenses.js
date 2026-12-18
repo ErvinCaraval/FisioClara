@@ -88,30 +88,32 @@ export function materializarGastosRecurrentes(estado, fechaHoy) {
 export function crearProcesadorGastosRecurrentes(db, { fechaHoy = obtenerHoyISO } = {}) {
   const enCursoPorUsuario = new Map();
 
+  async function procesarUnaVez(userId) {
+    const baseDatosUsuario = userId === null ? db : db.forUser(userId);
+    for (let intento = 0; intento < 3; intento += 1) {
+      const instantanea = await baseDatosUsuario.readState();
+      const resultado = materializarGastosRecurrentes(instantanea.state, fechaHoy());
+      if (!resultado.changed) return instantanea;
+      try {
+        await baseDatosUsuario.writeState(instantanea.state, { expectedRevision: instantanea.revision });
+        return await baseDatosUsuario.readState();
+      } catch (error) {
+        if (error.statusCode !== 409 || intento === 2) throw error;
+      }
+    }
+    throw new Error("No se pudieron guardar los gastos recurrentes después de varios conflictos.");
+  }
+
   return async function procesarGastosRecurrentes(userId = null) {
     const clave = userId ?? "predeterminado";
-    if (enCursoPorUsuario.has(clave)) return enCursoPorUsuario.get(clave);
-    const proceso = (async () => {
-      const baseDatosUsuario = userId === null ? db : db.forUser(userId);
-      for (let intento = 0; intento < 3; intento += 1) {
-        const instantanea = await baseDatosUsuario.readState();
-        const resultado = materializarGastosRecurrentes(instantanea.state, fechaHoy());
-        if (!resultado.changed) return instantanea;
-        try {
-          await baseDatosUsuario.writeState(instantanea.state, { expectedRevision: instantanea.revision });
-          return await baseDatosUsuario.readState();
-        } catch (error) {
-          if (error.statusCode !== 409 || intento === 2) throw error;
-        }
-      }
-      throw new Error("No se pudieron guardar los gastos recurrentes después de varios conflictos.");
-    })();
-    enCursoPorUsuario.set(clave, proceso);
-
+    const procesoAnterior = enCursoPorUsuario.get(clave) || Promise.resolve();
+    const proceso = procesoAnterior.then(() => procesarUnaVez(userId));
+    const cola = proceso.then(() => undefined, () => undefined);
+    enCursoPorUsuario.set(clave, cola);
     try {
       return await proceso;
     } finally {
-      enCursoPorUsuario.delete(clave);
+      if (enCursoPorUsuario.get(clave) === cola) enCursoPorUsuario.delete(clave);
     }
   };
 }

@@ -96,6 +96,62 @@ async function crearEsquemaHastaMigracion(versionLimite) {
   return esquema;
 }
 
+test("exact periods persist cadence anchors in all period configuration tables", async () => {
+  const migrationVersion = "20270102_allow_anchor_in_exact_periods";
+  const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(migrationVersion);
+  try {
+    const migration = await readFile(
+      path.join(__dirname, `../../database/migrations/${migrationVersion}.sql`),
+      "utf8"
+    );
+    await grupoConexiones.query(migration);
+    await grupoConexiones.query(`
+      INSERT INTO application_settings
+        (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_mode, period_interval,
+         period_anchor_date, period_custom_start, period_custom_end)
+      VALUES (1, 'PN', '6m', '2027-01-05', 'rango', 1, '2027-01-05', '2027-01-05', '2027-07-04')
+      ON CONFLICT (id) DO UPDATE SET
+        selector_opcion = EXCLUDED.selector_opcion,
+        selector_fecha_referencia = EXCLUDED.selector_fecha_referencia,
+        period_mode = EXCLUDED.period_mode,
+        period_interval = EXCLUDED.period_interval,
+        period_anchor_date = EXCLUDED.period_anchor_date,
+        period_custom_start = EXCLUDED.period_custom_start,
+        period_custom_end = EXCLUDED.period_custom_end;
+      INSERT INTO selector_period_configurations
+        (period_option, period_mode, period_interval, period_anchor_date, period_custom_start, period_custom_end)
+      VALUES ('6m', 'rango', 1, '2027-01-05', '2027-01-05', '2027-07-04')
+      ON CONFLICT (period_option) DO UPDATE SET
+        period_mode = EXCLUDED.period_mode,
+        period_interval = EXCLUDED.period_interval,
+        period_anchor_date = EXCLUDED.period_anchor_date,
+        period_custom_start = EXCLUDED.period_custom_start,
+        period_custom_end = EXCLUDED.period_custom_end;
+      INSERT INTO periodicidades
+        (module_key, nombre, opcion, estado, period_mode, period_interval,
+         period_anchor_date, period_custom_start, period_custom_end)
+      VALUES ('ingresos', 'Ingresos', '6m', 'activa', 'rango', 1, '2027-01-05', '2027-01-05', '2027-07-04')
+      ON CONFLICT (module_key) DO UPDATE SET
+        period_mode = EXCLUDED.period_mode,
+        period_interval = EXCLUDED.period_interval,
+        period_anchor_date = EXCLUDED.period_anchor_date,
+        period_custom_start = EXCLUDED.period_custom_start,
+        period_custom_end = EXCLUDED.period_custom_end;
+      INSERT INTO periodicidad_period_configurations
+        (module_key, period_option, period_mode, period_interval, period_anchor_date, period_custom_start, period_custom_end)
+      VALUES ('ingresos', '6m', 'rango', 1, '2027-01-05', '2027-01-05', '2027-07-04')
+      ON CONFLICT (module_key, period_option) DO UPDATE SET
+        period_mode = EXCLUDED.period_mode,
+        period_interval = EXCLUDED.period_interval,
+        period_anchor_date = EXCLUDED.period_anchor_date,
+        period_custom_start = EXCLUDED.period_custom_start,
+        period_custom_end = EXCLUDED.period_custom_end;
+    `);
+  } finally {
+    await cerrar();
+  }
+});
+
 test("savings delivery migration backfills unique periods and leaves ambiguous dates unlinked", async () => {
   const { pool: grupoConexiones, close: cerrar } = await crearEsquemaObjetivoSinMigraciones();
 
