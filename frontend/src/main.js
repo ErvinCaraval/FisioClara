@@ -85,10 +85,11 @@ function actualizarSincronizacionInsignia({ status: estado, message: mensaje }) 
     offline: "Sin red",
     error: "Reintentar"
   };
+  const etiquetaVisible = cortoLabels[estado] || "Local";
   pill.className = `sync-pill sync-pill-${estado}`;
   pill.title = mensaje;
-  pill.setAttribute("aria-label", mensaje);
-  if (etiqueta) etiqueta.textContent = cortoLabels[estado] || "Local";
+  pill.setAttribute("aria-label", `${etiquetaVisible} · ${mensaje}`);
+  if (etiqueta) etiqueta.textContent = etiquetaVisible;
 }
 
 /**

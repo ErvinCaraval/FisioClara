@@ -2,6 +2,7 @@ import { crearBaseDatos } from "../../database/src/postgres.js";
 import { crearAutenticacionGoogle } from "./auth/google.js";
 import { cargarConfiguracion } from "./config.js";
 import { crearProcesadorGastosRecurrentes } from "./finance/recurring-expenses.js";
+import { crearErrorPublico } from "./http/errors.js";
 import { enviarJson } from "./http/response.js";
 import { crearSolicitudManejador } from "./router.js";
 
@@ -27,6 +28,9 @@ export function cargarConfiguracionVercel(req = null, overrides = {}) {
   const configOverrides = { ...overrides };
   if (configOverrides.secureCookies === undefined && process.env.VERCEL === "1") {
     configOverrides.secureCookies = true;
+  }
+  if (configOverrides.trustProxyHeaders === undefined && process.env.VERCEL === "1") {
+    configOverrides.trustProxyHeaders = true;
   }
   if (configOverrides.googleRedirectUri === undefined && !process.env.GOOGLE_REDIRECT_URI) {
     const host = resolverHost(req);
@@ -91,9 +95,8 @@ export function crearManejadorVercel({
     } catch (error) {
       console.error("Error en función serverless:", error);
       if (!res.headersSent) {
-        enviarJson(res, error.statusCode || 500, {
-          error: error.message || "No se pudo inicializar el servicio."
-        });
+        const { statusCode, body } = crearErrorPublico(error);
+        enviarJson(res, statusCode, body);
       }
     }
   };

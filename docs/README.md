@@ -59,7 +59,7 @@ npm --prefix backend run start:neon
 npm --prefix frontend run dev:neon
 ```
 
-Los scripts `.sh` del proyecto solo orquestan Docker Compose; no crean manifiestos npm. Cada paquete mantiene su propio `package.json` y lockfile. Neon proporciona PostgreSQL, no aloja el frontend ni el backend. Para producción, configura las variables como secretos del proveedor donde alojes la aplicación.
+Los scripts `.sh` del proyecto solo orquestan Docker Compose; no crean manifiestos npm. La raíz conserva un `package.json` con scripts generales y dependencias compartidas; `frontend/`, `backend/` y `database/` también tienen sus propios manifiestos. Los paquetes que usan `package-lock.json` lo mantienen junto al manifiesto para fijar las dependencias. Neon proporciona PostgreSQL, no aloja el frontend ni el backend. Para producción, configura las variables como secretos del proveedor donde alojes la aplicación.
 
 ## Arquitectura
 
@@ -110,8 +110,10 @@ Las pruebas E2E requieren PostgreSQL accesible con la configuración de `.env.de
 npm --prefix frontend run test:e2e
 ```
 
-No hay un `package.json` agregador en la raíz; cada componente define sus propios scripts y dependencias.
+El `package.json` de la raíz no configura workspaces npm; cada componente conserva scripts y dependencias propias, que se ejecutan con `npm --prefix`.
 
 ## Documentación
 
 - [DOCKER.md](./DOCKER.md): Compose, variables de entorno, HTTPS local, publicación, despliegue, respaldos y solución de problemas.
+- [Informes QA y pruebas](./qa/TEST_EXECUTION_REPORT.md): resultados, defectos, regresiones, inventario y casos de prueba.
+- [Informes de diseño](./design/INFORME_TRANSFORMACION_MATERIAL_DESIGN_3.md): transformación Material Design 3 y rediseño premium.

@@ -191,7 +191,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoSiguiente);
 
   await navegarA(pagina, "hoy");
-  await expect(pagina.locator(".summary-period-controls .period-navigation-label")).toHaveText(rangoSiguiente);
+  await expect(pagina.locator(".summary-period-navigation .period-navigation-label")).toHaveText(rangoSiguiente);
   await expect(pagina.locator(".summary-today-section")).toContainText("Hoy no pertenece a este período");
   await expect(pagina.locator(".summary-today-section")).not.toContainText("Historial Ejemplo");
 

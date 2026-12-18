@@ -288,15 +288,21 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     return {
       titleFits: title.scrollWidth <= title.clientWidth,
       navigationLabelsFit: navigationLabels.every((label) => label.scrollWidth <= label.clientWidth + 1),
-      buttonsMeetTouchSize: buttons.every((button) => {
+      undersizedButtons: buttons.flatMap((button) => {
         const bounds = button.getBoundingClientRect();
-        return bounds.width >= 40 && bounds.height >= 44;
+        return bounds.width >= 40 && bounds.height >= 44
+          ? []
+          : [{
+              label: button.getAttribute("aria-label") || button.title || button.textContent.trim(),
+              width: bounds.width,
+              height: bounds.height
+            }];
       })
     };
   });
   expect(narrowHeader.titleFits).toBe(true);
   expect(narrowHeader.navigationLabelsFit).toBe(true);
-  expect(narrowHeader.buttonsMeetTouchSize).toBe(true);
+  expect(narrowHeader.undersizedButtons).toEqual([]);
   const narrowPeriodCarousel = await pagina.locator(".income-period-controls .carousel-track").evaluate((track) => ({
     display: getComputedStyle(track).display,
     overflowX: getComputedStyle(track).overflowX,
@@ -359,21 +365,21 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
           expect(movimientosDesktop.y).toBeGreaterThanOrEqual(resumenDesktop.y + resumenDesktop.height);
           const personalizarDesktop = await pagina.locator(".period-customize-trigger").boundingBox();
           const frecuenciaDesktop = await pagina.locator("[data-period-scope]").first().boundingBox();
-          const filaPersonalizarDesktop = await pagina.locator(".period-customize-row").boundingBox();
-          expect(personalizarDesktop.y).toBeGreaterThanOrEqual(frecuenciaDesktop.y + frecuenciaDesktop.height);
+          const ajustesPeriodoDesktop = await pagina.locator(".money-period-settings").boundingBox();
+          expect(personalizarDesktop.y + personalizarDesktop.height).toBeLessThanOrEqual(frecuenciaDesktop.y);
           expect(Math.abs(
             personalizarDesktop.x + personalizarDesktop.width -
-            filaPersonalizarDesktop.x - filaPersonalizarDesktop.width
+            ajustesPeriodoDesktop.x - ajustesPeriodoDesktop.width
           )).toBeLessThan(2);
 
           await pagina.setViewportSize({ width: 390, height: 844 });
           const personalizarMobile = await pagina.locator(".period-customize-trigger").boundingBox();
           const frecuenciaMobile = await pagina.locator("[data-period-scope]").first().boundingBox();
-          const filaPersonalizarMobile = await pagina.locator(".period-customize-row").boundingBox();
-          expect(personalizarMobile.y).toBeGreaterThanOrEqual(frecuenciaMobile.y + frecuenciaMobile.height);
+          const ajustesPeriodoMobile = await pagina.locator(".money-period-settings").boundingBox();
+          expect(personalizarMobile.y + personalizarMobile.height).toBeLessThanOrEqual(frecuenciaMobile.y);
           expect(Math.abs(
             personalizarMobile.x + personalizarMobile.width -
-            filaPersonalizarMobile.x - filaPersonalizarMobile.width
+            ajustesPeriodoMobile.x - ajustesPeriodoMobile.width
           )).toBeLessThan(2);
           expect(await pagina.locator(".expense-obligations").count()).toBe(0);
         }

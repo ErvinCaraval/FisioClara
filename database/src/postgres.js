@@ -18,6 +18,33 @@ function verificarEsquemaNombre(esquema) {
   }
 }
 
+async function provisionarEsquema(grupoConexiones, esquema) {
+  const cliente = await grupoConexiones.connect();
+  let creado = false;
+  try {
+    await cliente.query("BEGIN");
+    await cliente.query(
+      "SELECT pg_advisory_xact_lock(hashtext($1))",
+      [`fisioclara_schema_provision:${esquema}`]
+    );
+    const existente = await cliente.query(
+      "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS schema_exists",
+      [esquema]
+    );
+    if (!existente.rows[0].schema_exists) {
+      await cliente.query(`CREATE SCHEMA "${esquema}"`);
+      creado = true;
+    }
+    await cliente.query("COMMIT");
+    return creado;
+  } catch (error) {
+    await cliente.query("ROLLBACK");
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}
+
 function verificarCierresPeriodosInmutables(
   estadoAnterior,
   estadoSiguiente,
@@ -200,8 +227,7 @@ export async function crearBaseDatos(baseDatosUrl, {
 
   try {
     if (esquema !== "public") {
-      await grupoMigraciones.query(`CREATE SCHEMA IF NOT EXISTS "${esquema}"`);
-      esquemaProvisionado = true;
+      esquemaProvisionado = await provisionarEsquema(grupoMigraciones, esquema);
     }
     const schemaExists = await grupoMigraciones.query(
       "SELECT to_regclass('app_schema_migrations') IS NOT NULL AS initialized"
@@ -299,11 +325,25 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
-  async function leerHistorialFinanciero(esquemaUsuarioActual) {
+  async function leerHistorialFinanciero(esquemaUsuarioActual, autorizarAntesDeLeer = null) {
     const cliente = await grupoConexiones.connect();
     try {
-      await cliente.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+      await cliente.query(
+        autorizarAntesDeLeer
+          ? "BEGIN"
+          : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
+      );
+      if (autorizarAntesDeLeer) {
+        const decision = await autorizarAntesDeLeer(cliente);
+        if (decision === false || decision?.skipRead) {
+          await cliente.query("COMMIT");
+          return decision?.value ?? null;
+        }
+      }
       await usarEsquema(cliente, esquemaUsuarioActual);
+      if (autorizarAntesDeLeer) {
+        await cliente.query("SELECT revision FROM app_state_meta WHERE id = 1 FOR SHARE");
+      }
       const periodos = await cliente.query(
         `SELECT id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en
          FROM periodos_financieros
@@ -462,6 +502,67 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
+  async function leerHistorialFinancieroAdmin(adminId, userId) {
+    if (!Number.isSafeInteger(adminId) || adminId < 1 || !Number.isSafeInteger(userId) || userId < 1) {
+      const error = new Error("Los usuarios indicados no son válidos.");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const schema = esquemaUsuario(userId);
+    const emptyHistory = {
+      periodosFinancieros: [],
+      cobros: [],
+      otrosGastos: [],
+      apartados: []
+    };
+    const history = await leerHistorialFinanciero(schema, async (cliente) => {
+      await cliente.query(
+        "SELECT pg_advisory_xact_lock(hashtext($1))",
+        ["fisioclara_admin_user_access"]
+      );
+      const admin = await cliente.query(
+        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        [adminId]
+      );
+      if (!admin.rowCount) {
+        const error = new Error("Se requiere una cuenta de administrador activa.");
+        error.statusCode = 403;
+        throw error;
+      }
+      const target = await cliente.query(
+        "SELECT estado_acceso FROM usuarios WHERE id = $1 FOR UPDATE",
+        [userId]
+      );
+      if (!target.rowCount) {
+        const error = new Error("No se encontró el usuario solicitado.");
+        error.statusCode = 404;
+        throw error;
+      }
+      if (target.rows[0].estado_acceso === "pendiente") {
+        return { skipRead: true, value: null };
+      }
+      await cliente.query(
+        `INSERT INTO auditoria_accesos_admin (admin_usuario_id, usuario_objetivo_id, accion)
+         VALUES ($1, $2, 'consultar_datos')`,
+        [adminId, userId]
+      );
+      if (schema) {
+        const existe = await cliente.query(
+          "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS schema_exists",
+          [schema]
+        );
+        if (!existe.rows[0].schema_exists) {
+          return { skipRead: true, value: emptyHistory };
+        }
+      }
+      return true;
+    });
+    return history
+      ? { hasData: true, state: history }
+      : { hasData: false, state: null };
+  }
+
   async function escribirEstado(estado, {
     expectedRevision: esperadoRevision = null,
     verifyState: verifyEstado = null,
@@ -512,7 +613,7 @@ export async function crearBaseDatos(baseDatosUrl, {
     if (grupoMigraciones !== grupoConexiones) {
       await grupoMigraciones.end();
     }
-    if (dropEsquemaAlCerrar && esquema !== "public") {
+    if (dropEsquemaAlCerrar && esquema !== "public" && esquemaProvisionado) {
       await eliminarEsquemasDePrueba(migrationDatabaseUrl, esquema);
     }
   }
@@ -1274,6 +1375,7 @@ export async function crearBaseDatos(baseDatosUrl, {
     hasUserState: tieneEstadoUsuario,
     logAdminAccess: registrarAccesoAdmin,
     listAdminAccessHistory: listarAccesosAdminUsuario,
+    readAdminFinancialHistory: leerHistorialFinancieroAdmin,
     updateGoogleUserAccess: actualizarEstadoUsuarioGoogle,
     updateGoogleUserRole: actualizarRolUsuarioGoogle,
     deleteGoogleUser: eliminarUsuarioGoogle,

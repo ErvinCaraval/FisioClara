@@ -19,6 +19,7 @@
       </a>
       <div class="admin-header-actions">
         <a class="btn-sm btn-ghost" href="/">Ir a la aplicación</a>
+        <button type="button" class="btn-sm btn-ghost" id="adminThemeToggle" aria-label="Cambiar tema claro u oscuro">Tema</button>
         <button type="button" class="btn-sm btn-ghost hidden" id="adminLogout">Cerrar sesión</button>
       </div>
     </header>
@@ -72,7 +73,9 @@
 
           <section id="adminUserDetail" class="admin-detail-panel" aria-live="polite">
             <div class="admin-empty-state">
-              <span class="admin-empty-icon" aria-hidden="true">⌕</span>
+              <span class="admin-empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+              </span>
               <h2>Selecciona una cuenta</h2>
               <p>Podrás revisar únicamente su historial de movimientos.</p>
             </div>

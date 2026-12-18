@@ -3,7 +3,7 @@
   height: auto;
   min-width: 40px;
   padding: 0 15px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.25;
@@ -49,6 +49,7 @@
 .btn-primary {
   background: var(--primary);
   color: var(--on-primary);
+  box-shadow: none;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -56,9 +57,9 @@
 }
 
 .btn-soft {
-  background: var(--primary-tint);
-  color: var(--primary);
-  border: 1px solid var(--primary-border);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border: 1px solid transparent;
 }
 
 .btn-soft:hover:not(:disabled) {
@@ -66,8 +67,8 @@
 }
 
 .btn-ghost {
-  background: var(--bg-subtle);
-  color: var(--text-main);
+  background: transparent;
+  color: var(--primary);
   border: 1px solid transparent;
 }
 

@@ -75,7 +75,10 @@
         <div class="appointment-status">
           <span class="badge {{statusBadgeClass}}">{{status}}</span>
           {{#canComplete}}
-          <button type="button" class="btn-sm btn-soft btn-compact" data-summary-complete="{{id}}">✓ Realizada</button>
+          <button type="button" class="btn-sm btn-soft btn-compact appointment-complete-button" data-summary-complete="{{id}}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 7"/></svg>
+            <span>Realizada</span>
+          </button>
           {{/canComplete}}
           {{#canCollect}}
           <button type="button" class="btn-sm btn-primary btn-compact" data-summary-collect="{{id}}">Cobrar {{balanceFormatted}}</button>
@@ -90,7 +93,9 @@
     {{/hasTodayAppointments}}
     {{^hasTodayAppointments}}
     <div class="empty-state">
-      <span class="empty-state-icon" aria-hidden="true">✓</span>
+      <span class="empty-state-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 7"/></svg>
+      </span>
       {{#todayOutsidePeriod}}
       <div>
         <h4>Hoy no pertenece a este período</h4>

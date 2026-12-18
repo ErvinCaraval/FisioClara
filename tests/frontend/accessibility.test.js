@@ -47,3 +47,49 @@ test("muted text meets WCAG AA contrast on light and dark app surfaces", async (
     assert.ok(ratio >= 4.5, `${label} contrast is ${ratio.toFixed(2)}:1; expected at least 4.5:1`);
   }
 });
+
+test("Material 3 semantic tokens cover the shared application palette", async () => {
+  const css = await fs.readFile(path.join(ROOT, "assets/css/tokens.css"), "utf8");
+  const requiredTokens = [
+    "primary",
+    "on-primary",
+    "primary-container",
+    "on-primary-container",
+    "secondary",
+    "tertiary",
+    "surface",
+    "surface-container",
+    "surface-container-high",
+    "on-surface",
+    "on-surface-variant",
+    "outline",
+    "outline-variant",
+    "error",
+    "success",
+    "warning",
+    "info"
+  ];
+  for (const name of requiredTokens) {
+    assert.match(css, new RegExp(`--${name}:`), `Missing Material 3 token --${name}`);
+  }
+});
+
+test("shared MD3 surface stylesheet covers product views and mobile dialogs", async () => {
+  const css = await fs.readFile(path.join(ROOT, "assets/css/md3.css"), "utf8");
+  assert.match(css, /\.summary-page,/);
+  assert.match(css, /\.agenda-page,/);
+  assert.match(css, /\.money-page,/);
+  assert.match(css, /\.history-page,/);
+  assert.match(css, /\.period-config-dialog/);
+  assert.match(css, /@media \(max-width: 767px\)/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test("premium product layer extends the shared stylesheet bundle", async () => {
+  const main = await fs.readFile(path.join(ROOT, "assets/css/main.css"), "utf8");
+  const premium = await fs.readFile(path.join(ROOT, "assets/css/premium.css"), "utf8");
+  assert.match(main, /@import url\("\.\/premium\.css"\)/);
+  assert.match(premium, /--ease-standard/);
+  assert.match(premium, /prefers-reduced-motion/);
+  assert.match(premium, /@media \(max-width: 767px\)/);
+});

@@ -39,6 +39,65 @@ test("Google app sessions are bound to the requesting tab identifier", async () 
   assert.equal(await auth.getSession(request(null)), null);
 });
 
+test("Google OAuth rejects invalid state and handles provider cancellation without exchanging a code", async () => {
+  let oauthOptions;
+  let tokenExchangeAttempts = 0;
+  const oauth = {
+    async generateCodeVerifierAsync() {
+      return { codeVerifier: "verifier", codeChallenge: "challenge" };
+    },
+    generateAuthUrl(options) {
+      oauthOptions = options;
+      return `https://accounts.google.com/o/oauth2/v2/auth?state=${options.state}`;
+    },
+    async getToken() {
+      tokenExchangeAttempts += 1;
+      throw new Error("No authorization code should be exchanged");
+    }
+  };
+  const auth = crearAutenticacionGoogle({
+    authRequired: true,
+    secureCookies: false,
+    googleClientId: "google-client-id",
+    googleClientSecret: "google-client-secret",
+    googleRedirectUri: "https://app.example/api/auth/google/callback"
+  }, {}, oauth);
+  const makeResponse = () => ({
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end() {}
+  });
+  const startLogin = async () => {
+    const response = makeResponse();
+    await auth.handleRequest(
+      { method: "GET", headers: {} },
+      response,
+      new URL(`https://app.example/api/auth/google?tabId=${"a".repeat(32)}`)
+    );
+    return oauthOptions.state;
+  };
+  const invalidState = await startLogin();
+  const invalidStateResponse = makeResponse();
+  await auth.handleRequest(
+    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${invalidState}` } },
+    invalidStateResponse,
+    new URL("https://app.example/api/auth/google/callback?state=tampered&code=authorization-code")
+  );
+  assert.equal(invalidStateResponse.headers.Location, "/?auth=error");
+
+  const cancelledState = await startLogin();
+  const cancelledResponse = makeResponse();
+  await auth.handleRequest(
+    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${cancelledState}` } },
+    cancelledResponse,
+    new URL(`https://app.example/api/auth/google/callback?state=${cancelledState}&error=access_denied`)
+  );
+  assert.equal(cancelledResponse.headers.Location, "/?auth=cancelled");
+  assert.equal(tokenExchangeAttempts, 0);
+});
+
 test("Google sign-in provisions a separate tenant for any verified account", async () => {
   const tabId = "a".repeat(32);
   let oauthOptions;

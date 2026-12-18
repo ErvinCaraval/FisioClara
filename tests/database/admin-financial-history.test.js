@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { crearBaseDatos } from "../../database/src/postgres.js";
+
+const require = createRequire(new URL("../../database/package.json", import.meta.url));
+const { Pool } = require("pg");
 
 test("admin financial history returns only closed-period movements from the selected tenant", async () => {
   const schema = `admin_history_${randomUUID().replaceAll("-", "")}`;
@@ -85,6 +89,73 @@ test("admin financial history returns only closed-period movements from the sele
       apartados: []
     });
   } finally {
+    await database.close();
+  }
+});
+
+test("admin financial history is audited and rechecks the administrator inside the read transaction", async () => {
+  const schema = `admin_history_auth_${randomUUID().replaceAll("-", "")}`;
+  const database = await crearBaseDatos(process.env.DATABASE_URL, {
+    schema,
+    dropSchemaOnClose: true
+  });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    options: `-c search_path=${schema}`,
+    max: 1
+  });
+
+  try {
+    const admin = await database.findOrCreateGoogleUser({
+      googleSub: `history-admin-${randomUUID()}`,
+      email: `${randomUUID()}@example.com`,
+      name: "History admin"
+    });
+    const target = await database.findOrCreateGoogleUser({
+      googleSub: `history-target-${randomUUID()}`,
+      email: `${randomUUID()}@example.com`,
+      name: "History target"
+    });
+    await pool.query(
+      "UPDATE usuarios SET rol = 'admin', estado_acceso = 'activo' WHERE id = $1",
+      [admin.id]
+    );
+    await pool.query(
+      "UPDATE usuarios SET estado_acceso = 'activo' WHERE id = $1",
+      [target.id]
+    );
+    await database.forUser(target.id).readState();
+
+    const history = await database.readAdminFinancialHistory(admin.id, target.id);
+    assert.deepEqual(history, {
+      hasData: true,
+      state: {
+        periodosFinancieros: [],
+        cobros: [],
+        otrosGastos: [],
+        apartados: []
+      }
+    });
+    const audit = await pool.query(
+      `SELECT accion FROM auditoria_accesos_admin
+       WHERE admin_usuario_id = $1 AND usuario_objetivo_id = $2`,
+      [admin.id, target.id]
+    );
+    assert.deepEqual(audit.rows.map(({ accion }) => accion), ["consultar_datos"]);
+
+    await pool.query("UPDATE usuarios SET rol = 'usuario' WHERE id = $1", [admin.id]);
+    await assert.rejects(
+      database.readAdminFinancialHistory(admin.id, target.id),
+      { statusCode: 403 }
+    );
+    const auditAfterRevocation = await pool.query(
+      `SELECT COUNT(*)::INTEGER AS count FROM auditoria_accesos_admin
+       WHERE admin_usuario_id = $1 AND usuario_objetivo_id = $2`,
+      [admin.id, target.id]
+    );
+    assert.equal(auditAfterRevocation.rows[0].count, 1);
+  } finally {
+    await pool.end();
     await database.close();
   }
 });

@@ -4,10 +4,10 @@ textarea.input-box {
   width: 100%;
   min-height: 50px;
   padding: 11px 13px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
-  color: var(--text-main);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-xs);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
   font-size: 14.5px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
