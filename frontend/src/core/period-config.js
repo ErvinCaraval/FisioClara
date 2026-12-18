@@ -1,6 +1,6 @@
 import { esValidoISOFecha } from "../domain/dates.js";
 import { PERIODO_OPCIONES } from "../config/constants.js";
-import { agregarDiasISO, diferenciaDiasISO } from "./periods.js";
+import { agregarDiasISO, diferenciaDiasISO, obtenerHoyISO, resolverPeriodoRango } from "./periods.js";
 import { representarPlantilla } from "./templates.js";
 import { mostrarToast } from "../ui/toast.js";
 
@@ -73,11 +73,18 @@ export function mismosAjustesPorPeriodo(primero = {}, segundo = {}) {
 /**
  * Renderiza el diálogo de personalización de período con los valores actuales y estado de bloqueo.
  * @param {object} [configuracion] Configuración activa del selector.
- * @param {object} [opciones] Estado de bloqueo (`locked`, `lockMessage`).
+ * @param {object} [opciones] Estado de bloqueo y fecha de referencia del período.
  * @returns {string} HTML del diálogo modal de personalización.
  */
-export function representarPersonalizacionPeriodo(configuracion = {}, { locked = false, lockMessage = "" } = {}) {
+export function representarPersonalizacionPeriodo(
+  configuracion = {},
+  { locked = false, lockMessage = "", referenceISO } = {}
+) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
+  const rangoInicial = obtenerRangoCalendarioPersonalizado(
+    configuracion,
+    configuracion.fechaReferencia || referenceISO || obtenerHoyISO()
+  );
   return representarPlantilla("periodCustomization", {
     optionLabel: opcion?.label || "período",
     locked,
@@ -87,9 +94,25 @@ export function representarPersonalizacionPeriodo(configuracion = {}, { locked =
     rangeMode: configuracion.modoPeriodo === "rango",
     interval: configuracion.intervalo || 1,
     anchorDate: configuracion.fechaAncla || "",
-    rangeStart: configuracion.customStart || "",
-    rangeEnd: configuracion.customEnd || ""
+    rangeStart: configuracion.customStart || rangoInicial.start,
+    rangeEnd: configuracion.customEnd || rangoInicial.end
   });
+}
+
+/**
+ * Obtiene el rango calendario natural para iniciar una personalización exacta vacía.
+ * La selección sigue siendo inclusiva y puede extenderse más allá de esos límites sugeridos.
+ * @param {object} configuracion Configuración activa (`opcion`, `weekStartDay`).
+ * @param {string} referenciaISO Fecha desde la que resolver el período.
+ * @returns {{start: string, end: string}} Límites naturales del período seleccionado.
+ */
+export function obtenerRangoCalendarioPersonalizado(configuracion = {}, referenciaISO) {
+  const rango = resolverPeriodoRango({
+    opcion: configuracion.opcion,
+    modoPeriodo: "calendario",
+    weekStartDay: configuracion.weekStartDay
+  }, referenciaISO || configuracion.fechaReferencia || obtenerHoyISO());
+  return { start: rango.start, end: rango.end };
 }
 
 /**
@@ -110,6 +133,8 @@ export function vincularConfiguracionPeriodo(
   const modoEl = container.querySelector("[data-period-mode]");
   const rangoAnclado = container.querySelector("[data-period-anchored-fields]");
   const rangoExacto = container.querySelector("[data-period-range-fields]");
+  const inicioExacto = container.querySelector("[data-period-start]");
+  const finExacto = container.querySelector("[data-period-end]");
   const guardarBtn = container.querySelector("[data-period-apply]");
   if (!abrirBtn || !panel || !modoEl || !rangoAnclado || !rangoExacto || !guardarBtn) return;
 
@@ -144,8 +169,33 @@ export function vincularConfiguracionPeriodo(
   const actualizarVisibilidad = () => {
     rangoAnclado.hidden = modoEl.value !== "anclado";
     rangoExacto.hidden = modoEl.value !== "rango";
+    if (modoEl.value === "rango" && inicioExacto && finExacto) {
+      const rangoInicial = obtenerRangoCalendarioPersonalizado(configuracion);
+      inicioExacto.value ||= rangoInicial.start;
+      finExacto.value ||= rangoInicial.end;
+    }
+    actualizarLimitesRango();
+  };
+  const actualizarLimitesRango = () => {
+    if (!inicioExacto || !finExacto) return;
+    if (modoEl.value !== "rango") {
+      inicioExacto.max = "";
+      finExacto.min = "";
+      inicioExacto.setCustomValidity?.("");
+      finExacto.setCustomValidity?.("");
+      return;
+    }
+    const inicio = inicioExacto.value;
+    const fin = finExacto.value;
+    inicioExacto.max = fin;
+    finExacto.min = inicio;
+    const esValido = !inicio || !fin || inicio <= fin;
+    inicioExacto.setCustomValidity?.(esValido ? "" : "La fecha inicial debe ser anterior o igual a la final.");
+    finExacto.setCustomValidity?.(esValido ? "" : "La fecha final debe ser posterior o igual a la inicial.");
   };
   modoEl.addEventListener("change", actualizarVisibilidad);
+  inicioExacto?.addEventListener("input", actualizarLimitesRango);
+  finExacto?.addEventListener("input", actualizarLimitesRango);
   actualizarVisibilidad();
 
   guardarBtn.addEventListener("click", () => {

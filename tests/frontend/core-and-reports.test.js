@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { csvCell } from "../../frontend/src/core/formatters.js";
 import { resolverPeriodoRango } from "../../frontend/src/core/periods.js";
 import { registrarPrecompilado, representarPlantilla } from "../../frontend/src/core/templates.js";
-import { seleccionarOpcionPeriodo } from "../../frontend/src/core/period-config.js";
+import {
+  obtenerRangoCalendarioPersonalizado,
+  seleccionarOpcionPeriodo
+} from "../../frontend/src/core/period-config.js";
 import { avanzarPeriodoCerradoSeleccionado } from "../../frontend/src/core/financial-periods.js";
 import { construirFinanceCSV } from "../../frontend/src/domain/reports.js";
 
@@ -100,6 +103,51 @@ test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", 
   assert.equal(exactRange.end, "2027-01-10");
   assert.equal(exactRange.prevStart, "2026-11-08");
   assert.equal(exactRange.prevEnd, "2026-12-09");
+});
+
+test("exact-range defaults follow the selected calendar period without restricting custom dates", () => {
+  const expected = [
+    ["1d", "2024-02-29", "2024-02-29", "2024-02-29"],
+    ["7d", "2026-12-10", "2026-12-07", "2026-12-13"],
+    ["15d", "2026-12-10", "2026-12-01", "2026-12-15"],
+    ["1m", "2026-02-10", "2026-02-01", "2026-02-28"],
+    ["3m", "2026-11-12", "2026-10-01", "2026-12-31"],
+    ["6m", "2026-08-01", "2026-07-01", "2026-12-31"],
+    ["1y", "2026-05-05", "2026-01-01", "2026-12-31"]
+  ];
+
+  for (const [opcion, referencia, inicio, fin] of expected) {
+    assert.deepEqual(
+      obtenerRangoCalendarioPersonalizado({ opcion }, referencia),
+      { start: inicio, end: fin },
+      `natural range for ${opcion}`
+    );
+  }
+  assert.deepEqual(
+    obtenerRangoCalendarioPersonalizado({ opcion: "15d" }, "2026-12-20"),
+    { start: "2026-12-16", end: "2026-12-31" }
+  );
+});
+
+test("anchored cycles honor each selected cadence across month and year boundaries", () => {
+  const cases = [
+    ["1d", "2026-12-31", "2027-01-01", "2027-01-01", "2027-01-01"],
+    ["7d", "2026-12-28", "2027-01-01", "2026-12-28", "2027-01-03"],
+    ["15d", "2026-12-20", "2027-01-03", "2026-12-20", "2027-01-03"],
+    ["1m", "2024-01-31", "2024-02-29", "2024-02-29", "2024-03-30"],
+    ["3m", "2026-11-30", "2027-02-28", "2027-02-28", "2027-05-29"],
+    ["6m", "2026-10-31", "2027-04-30", "2027-04-30", "2027-10-30"],
+    ["1y", "2024-02-29", "2025-02-28", "2025-02-28", "2026-02-27"]
+  ];
+
+  for (const [opcion, fechaAncla, referencia, expectedStart, expectedEnd] of cases) {
+    const range = resolverPeriodoRango(
+      { opcion, modoPeriodo: "anclado", intervalo: 1, fechaAncla },
+      referencia
+    );
+    assert.equal(range.start, expectedStart, `start for ${opcion}`);
+    assert.equal(range.end, expectedEnd, `end for ${opcion}`);
+  }
 });
 
 test("per-frequency period settings remain isolated while switching options", () => {
