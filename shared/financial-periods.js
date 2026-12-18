@@ -4,7 +4,7 @@ function movimientoPerteneceAlPeriodo(movimiento, periodo, fecha) {
 }
 
 /**
- * Determina si el período contiene al menos un cobro, gasto o aporte asociado.
+ * Determina si ell período contiene al menos un cobro, gasto o aporte asociado.
  * @param {object} estado Estado financiero normalizado de la aplicación.
  * @param {{id: string, inicio: string, fin: string}} periodo Rango inclusivo evaluado.
  * @returns {boolean} `true` si hay un movimiento asociado al período.
