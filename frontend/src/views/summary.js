@@ -18,6 +18,7 @@ export function representarResumenVista({
   metrics: metricas,
   metricsUnavailable: metricasUnavailable = false,
   periodCustomizationLockMessage: mensajeBloqueoPersonalizacion = "",
+  todayISO: hoyISO,
   todayAppointments: hoyCitas = [],
   todayOutsidePeriod: hoyFueraDelPeriodo = false,
   formatCOP: formatearCOP
@@ -49,7 +50,8 @@ export function representarResumenVista({
     ),
     periodCustomization: representarPersonalizacionPeriodo(configuracion, {
       locked: Boolean(mensajeBloqueoPersonalizacion),
-      lockMessage: mensajeBloqueoPersonalizacion
+      lockMessage: mensajeBloqueoPersonalizacion,
+      referenceISO: hoyISO
     }),
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,
