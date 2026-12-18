@@ -39,6 +39,7 @@ test("cargarConfiguracionVercel infers HTTPS redirect URI and secure cookies in 
       { databaseUrl: "postgres://neon", authRequired: true }
     );
     assert.equal(cfg.secureCookies, true);
+    assert.equal(cfg.trustProxyHeaders, true);
     assert.equal(cfg.googleRedirectUri, "https://fisioclara.vercel.app/api/auth/google/callback");
   } finally {
     if (originalVercel === undefined) delete process.env.VERCEL;
@@ -48,6 +49,26 @@ test("cargarConfiguracionVercel infers HTTPS redirect URI and secure cookies in 
     if (originalSecure === undefined) delete process.env.FISIOCLARA_SECURE_COOKIES;
     else process.env.FISIOCLARA_SECURE_COOKIES = originalSecure;
   }
+});
+
+test("Vercel initialization errors return a generic message instead of internal details", async () => {
+  const vercelHandler = crearManejadorVercel({
+    cargarConfig: () => { throw new Error("private database connection detail"); }
+  });
+  const response = crearRespuestaSimulada();
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await vercelHandler(
+      { method: "GET", url: "/api/health", headers: { host: "app.vercel.app" } },
+      response
+    );
+  } finally {
+    console.error = originalError;
+  }
+
+  assert.equal(response.statusCode, 500);
+  assert.deepEqual(JSON.parse(response.body), { error: "Error interno del servidor." });
 });
 
 test("crearManejadorVercel reuses initialized database adapter across requests", async () => {

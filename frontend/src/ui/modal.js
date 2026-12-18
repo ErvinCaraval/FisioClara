@@ -14,6 +14,17 @@ let activoLimpieza = null;
 let activoInterrupt = null;
 let activoAnteriorEnfoque = null;
 const modalStack = [];
+let modalOpenCount = 0;
+
+function marcarModalAbierto() {
+  modalOpenCount += 1;
+  document.body.classList.add("modal-open");
+}
+
+function marcarModalCerrado() {
+  modalOpenCount = Math.max(0, modalOpenCount - 1);
+  if (modalOpenCount === 0) document.body.classList.remove("modal-open");
+}
 
 function obtenerEnfocableElements(container) {
   return [...container.querySelectorAll(ENFOCABLE_SELECTOR)].filter((el) => {
@@ -57,13 +68,15 @@ function sincronizarDialogoAccesibilidad(backdrop, panel, abierta) {
 export function abrirPanel(html, alMount, {
   stack = false,
   onInterrupt = null,
-  initialFocusSelector = null
+  initialFocusSelector = null,
+  dismissOnBackdrop = true
 } = {}) {
   const backdrop = document.getElementById("modalBackdrop");
   const panel = document.getElementById("modalSheet");
   const anteriorEnfoque = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   if (typeof activoLimpieza === "function") {
+    marcarModalCerrado();
     if (stack) {
       const fragment = document.createDocumentFragment();
       while (panel.firstChild) fragment.append(panel.firstChild);
@@ -90,6 +103,7 @@ export function abrirPanel(html, alMount, {
 
   panel.innerHTML = html;
   backdrop.classList.remove("hidden");
+  marcarModalAbierto();
   sincronizarDialogoAccesibilidad(backdrop, panel, true);
 
   let cerrado = false;
@@ -134,7 +148,7 @@ export function abrirPanel(html, alMount, {
       boton.addEventListener("click", cerrar);
     });
     backdrop.onclick = (evento) => {
-      if (evento.target === backdrop) cerrar();
+      if (dismissOnBackdrop && evento.target === backdrop) cerrar();
     };
     activoAnteriorEnfoque = destinoAnteriorEnfoque;
   };
@@ -156,6 +170,7 @@ export function abrirPanel(html, alMount, {
         activoLimpieza = null;
         activoInterrupt?.();
         activoInterrupt = null;
+        marcarModalCerrado();
         backdrop.classList.add("hidden");
         sincronizarDialogoAccesibilidad(backdrop, panel, false);
         panel.innerHTML = "";
@@ -207,6 +222,7 @@ export function abrirPanel(html, alMount, {
       return;
     }
 
+    marcarModalCerrado();
     backdrop.classList.add("hidden");
     sincronizarDialogoAccesibilidad(backdrop, panel, false);
     panel.innerHTML = "";

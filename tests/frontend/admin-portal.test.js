@@ -31,6 +31,12 @@ test("admin access controls are visible and distinguish permission from suspensi
   assert.doesNotMatch(administratorActions, /data-admin-delete/);
 });
 
+test("admin destructive confirmations use the shared dialog system", () => {
+  const source = readFileSync(new URL("../../frontend/src/admin.js", import.meta.url), "utf8");
+  assert.match(source, /confirmarDialog/);
+  assert.doesNotMatch(source, /window\.confirm/);
+});
+
 test("admin user list escapes account data while rendering access actions", () => {
   const list = representarPlantilla("adminUserList", {
     hasUsers: true,

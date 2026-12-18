@@ -25,6 +25,10 @@ body {
   min-width: 320px;
 }
 
+body.modal-open {
+  overflow: hidden;
+}
+
 .skip-link {
   position: fixed;
   top: 10px;

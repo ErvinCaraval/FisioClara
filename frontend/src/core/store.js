@@ -10,6 +10,140 @@ import { obtenerActualHoraBogota, obtenerHoyISO } from "./periods.js";
 import { obtenerNavegadorAlmacenamiento } from "./storage.js";
 import { conciliarCitaSeries } from "../domain/appointments.js";
 
+const VALOR_AUSENTE = Symbol("valor ausente");
+
+function sonIguales(a, b) {
+  if (a === VALOR_AUSENTE || b === VALOR_AUSENTE) return a === b;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function clonarValor(valor) {
+  return valor === VALOR_AUSENTE ? VALOR_AUSENTE : JSON.parse(JSON.stringify(valor));
+}
+
+function crearErrorConflicto(ruta, revision) {
+  const error = new Error(
+    `Hay cambios simultáneos incompatibles en ${ruta}. Tu copia local se conservó; revisa y vuelve a sincronizar.`
+  );
+  error.status = 409;
+  error.data = { currentRevision: revision, conflictPath: ruta };
+  return error;
+}
+
+function identificarElementoArreglo(elemento) {
+  if (typeof elemento === "string" || (typeof elemento === "number" && Number.isFinite(elemento))) {
+    return { tipo: "primitivo", clave: `${typeof elemento}:${elemento}` };
+  }
+  if (!elemento || typeof elemento !== "object" || Array.isArray(elemento)) return null;
+  if (typeof elemento.id === "string" && elemento.id) {
+    return { tipo: "id", clave: `id:${elemento.id}` };
+  }
+  if (
+    typeof elemento.fecha === "string" &&
+    typeof elemento.omitida === "boolean" &&
+    (
+      elemento.gastoId === null ||
+      elemento.gastoId === undefined ||
+      typeof elemento.gastoId === "string"
+    )
+  ) {
+    return { tipo: "fecha", clave: `fecha:${elemento.fecha}` };
+  }
+  return null;
+}
+
+function combinarArreglos(base, local, remoto, ruta, revision) {
+  const convertirAMapa = (elementos) => {
+    if (elementos === VALOR_AUSENTE) return { mapa: new Map(), tipo: null };
+    const resultado = new Map();
+    let tipo = null;
+    for (const elemento of elementos) {
+      const identidad = identificarElementoArreglo(elemento);
+      if (
+        !identidad ||
+        (tipo && tipo !== identidad.tipo) ||
+        resultado.has(identidad.clave)
+      ) {
+        throw crearErrorConflicto(ruta, revision);
+      }
+      tipo = identidad.tipo;
+      resultado.set(identidad.clave, elemento);
+    }
+    return { mapa: resultado, tipo };
+  };
+  const baseDatos = convertirAMapa(base);
+  const localDatos = convertirAMapa(local);
+  const remotoDatos = convertirAMapa(remoto);
+  const tipos = [baseDatos, localDatos, remotoDatos]
+    .map((datos) => datos.tipo)
+    .filter(Boolean);
+  if (new Set(tipos).size > 1) throw crearErrorConflicto(ruta, revision);
+
+  const { mapa: basePorClave } = baseDatos;
+  const { mapa: localPorClave } = localDatos;
+  const { mapa: remotoPorClave } = remotoDatos;
+  const claves = new Set([
+    ...basePorClave.keys(),
+    ...remotoPorClave.keys(),
+    ...localPorClave.keys()
+  ]);
+  const fusionados = new Map();
+
+  for (const clave of claves) {
+    const original = basePorClave.has(clave) ? basePorClave.get(clave) : VALOR_AUSENTE;
+    const actual = localPorClave.has(clave) ? localPorClave.get(clave) : VALOR_AUSENTE;
+    const guardado = remotoPorClave.has(clave) ? remotoPorClave.get(clave) : VALOR_AUSENTE;
+    const valor = combinarValores(original, actual, guardado, `${ruta}[${clave}]`, revision);
+    if (valor !== VALOR_AUSENTE) fusionados.set(clave, valor);
+  }
+
+  const orden = [...remotoPorClave.keys(), ...localPorClave.keys()].filter(
+    (clave, indice, lista) => lista.indexOf(clave) === indice && fusionados.has(clave)
+  );
+  return orden.map((clave) => fusionados.get(clave));
+}
+
+function combinarValores(base, local, remoto, ruta, revision) {
+  if (sonIguales(local, base)) return clonarValor(remoto);
+  if (sonIguales(remoto, base) || sonIguales(local, remoto)) return clonarValor(local);
+
+  if (
+    (base === VALOR_AUSENTE || Array.isArray(base)) &&
+    (local === VALOR_AUSENTE || Array.isArray(local)) &&
+    (remoto === VALOR_AUSENTE || Array.isArray(remoto))
+  ) {
+    return combinarArreglos(base, local, remoto, ruta, revision);
+  }
+
+  const sonObjetos = (valor) =>
+    valor === VALOR_AUSENTE ||
+    (valor !== null && typeof valor === "object" && !Array.isArray(valor));
+  if (sonObjetos(base) && sonObjetos(local) && sonObjetos(remoto)) {
+    const baseObjeto = base === VALOR_AUSENTE ? {} : base;
+    const localObjeto = local === VALOR_AUSENTE ? {} : local;
+    const remotoObjeto = remoto === VALOR_AUSENTE ? {} : remoto;
+    const claves = new Set([
+      ...Object.keys(baseObjeto),
+      ...Object.keys(localObjeto),
+      ...Object.keys(remotoObjeto)
+    ]);
+    const resultado = {};
+    for (const clave of claves) {
+      const valor = combinarValores(
+        Object.hasOwn(baseObjeto, clave) ? baseObjeto[clave] : VALOR_AUSENTE,
+        Object.hasOwn(localObjeto, clave) ? localObjeto[clave] : VALOR_AUSENTE,
+        Object.hasOwn(remotoObjeto, clave) ? remotoObjeto[clave] : VALOR_AUSENTE,
+        `${ruta}.${clave}`,
+        revision
+      );
+      if (valor !== VALOR_AUSENTE) resultado[clave] = valor;
+    }
+    return resultado;
+  }
+
+  throw crearErrorConflicto(ruta, revision);
+}
+
 /**
  * Crea el almacén central de estado con persistencia local, sincronización remota y cola optimista.
  * @param {object} [opciones] Dependencias (`storage`, `api`, `onError`, `nowProvider`, `userId`).
@@ -215,18 +349,40 @@ export function crearAlmacen({
   }
 
   async function enviarEstadoRemoto(estadoInstantanea) {
-    const enviarEstado = () => api.pushRemoteState(JSON.parse(estadoInstantanea), remotoRevision);
-    let resultado;
-    try {
-      resultado = await enviarEstado();
-    } catch (error) {
-      if (error.status !== 409 || error.data?.currentRevision === undefined) throw error;
-      const masReciente = await api.fetchRemoteState();
-      remotoRevision = masReciente.revision;
-      resultado = await enviarEstado();
+    let estadoEnviado = estadoInstantanea;
+    let resultado = null;
+    for (let intento = 0; intento < 3; intento += 1) {
+      try {
+        resultado = await api.pushRemoteState(JSON.parse(estadoEnviado), remotoRevision);
+        break;
+      } catch (error) {
+        if (error.status !== 409 || error.data?.currentRevision === undefined || intento === 2) {
+          throw error;
+        }
+        const masReciente = await api.fetchRemoteState();
+        if (!masReciente?.state || typeof masReciente.state !== "object") {
+          throw new Error("No se pudo recuperar el estado remoto para resolver el conflicto.");
+        }
+        if (!ultimoSyncedEstado) throw error;
+
+        const estadoFusionado = combinarValores(
+          JSON.parse(ultimoSyncedEstado),
+          estado,
+          masReciente.state,
+          "estado",
+          masReciente.revision
+        );
+        remotoRevision = masReciente.revision;
+        ultimoSyncedEstado = JSON.stringify(masReciente.state);
+        estado = estadoFusionado;
+        estadoEnviado = JSON.stringify(estadoFusionado);
+        persistirEstado(estado, false, false);
+        notificarListeners();
+      }
     }
+    if (!resultado) throw new Error("No se pudo guardar el estado después de resolver el conflicto.");
     remotoRevision = resultado.revision;
-    aplicarEstadoConfirmado(resultado, estadoInstantanea);
+    aplicarEstadoConfirmado(resultado, estadoEnviado);
   }
 
   async function flushRemotoSincronizacion() {

@@ -176,7 +176,10 @@
     <span class="field-label">Pago de la cita</span>
     <div class="chip-select" id="citPagoChips" role="group" aria-label="Estado del pago">
       <button type="button" class="chip-opt selected" data-cit-pago="pendiente" aria-pressed="true">Pendiente por cobrar</button>
-      <button type="button" class="chip-opt" data-cit-pago="cobrada" aria-pressed="false">Ya cobrada ✓</button>
+      <button type="button" class="chip-opt" data-cit-pago="cobrada" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 7"/></svg>
+        <span>Ya cobrada</span>
+      </button>
     </div>
     <div id="citPagoExtra" class="modal-payment-extra hidden">
       <div class="field-group">

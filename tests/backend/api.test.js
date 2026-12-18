@@ -314,20 +314,12 @@ test("admin financial history reads only movement data from the selected tenant"
     apartados: []
   };
   const db = {
-    getGoogleUserById: async (id) => ({
-      id,
-      email: `user-${id}@example.com`,
-      name: `User ${id}`,
-      status: id === 9 ? "pendiente" : "activo",
-      createdAt: "2026-01-01T00:00:00.000Z"
-    }),
-    logAdminAccess: async (input) => llamadas.push(["audit", input]),
-    forUser: (id) => ({
-      readFinancialHistory: async () => {
-        llamadas.push(["read-history", id]);
-        return history;
-      }
-    })
+    readAdminFinancialHistory: async (adminId, userId) => {
+      llamadas.push(["read-admin-history", adminId, userId]);
+      return userId === 9
+        ? { hasData: false, state: null }
+        : { hasData: true, state: history };
+    }
   };
   const invoke = async (path) => {
     const res = {
@@ -357,16 +349,13 @@ test("admin financial history reads only movement data from the selected tenant"
   const data = await invoke("/api/admin/users/8/financial-history");
   assert.equal(data.statusCode, 200);
   assert.deepEqual(JSON.parse(data.body), { hasData: true, state: history });
-  assert.deepEqual(llamadas, [
-    ["audit", { adminId: 7, userId: 8, action: "consultar_datos" }],
-    ["read-history", 8]
-  ]);
+  assert.deepEqual(llamadas, [["read-admin-history", 7, 8]]);
 
   llamadas.length = 0;
   const pending = await invoke("/api/admin/users/9/financial-history");
   assert.equal(pending.statusCode, 200);
   assert.deepEqual(JSON.parse(pending.body), { hasData: false, state: null });
-  assert.deepEqual(llamadas, []);
+  assert.deepEqual(llamadas, [["read-admin-history", 7, 9]]);
 
   for (const endpoint of ["data", "activity", "access-history"]) {
     const retired = await invoke(`/api/admin/users/8/${endpoint}`);

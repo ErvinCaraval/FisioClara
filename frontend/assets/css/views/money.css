@@ -746,7 +746,7 @@
   font-weight: 800;
 }
 
-.chart-card-heading > div > span {
+.chart-card-heading > div:first-child > span {
   display: block;
   margin-top: 3px;
   color: var(--text-light);

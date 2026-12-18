@@ -1,0 +1,452 @@
+/* FisioClara product-layer refinements */
+
+:root {
+  --premium-page-width: 1240px;
+  --premium-content-gap: clamp(16px, 1.5vw, 24px);
+  --premium-section-gap: clamp(12px, 1.2vw, 18px);
+}
+
+html {
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  letter-spacing: -0.006em;
+}
+
+.app-kicker,
+.view-eyebrow,
+.admin-eyebrow,
+.period-config-eyebrow,
+.expense-formula-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.095em;
+  font-weight: 850;
+}
+
+.app-title,
+.view-heading h2,
+.view-heading h3,
+.section-head h3,
+.admin-page-heading h1,
+.modal-head h3,
+.period-config-header h3 {
+  text-wrap: balance;
+}
+
+.app-main {
+  gap: var(--premium-content-gap);
+}
+
+.summary-page,
+.agenda-page,
+.money-page,
+.history-page {
+  gap: var(--premium-content-gap);
+}
+
+.summary-toolbar,
+.agenda-section,
+.money-section,
+.history-overview,
+.history-period-list,
+.history-export-panel {
+  gap: var(--premium-section-gap);
+}
+
+.card,
+.period-controls-panel,
+.summary-stat-card,
+.income-total-card,
+.history-overview-card,
+.history-export-panel,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card,
+.admin-users-panel,
+.admin-detail-panel {
+  border-radius: var(--radius-md);
+}
+
+.card,
+.summary-stat-card,
+.history-overview-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card {
+  box-shadow: 0 1px 2px rgba(25, 28, 27, 0.04);
+}
+
+.summary-stat-card,
+.history-overview-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card {
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.hero-card {
+  min-height: 220px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 36px rgba(23, 107, 93, 0.16);
+}
+
+[data-theme="dark"] .hero-card {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+.hero-amount,
+.income-total-value,
+.history-overview-card > strong,
+.tx-amount,
+.money-total,
+.appointment-value,
+.balance-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.summary-stat-card,
+.history-overview-card {
+  transition:
+    border-color var(--motion-standard) var(--ease-standard),
+    background-color var(--motion-standard) var(--ease-standard),
+    transform var(--motion-standard) var(--ease-standard);
+}
+
+.summary-stat-card:hover,
+.history-overview-card:hover {
+  border-color: var(--outline);
+  transform: translateY(-1px);
+}
+
+.seg-tab,
+.money-tabs .seg-tab,
+.agenda-tabs .seg-tab,
+.chip-opt,
+.period-option {
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.seg-tab:active,
+.chip-opt:active,
+.period-option:active,
+.btn-sm:active,
+.nav-item:active,
+.theme-toggle-btn:active,
+.dots-btn:active,
+.modal-close:active {
+  transform: scale(0.97);
+}
+
+.nav-item {
+  border-radius: var(--radius-lg);
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.nav-item.active {
+  color: var(--on-secondary-container);
+  font-weight: 850;
+}
+
+.nav-item.active::before {
+  background: var(--secondary-container);
+  box-shadow: none;
+  transition: width var(--motion-standard) var(--ease-enter);
+}
+
+.input-box,
+select.input-box,
+textarea.input-box,
+.admin-search input {
+  min-height: var(--size-control);
+  caret-color: var(--primary);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.input-box::placeholder,
+.admin-search input::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.72;
+}
+
+.input-box[aria-invalid="true"],
+.input-box.error,
+textarea.input-box[aria-invalid="true"],
+select.input-box[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+.field-error,
+.form-error,
+.validation-error,
+[role="alert"].field-help {
+  color: var(--error);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.required-mark,
+.field-required {
+  color: var(--error);
+  font-weight: 850;
+}
+
+.table-wrap,
+.movement-table,
+.history-table,
+.report-table {
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+  overflow: hidden;
+  overflow-x: auto;
+}
+
+.table-wrap table,
+.movement-table table,
+.history-table table,
+.report-table table {
+  background: transparent;
+}
+
+.table-wrap thead,
+.movement-table thead,
+.history-table thead,
+.report-table thead {
+  background: var(--surface-container);
+}
+
+.table-wrap tbody tr,
+.movement-table tbody tr,
+.history-table tbody tr,
+.report-table tbody tr {
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.table-wrap tbody tr:hover,
+.movement-table tbody tr:hover,
+.history-table tbody tr:hover,
+.report-table tbody tr:hover {
+  background: var(--surface-container);
+}
+
+.empty-state,
+.view-error,
+.loading-state {
+  border-radius: var(--radius-lg);
+}
+
+.empty-state {
+  background:
+    linear-gradient(135deg, var(--surface-container-low), var(--surface-container-lowest));
+}
+
+.badge,
+.chip,
+.status-badge,
+.period-chip,
+.admin-status {
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.toast,
+.admin-toast {
+  z-index: var(--z-toast);
+  animation: premium-toast-enter var(--motion-standard) var(--ease-enter);
+}
+
+@keyframes premium-toast-enter {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal-backdrop,
+.period-config-dialog::backdrop {
+  background: color-mix(in srgb, var(--surface) 22%, rgba(16, 20, 18, 0.72));
+}
+
+.modal-sheet,
+.period-config {
+  animation-duration: var(--motion-standard);
+  animation-timing-function: var(--ease-enter);
+}
+
+.modal-close,
+.period-config-close,
+.header-back-btn,
+.theme-toggle-btn,
+.dots-btn {
+  min-width: var(--size-icon-control);
+  min-height: var(--size-icon-control);
+}
+
+.modal-close,
+.period-config-close {
+  font-size: 0;
+}
+
+.modal-close::before,
+.period-config-close::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.appointment-complete-button,
+.empty-state-icon,
+.admin-empty-icon {
+  gap: 7px;
+}
+
+.appointment-complete-button svg,
+.chip-opt svg,
+.empty-state-icon svg,
+.admin-empty-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.modal-action-row .btn-sm,
+.period-config-actions .btn-sm {
+  min-height: var(--size-control);
+}
+
+.admin-status-pendiente {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+}
+
+.admin-status-activo {
+  background: var(--success-container);
+  color: var(--on-success-container);
+}
+
+.admin-status-bloqueado {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+@media (min-width: 1024px) {
+  .summary-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-stats,
+  .history-overview-grid {
+    gap: 16px;
+  }
+
+  .money-income,
+  .money-apartments,
+  .money-summary {
+    gap: 16px;
+  }
+
+  .service-grid,
+  .people-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+
+  .history-export-panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-card {
+    min-height: 0;
+  }
+
+  .summary-stats,
+  .history-overview-grid,
+  .income-methods-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .history-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-sheet {
+    animation-name: premium-bottom-sheet-enter;
+  }
+
+  .modal-action-row {
+    flex-direction: column-reverse;
+  }
+}
+
+@keyframes premium-bottom-sheet-enter {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary-stat-card,
+  .history-overview-card,
+  .nav-item,
+  .seg-tab,
+  .chip-opt,
+  .period-option,
+  .input-box,
+  .modal-sheet,
+  .period-config,
+  .toast,
+  .admin-toast {
+    transition: none;
+    animation: none;
+  }
+
+  .summary-stat-card:hover,
+  .history-overview-card:hover,
+  .seg-tab:active,
+  .chip-opt:active,
+  .period-option:active,
+  .btn-sm:active,
+  .nav-item:active,
+  .theme-toggle-btn:active,
+  .dots-btn:active,
+  .modal-close:active {
+    transform: none;
+  }
+}

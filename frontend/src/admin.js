@@ -10,6 +10,8 @@ import {
 } from "./core/api.js";
 import { cargarTemplates, representarPlantilla } from "./core/templates.js";
 import { crearHistorialControlador } from "./controllers/history.js";
+import { inicializarTema, toggleTema } from "./core/theme.js";
+import { confirmarDialog } from "./ui/modal.js";
 
 const ID_PESTANA_CLAVE = "fisioclara-tab-id";
 const ID_PESTANA_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
@@ -168,9 +170,13 @@ function enlazarPanel(usuarioActualId) {
       const userId = Number(eliminar.dataset.adminUserId);
       const usuario = usuarios.find((elemento) => elemento.id === userId);
       if (!Number.isSafeInteger(userId) || !usuario) return;
-      const confirmar = window.confirm(
-        `Eliminar la cuenta de ${usuario.name} y todos sus datos financieros y registros asociados. Esta acción es permanente y no se puede deshacer.`
-      );
+      const confirmar = await confirmarDialog({
+        title: "Eliminar cuenta",
+        message: `Eliminar la cuenta de ${usuario.name} y todos sus datos financieros y registros asociados. Esta acción es permanente y no se puede deshacer.`,
+        confirmLabel: "Eliminar cuenta",
+        cancelLabel: "Conservar cuenta",
+        danger: true
+      });
       if (!confirmar) return;
       eliminar.disabled = true;
       try {
@@ -199,7 +205,14 @@ function enlazarPanel(usuarioActualId) {
       const mensaje = role === "admin"
         ? `Dar permisos de administrador a ${user.name}? Podrá gestionar todas las cuentas de la clínica y consultar sus historiales financieros.`
         : `Quitar permisos de administrador a ${user.name}? Su cuenta seguirá activa como usuario.`;
-      if (!window.confirm(mensaje)) return;
+      const confirmar = await confirmarDialog({
+        title: role === "admin" ? "Otorgar administración" : "Quitar administración",
+        message: mensaje,
+        confirmLabel: role === "admin" ? "Otorgar permisos" : "Quitar permisos",
+        cancelLabel: "Cancelar",
+        danger: role !== "admin"
+      });
+      if (!confirmar) return;
       roleAction.disabled = true;
       try {
         await actualizarRolUsuarioAdmin(userId, role);
@@ -216,7 +229,16 @@ function enlazarPanel(usuarioActualId) {
     const userId = Number(action.dataset.adminUserId);
     if (!Number.isSafeInteger(userId)) return;
     const status = action.dataset.adminStatus;
-    if (status === "bloqueado" && !window.confirm("¿Suspender esta cuenta? Se cerrarán sus sesiones activas.")) return;
+    if (status === "bloqueado") {
+      const confirmar = await confirmarDialog({
+        title: "Suspender cuenta",
+        message: "¿Suspender esta cuenta? Se cerrarán sus sesiones activas.",
+        confirmLabel: "Suspender",
+        cancelLabel: "Mantener activa",
+        danger: true
+      });
+      if (!confirmar) return;
+    }
     action.disabled = true;
     try {
       await actualizarEstadoUsuarioAdmin(userId, status);
@@ -358,5 +380,9 @@ async function iniciarPortalAdmin() {
 }
 
 if (typeof document !== "undefined") {
+  inicializarTema();
+  document.getElementById("adminThemeToggle")?.addEventListener("click", () => {
+    toggleTema((mensaje) => mostrarToast(mensaje));
+  });
   void iniciarPortalAdmin();
 }

@@ -59,6 +59,7 @@ export function cargarConfiguracion(overrides = {}) {
     migrationDatabaseUrl,
     databaseSchema: overrides.schema ?? process.env.PG_SCHEMA ?? "public",
     dropSchemaOnClose: overrides.dropSchemaOnClose ?? false,
+    trustProxyHeaders: overrides.trustProxyHeaders ?? process.env.FISIOCLARA_TRUST_PROXY_HEADERS === "true",
     httpsKeyFile: httpsKeyFile ? path.resolve(SERVIDOR_ROOT, httpsKeyFile) : "",
     httpsCertFile: httpsCertFile ? path.resolve(SERVIDOR_ROOT, httpsCertFile) : "",
     accessKey: overrides.accessKey ?? process.env.FISIOCLARA_ACCESS_KEY ?? "",

@@ -1,0 +1,527 @@
+/* Shared Material 3 refinements for all existing product surfaces */
+
+:root {
+  --md-state-hover: rgba(23, 107, 93, 0.08);
+  --md-state-selected: var(--primary-container);
+  --md-state-disabled: 0.38;
+}
+
+[data-theme="dark"] {
+  --md-state-hover: rgba(116, 218, 198, 0.10);
+}
+
+.app-main {
+  background: transparent;
+}
+
+.app-main > * {
+  min-width: 0;
+}
+
+.summary-page,
+.agenda-page,
+.money-page,
+.history-page,
+.admin-dashboard-grid {
+  gap: clamp(14px, 2vw, 20px);
+}
+
+.card,
+.period-controls-panel,
+.period-navigation,
+.money-view-heading,
+.summary-toolbar,
+.agenda-section,
+.money-section,
+.history-period-card,
+.chart-card,
+.admin-users-panel,
+.admin-detail-panel,
+.admin-user-card {
+  border-color: var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-card);
+}
+
+.card:hover,
+.cita-row-card:hover,
+.tx-row-clickable:hover,
+.admin-user-card:hover {
+  border-color: var(--outline);
+}
+
+.section-head,
+.agenda-section-header,
+.money-view-heading,
+.history-view-heading,
+.admin-panel-heading {
+  min-height: 48px;
+}
+
+.section-head-title,
+.agenda-section-title,
+.money-view-heading h3,
+.history-view-heading h3,
+.admin-page-heading h1 {
+  color: var(--on-surface);
+  letter-spacing: -0.02em;
+}
+
+.seg-tabs,
+.agenda-tabs,
+.money-navigation-row,
+.period-options-row,
+.chip-select {
+  border-color: var(--outline-variant);
+  background: var(--surface-container);
+  border-radius: var(--radius-lg);
+  padding: 4px;
+}
+
+.seg-tab,
+.chip-opt,
+.agenda-tab,
+.money-nav,
+.period-option {
+  min-height: 44px;
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  color: var(--on-surface-variant);
+  font-weight: 750;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.seg-tab.active,
+.seg-tab[aria-selected="true"],
+.chip-opt.selected,
+.agenda-tab.active,
+.money-nav.active,
+.period-option.active,
+.period-option[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.seg-tab:hover,
+.chip-opt:hover,
+.agenda-tab:hover,
+.money-nav:hover,
+.period-option:hover {
+  background: var(--md-state-hover);
+  color: var(--on-surface);
+}
+
+.seg-tab.active:hover,
+.chip-opt.selected:hover,
+.agenda-tab.active:hover,
+.money-nav.active:hover,
+.period-option.active:hover {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.input-box,
+select.input-box,
+textarea.input-box,
+.admin-search input {
+  border-width: 1px;
+  border-color: var(--outline);
+  border-radius: var(--radius-xs);
+  background: var(--surface-container-lowest);
+  color: var(--on-surface);
+  min-height: 48px;
+}
+
+.input-box:hover:not(:disabled),
+select.input-box:hover:not(:disabled),
+textarea.input-box:hover:not(:disabled),
+.admin-search input:hover {
+  border-color: var(--on-surface);
+}
+
+.input-box:focus,
+select.input-box:focus,
+textarea.input-box:focus,
+.admin-search input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.field-label,
+.modal-section-subtitle {
+  color: var(--on-surface);
+}
+
+.field-help,
+.tx-sub,
+.cita-sub,
+.appointment-meta,
+.period-navigation-label {
+  color: var(--on-surface-variant);
+}
+
+.field-help {
+  line-height: 1.45;
+}
+
+.badge,
+.chip,
+.status-badge,
+.period-chip,
+.admin-status {
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.01em;
+}
+
+.callout,
+.view-error,
+.admin-message,
+.admin-error,
+.login-setup-message {
+  border-radius: var(--radius-md);
+}
+
+.callout-warn,
+.sync-pill-offline,
+.sync-pill-error {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+  border-color: transparent;
+}
+
+.callout-info,
+.sync-pill-syncing {
+  background: var(--info-container);
+  color: var(--on-info-container);
+  border-color: transparent;
+}
+
+.empty-state {
+  border: 1px dashed var(--outline);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+}
+
+.empty-state-icon,
+.admin-empty-icon {
+  border-radius: var(--radius-md);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.tx-row,
+.admin-user-card,
+.cita-row-card,
+.service-card,
+.person-card,
+.movement-row {
+  border-bottom-color: var(--outline-variant);
+}
+
+.tx-row-clickable,
+.cita-row-card,
+.service-card,
+.person-card,
+.admin-user-card,
+.movement-row {
+  border-radius: var(--radius-md);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.tx-row-clickable:hover,
+.admin-user-card:hover,
+.service-card:hover,
+.person-card:hover {
+  background: var(--surface-container);
+}
+
+.table-wrap,
+.movement-table,
+.history-table,
+.report-table,
+.admin-detail-panel {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--radius-md);
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface-container-low);
+}
+
+th {
+  height: 48px;
+  padding: 10px 12px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: var(--font-size-caption);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+
+td {
+  min-height: 52px;
+  padding: 12px;
+  border-bottom: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+.period-navigation {
+  min-height: 52px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+}
+
+.period-navigation .btn-sm,
+.dots-btn,
+.theme-toggle-btn,
+.header-back-btn,
+.modal-close {
+  border-radius: var(--radius-pill);
+}
+
+.modal-sheet,
+.period-config,
+.admin-login-card {
+  background: var(--surface-container-low);
+  border-color: var(--outline-variant);
+  box-shadow: var(--shadow-overlay);
+}
+
+.modal-head,
+.period-config-header {
+  background: var(--surface-container-low);
+  border-bottom-color: var(--outline-variant);
+}
+
+.modal-action-row,
+.period-config-actions {
+  background: var(--surface-container-low);
+  border-top-color: var(--outline-variant);
+}
+
+.toast,
+.admin-toast {
+  border-radius: var(--radius-lg);
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  box-shadow: var(--shadow-overlay);
+}
+
+.period-config-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(92dvh - env(safe-area-inset-bottom));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--on-surface);
+  overflow: visible;
+}
+
+.period-config-dialog::backdrop {
+  background: rgba(16, 20, 18, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.period-config {
+  max-height: calc(92dvh - env(safe-area-inset-bottom));
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-overlay);
+}
+
+.period-config-header h3 {
+  color: var(--on-surface);
+  font-size: var(--md-title);
+}
+
+.period-config-close {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-surface-variant);
+}
+
+.period-config-close:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.period-config-eyebrow {
+  color: var(--primary);
+}
+
+.period-config-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 22px -28px -28px;
+  padding: 14px 28px 20px;
+  background: var(--surface-container-low);
+  border-top: 1px solid var(--outline-variant);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.sync-pill,
+.theme-toggle-btn,
+.header-back-btn,
+.dots-btn {
+  border-radius: var(--radius-pill);
+  border-color: var(--outline-variant);
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.sync-pill:hover,
+.theme-toggle-btn:hover,
+.header-back-btn:hover,
+.dots-btn:hover {
+  background: var(--surface-container-high);
+  border-color: var(--outline);
+}
+
+.btn-sm:disabled,
+.theme-toggle-btn:disabled,
+.sync-pill:disabled,
+.header-back-btn:disabled,
+.dots-btn:disabled,
+.period-customize-trigger:disabled {
+  opacity: var(--md-state-disabled);
+  cursor: not-allowed;
+  filter: grayscale(0.15);
+  transform: none;
+  box-shadow: none;
+}
+
+.loading-state {
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  box-shadow: var(--shadow-card);
+}
+
+.loading-state-indicator,
+.projection-spinner {
+  border-color: var(--primary-container);
+  border-top-color: var(--primary);
+}
+
+.rule-card-progressbar,
+.progressbar,
+[role="progressbar"] {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-container-high);
+}
+
+.rule-card-progressbar > span,
+.progressbar > span,
+[role="progressbar"] > span {
+  background: var(--primary);
+  border-radius: inherit;
+}
+
+.skip-link {
+  border-radius: var(--radius-xs);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .card,
+  .period-controls-panel,
+  .history-period-card,
+  .chart-card,
+  .admin-users-panel,
+  .admin-detail-panel {
+    border-radius: var(--radius-md);
+  }
+
+  .table-wrap,
+  .movement-table,
+  .history-table,
+  .report-table {
+    margin-inline: -4px;
+  }
+
+  th,
+  td {
+    padding-inline: 10px;
+  }
+
+  .modal-action-row {
+    flex-direction: column-reverse;
+  }
+
+  .modal-action-row .btn-sm {
+    width: 100%;
+  }
+
+  .period-config-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(92dvh - env(safe-area-inset-bottom));
+    margin: auto 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .period-config {
+    max-height: calc(92dvh - env(safe-area-inset-bottom));
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .period-config-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .period-config-actions {
+    margin: 22px -16px calc(-20px - env(safe-area-inset-bottom));
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .tx-row-clickable,
+  .cita-row-card,
+  .service-card,
+  .person-card,
+  .admin-user-card,
+  .seg-tab,
+  .chip-opt,
+  .agenda-tab,
+  .money-nav,
+  .period-option {
+    transition: none;
+  }
+}

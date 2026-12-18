@@ -38,22 +38,8 @@ export async function manejarAdminRutas({ req, res, pathname, db, configuracion,
     if (!Number.isSafeInteger(userId)) {
       throw crearErrorSolicitud("El usuario indicado no es válido.");
     }
-    const user = await db.getGoogleUserById(userId);
-    if (!user) {
-      enviarJson(res, 404, { error: "No se encontró el usuario solicitado." });
-      return true;
-    }
-    if (user.status === "pendiente") {
-      enviarJson(res, 200, { hasData: false, state: null });
-      return true;
-    }
-    await db.logAdminAccess({
-      adminId: sesion.userId,
-      userId,
-      action: "consultar_datos"
-    });
-    const historial = await db.forUser(userId).readFinancialHistory();
-    enviarJson(res, 200, { hasData: true, state: historial });
+    const historial = await db.readAdminFinancialHistory(sesion.userId, userId);
+    enviarJson(res, 200, historial);
     return true;
   }
 

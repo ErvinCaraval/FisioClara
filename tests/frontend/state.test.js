@@ -309,6 +309,92 @@ test("remote sync uploads existing local user data when server is empty and pull
   assert.equal(almacenDescargar.getSyncInfo().revision, 5);
 });
 
+test("sync recovers local edits after the backend returns from startup unavailability", async () => {
+  let disponible = false;
+  let remoto = null;
+  let revision = 0;
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-05",
+    api: {
+      checkHealth: async () => disponible,
+      fetchRemoteState: async () => ({
+        revision,
+        isEmpty: !remoto,
+        state: remoto || {}
+      }),
+      pushRemoteState: async (estado, revisionEsperada) => {
+        if (revisionEsperada !== revision) {
+          const error = new Error("Revision conflict");
+          error.status = 409;
+          error.data = { currentRevision: revision };
+          throw error;
+        }
+        remoto = structuredClone(estado);
+        revision += 1;
+        return { revision, state: remoto };
+      }
+    }
+  });
+
+  assert.equal(await almacen.initRemoteSync(), false);
+  assert.equal(almacen.getSyncInfo().backendEnabled, false);
+  almacen.update((estado) => estado.pacientes.push({
+    id: "local-during-outage",
+    nombre: "Guardado local",
+    servicioIds: []
+  }));
+  disponible = true;
+
+  assert.equal(await almacen.initRemoteSync(), true);
+  assert.equal(almacen.getSyncInfo().status, "synced");
+  assert.equal(remoto.pacientes[0].id, "local-during-outage");
+});
+
+test("remote sync retries a local write after a temporary network outage", async () => {
+  let disponible = true;
+  let remoto = null;
+  let revision = 0;
+  const almacen = crearAlmacen({
+    nowProvider: () => "2026-12-05",
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({
+        revision,
+        isEmpty: !remoto,
+        state: remoto || {}
+      }),
+      pushRemoteState: async (estado, revisionEsperada) => {
+        if (!disponible) throw new Error("Backend unavailable");
+        if (revisionEsperada !== revision) {
+          const error = new Error("Revision conflict");
+          error.status = 409;
+          error.data = { currentRevision: revision };
+          throw error;
+        }
+        remoto = structuredClone(estado);
+        revision += 1;
+        return { revision, state: remoto };
+      }
+    }
+  });
+
+  await almacen.initRemoteSync();
+  disponible = false;
+  almacen.update((estado) => estado.pacientes.push({
+    id: "saved-while-offline",
+    nombre: "Cambios locales",
+    servicioIds: []
+  }));
+  await almacen.retrySync();
+  assert.equal(almacen.getSyncInfo().status, "offline");
+  assert.equal(almacen.getState().pacientes[0].id, "saved-while-offline");
+
+  disponible = true;
+  assert.equal(await almacen.retrySync(), true);
+  assert.equal(almacen.getSyncInfo().status, "synced");
+  assert.equal(remoto.pacientes[0].id, "saved-while-offline");
+});
+
 test("metrics failures remain visible to callers instead of silently returning financial zeros", async () => {
   const almacen = crearAlmacen({
     nowProvider: () => "2026-12-05",
@@ -400,6 +486,185 @@ test("remote state writes from saves and metric requests are serialized", async 
   assert.equal(maximoConcurrentWrites, 1);
   assert.equal(conflicts, 0);
   assert.equal(almacen.getSyncInfo().status, "synced");
+});
+
+async function sincronizarEdicionesConcurrentes(estadoInicial, actualizarPrimera, actualizarSegunda) {
+  let revision = 1;
+  let remoto = structuredClone(estadoInicial);
+  const api = {
+    checkHealth: async () => true,
+    fetchRemoteState: async () => ({
+      revision,
+      isEmpty: false,
+      state: structuredClone(remoto)
+    }),
+    pushRemoteState: async (estado, revisionEsperada) => {
+      await new Promise((resolver) => setTimeout(resolver, 5));
+      if (revisionEsperada !== revision) {
+        const error = new Error("Revision conflict");
+        error.status = 409;
+        error.data = { currentRevision: revision };
+        throw error;
+      }
+      remoto = structuredClone(estado);
+      revision += 1;
+      return { revision, state: structuredClone(remoto) };
+    }
+  };
+  const almacenes = [0, 1].map(() =>
+    crearAlmacen({ nowProvider: () => "2026-12-05", api })
+  );
+  await Promise.all(almacenes.map((almacen) => almacen.initRemoteSync()));
+  almacenes[0].update(actualizarPrimera);
+  almacenes[1].update(actualizarSegunda);
+  const resultados = await Promise.all(almacenes.map((almacen) => almacen.retrySync()));
+  return { almacenes, resultados, remoto };
+}
+
+test("concurrent patient service additions merge as a set after a revision conflict", async () => {
+  const { almacenes, resultados, remoto } = await sincronizarEdicionesConcurrentes(
+    {
+      meta: { hoyISO: "2026-12-05" },
+      servicios: [
+        { id: "srv_1", nombre: "Terapia uno", duracionMin: 30, valor: 50000, lugar: "Consultorio" },
+        { id: "srv_2", nombre: "Terapia dos", duracionMin: 60, valor: 80000, lugar: "Domicilio" }
+      ],
+      pacientes: [{ id: "pac_1", nombre: "Paciente", servicioIds: [] }],
+      citas: [],
+      cobros: [],
+      otrosGastos: [],
+      categoriasGastos: [],
+      apartados: [],
+      obligaciones: [],
+      auditoria: []
+    },
+    (estado) => estado.pacientes[0].servicioIds.push("srv_1"),
+    (estado) => estado.pacientes[0].servicioIds.push("srv_2")
+  );
+
+  assert.deepEqual(resultados, [true, true]);
+  assert.deepEqual(
+    remoto.pacientes[0].servicioIds.slice().sort(),
+    ["srv_1", "srv_2"]
+  );
+  assert.deepEqual(almacenes.map((almacen) => almacen.getSyncInfo().status), ["synced", "synced"]);
+});
+
+test("concurrent recurring occurrence additions merge by occurrence date", async () => {
+  const { almacenes, resultados, remoto } = await sincronizarEdicionesConcurrentes(
+    {
+      meta: { hoyISO: "2026-12-05" },
+      servicios: [],
+      pacientes: [],
+      citas: [],
+      cobros: [],
+      otrosGastos: [],
+      categoriasGastos: [],
+      apartados: [],
+      gastosRecurrentes: [{
+        id: "rec_1",
+        nombre: "Internet",
+        descripcion: "",
+        categoria: "Servicios",
+        frecuencia: "Diaria",
+        intervalo: 1,
+        valor: 65000,
+        tipoImporte: "fijo",
+        fechaInicio: "2026-12-05",
+        fechaFin: null,
+        estado: "activa",
+        ocurrencias: []
+      }],
+      obligaciones: [],
+      auditoria: []
+    },
+    (estado) => estado.gastosRecurrentes[0].ocurrencias.push({
+      fecha: "2026-12-06",
+      gastoId: null,
+      omitida: true
+    }),
+    (estado) => estado.gastosRecurrentes[0].ocurrencias.push({
+      fecha: "2026-12-07",
+      gastoId: null,
+      omitida: true
+    })
+  );
+
+  assert.deepEqual(resultados, [true, true]);
+  assert.deepEqual(
+    remoto.gastosRecurrentes[0].ocurrencias.map((ocurrencia) => ocurrencia.fecha).sort(),
+    ["2026-12-06", "2026-12-07"]
+  );
+  assert.deepEqual(almacenes.map((almacen) => almacen.getSyncInfo().status), ["synced", "synced"]);
+});
+
+test("concurrent payment additions merge after a revision conflict without losing either payment", async () => {
+  let revision = 1;
+  let remoto = null;
+  const api = {
+    checkHealth: async () => true,
+    fetchRemoteState: async () => ({
+      revision,
+      isEmpty: false,
+      state: structuredClone(remoto)
+    }),
+    pushRemoteState: async (estado, revisionEsperada) => {
+      await new Promise((resolver) => setTimeout(resolver, 5));
+      if (revisionEsperada !== revision) {
+        const error = new Error("Revision conflict");
+        error.status = 409;
+        error.data = { currentRevision: revision };
+        throw error;
+      }
+      remoto = structuredClone(estado);
+      revision += 1;
+      return { revision, state: structuredClone(remoto) };
+    }
+  };
+  const estadoInicial = {
+    meta: { hoyISO: "2026-12-05" },
+    servicios: [{ id: "srv_dom", nombre: "Terapia", duracionMin: 60, valor: 80000, lugar: "Domicilio" }],
+    pacientes: [],
+    citas: [],
+    cobros: [],
+    otrosGastos: [],
+    categoriasGastos: [],
+    apartados: [],
+    gastosRecurrentes: [],
+    seriesCitas: [],
+    periodosFinancieros: [],
+    auditoria: []
+  };
+  remoto = structuredClone(estadoInicial);
+  const primeraPestana = crearAlmacen({ nowProvider: () => "2026-12-05", api });
+  const segundaPestana = crearAlmacen({ nowProvider: () => "2026-12-05", api });
+  await primeraPestana.initRemoteSync();
+  await segundaPestana.initRemoteSync();
+
+  const crearCobro = (id, pagador) => ({
+    id,
+    citaId: null,
+    fecha: "2026-12-05",
+    monto: 50000,
+    medio: "Nequi",
+    pagador,
+    nota: "",
+    esDevolucion: false
+  });
+  primeraPestana.update((estado) => estado.cobros.push(crearCobro("pago-pestana-1", "Cliente Uno")));
+  segundaPestana.update((estado) => estado.cobros.push(crearCobro("pago-pestana-2", "Cliente Dos")));
+
+  const [primeraSincronizacion, segundaSincronizacion] = await Promise.all([
+    primeraPestana.retrySync(),
+    segundaPestana.retrySync()
+  ]);
+  const idsRemotos = remoto.cobros.map((pago) => pago.id).sort();
+
+  assert.deepEqual(idsRemotos, ["pago-pestana-1", "pago-pestana-2"]);
+  assert.equal(primeraSincronizacion, true);
+  assert.equal(segundaSincronizacion, true);
+  assert.equal(primeraPestana.getSyncInfo().status, "synced");
+  assert.equal(segundaPestana.getSyncInfo().status, "synced");
 });
 
 test("remote sync adopts expense type snapshots before saving a closed period again", async () => {

@@ -164,7 +164,10 @@
               <span class="badge {{badgeClass}}">{{status}}</span>
               {{#hasPayment}}<span class="badge {{paymentBadgeClass}}">{{paymentStatus}}</span>{{/hasPayment}}
               {{#canComplete}}
-              <button type="button" class="btn-sm btn-soft btn-compact" data-agenda-complete="{{id}}" title="Marcar cita como realizada">✓ Realizada</button>
+              <button type="button" class="btn-sm btn-soft btn-compact appointment-complete-button" data-agenda-complete="{{id}}" title="Marcar cita como realizada">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 7"/></svg>
+                <span>Realizada</span>
+              </button>
               {{/canComplete}}
               {{#canCollect}}
               <button type="button" class="btn-sm btn-primary btn-compact" data-agenda-collect="{{id}}" title="Registrar pago pendiente">$ Cobrar</button>
