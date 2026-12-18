@@ -1117,6 +1117,109 @@ test("database constraints reject invalid domains, malformed phones, and unsafe 
   }
 });
 
+test("the database rejects empty period closures and keeps valid closures on state writes", async () => {
+  const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
+  const cliente = await grupoConexiones.connect();
+  const periodo = {
+    id: "period_2026-01-01_2026-01-31",
+    opcion: "1m",
+    etiqueta: "Enero 2026",
+    inicio: "2026-01-01",
+    fin: "2026-01-31"
+  };
+  const periodos = [
+    periodo,
+    {
+      id: "period_2026-02-01_2026-02-28",
+      opcion: "1m",
+      etiqueta: "Febrero 2026",
+      inicio: "2026-02-01",
+      fin: "2026-02-28"
+    },
+    {
+      id: "period_2026-03-01_2026-03-31",
+      opcion: "1m",
+      etiqueta: "Marzo 2026",
+      inicio: "2026-03-01",
+      fin: "2026-03-31"
+    }
+  ];
+  try {
+    await cliente.query("BEGIN");
+    await cliente.query(
+      `INSERT INTO periodos_financieros
+         (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en)
+       VALUES ($1, $2, $3, $4, $5, 'cerrado', NOW())`,
+      [periodo.id, periodo.opcion, periodo.etiqueta, periodo.inicio, periodo.fin]
+    );
+    await assert.rejects(
+      cliente.query("COMMIT"),
+      (error) =>
+        error.code === "23514" &&
+        error.constraint === "ck_periodos_financieros_nonempty_close"
+    );
+    await cliente.query("ROLLBACK");
+
+    await cliente.query("BEGIN");
+    for (const periodoValido of periodos) {
+      await cliente.query(
+        `INSERT INTO periodos_financieros
+           (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en)
+         VALUES ($1, $2, $3, $4, $5, 'cerrado', NOW())`,
+        [
+          periodoValido.id,
+          periodoValido.opcion,
+          periodoValido.etiqueta,
+          periodoValido.inicio,
+          periodoValido.fin
+        ]
+      );
+    }
+    await cliente.query(
+      `INSERT INTO cobros
+         (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
+       VALUES ('cobro_periodo_valido', 0, $1, '2026-01-15', 25000, 'Efectivo', 'Cliente', '')`,
+      [periodo.id]
+    );
+    await cliente.query(
+      `INSERT INTO categorias_gastos (id, sort_order, nombre, frecuencia, tipo)
+       VALUES ('categoria_periodo_test', 0, 'Servicios', 'Ocasional', 'Personal')`
+    );
+    await cliente.query(
+      `INSERT INTO otros_gastos
+         (id, sort_order, periodo_id, categoria_id, frecuencia, fecha_ocurrencia,
+          fecha_pago, estado_pago, valor, nota)
+       VALUES
+         ('gasto_periodo_valido', 0, $1, 'categoria_periodo_test', 'Ocasional',
+          '2026-02-15', '2026-02-15', 'pagado', 1000, '')`,
+      [periodos[1].id]
+    );
+    await cliente.query(
+      `INSERT INTO entregas_apartado
+         (id, apartado_id, sort_order, fecha, monto, periodo_id, nombre_regla_snapshot)
+       VALUES ('aporte_periodo_valido', 'apa_diezmo', 0, '2026-03-15', 1000, $1, 'Diezmo')`,
+      [periodos[2].id]
+    );
+    await cliente.query("COMMIT");
+
+    const instantanea = await baseDatos.readState();
+    const estadoSiguiente = structuredClone(instantanea.state);
+    estadoSiguiente.meta.hoyISO = "2026-01-02";
+    await baseDatos.writeState(estadoSiguiente, {
+      expectedRevision: instantanea.revision
+    });
+    const persistido = await baseDatos.readState();
+    assert.ok(persistido.state.periodosFinancieros.every((elemento) => elemento.estado === "cerrado"));
+    assert.equal(persistido.state.cobros[0].periodoId, periodos[0].id);
+    assert.equal(persistido.state.otrosGastos[0].periodoId, periodos[1].id);
+    assert.equal(persistido.state.apartados[0].entregas[0].periodoId, periodos[2].id);
+  } finally {
+    cliente.release();
+    await grupoConexiones.end();
+    await baseDatos.close();
+  }
+});
+
 test("relational migration preserves legacy payment links and canonical expense occurrence dates", async () => {
   const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(
     "20261214_normalize_relational_links"

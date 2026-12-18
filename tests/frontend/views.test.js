@@ -10,6 +10,7 @@ import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/t
 import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
 import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
 import { crearResumenModelo } from "../../frontend/src/presenters/summary.js";
+import { periodoTieneMovimientosFinancieros } from "../../frontend/src/core/financial-periods.js";
 import { normalizarEstado } from "../../frontend/src/core/migrations.js";
 import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
 import { representarMoneyVista } from "../../frontend/src/views/money.js";
@@ -694,6 +695,54 @@ test("the financial period close control appears only in Projections", () => {
       assert.doesNotMatch(html, /data-period-jump-date/);
     }
   }
+});
+
+test("the financial period close control is disabled until the period has a movement", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+  const crearHtml = () => representarMoneyVista(crearMoneyModelo(estado, {
+    tab: "proyecciones",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  }));
+
+  const htmlVacio = crearHtml();
+  assert.match(htmlVacio, /data-close-financial-period disabled/);
+  assert.match(htmlVacio, /Sin movimientos: registra un cobro, gasto o aporte/);
+
+  estado.cobros.push({
+    id: "cobro-periodo",
+    fecha: "2026-12-05",
+    monto: 10000,
+    medio: "Efectivo",
+    pagador: "Cliente",
+    nota: "",
+    esDevolucion: false
+  });
+  assert.doesNotMatch(crearHtml(), /data-close-financial-period disabled/);
+});
+
+test("financial period movement detection uses payment, expense, and savings delivery dates", () => {
+  const periodo = {
+    id: "period_2026-12-01_2026-12-31",
+    inicio: "2026-12-01",
+    fin: "2026-12-31"
+  };
+  const estado = { cobros: [], otrosGastos: [], apartados: [] };
+  assert.equal(periodoTieneMovimientosFinancieros(estado, periodo), false);
+
+  estado.otrosGastos.push({
+    id: "gasto-pendiente",
+    estadoPago: "pendiente",
+    fechaOcurrencia: "2026-12-31",
+    fechaPago: null
+  });
+  assert.equal(periodoTieneMovimientosFinancieros(estado, periodo), true);
+
+  estado.otrosGastos = [];
+  estado.apartados.push({
+    entregas: [{ id: "aporte-asignado", fecha: "2027-01-15", periodoId: periodo.id }]
+  });
+  assert.equal(periodoTieneMovimientosFinancieros(estado, periodo), true);
 });
 
 test("apartments view highlights the estimated free balance and rule progress", () => {

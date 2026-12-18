@@ -30,3 +30,5 @@ Las migraciones se encuentran en `database/migrations/` y son inmutables una vez
 | `20261230_admin_setup_link_consumer.sql` | Vincula enlaces de configuración inicial al usuario consumidor. |
 | `20261231_period_customization_lock.sql` | Añade bloqueo de personalización del período en configuración. |
 | `20270101_expense_formula_snapshots.sql` | Añade instantáneas estructuradas `calculo_formula` y su restricción CHECK en `otros_gastos`. |
+| `20270102_allow_anchor_in_exact_periods.sql` | Permite anclas válidas en rangos exactos personalizados. |
+| `20270103_prevent_empty_financial_period_closures.sql` | Impide cerrar períodos sin cobros, gastos ni aportes registrados. |

@@ -4,6 +4,12 @@ import {
   formatearRangoEtiqueta,
   resolverPeriodoRango
 } from "./periods.js";
+import {
+  movimientoPerteneceAlPeriodo,
+  periodoTieneMovimientosFinancieros
+} from "../../../shared/financial-periods.js";
+
+export { movimientoPerteneceAlPeriodo, periodoTieneMovimientosFinancieros };
 
 /**
  * Construye el descriptor normalizado de un período financiero a partir de su configuración y rango.
@@ -134,16 +140,4 @@ export function asegurarPeriodoAbierto(estado, contexto) {
     estado.periodosFinancieros.push(periodo);
   }
   return periodo;
-}
-
-/**
- * Evalúa si un movimiento financiero pertenece al período indicado por ID o fecha.
- * @param {object} movimiento Registro de cobro, gasto o aporte.
- * @param {object} contexto Contexto del período evaluado.
- * @param {string} fecha Fecha efectiva del movimiento (`YYYY-MM-DD`).
- * @returns {boolean} `true` si el movimiento pertenece al período.
- */
-export function movimientoPerteneceAlPeriodo(movimiento, contexto, fecha) {
-  if (movimiento.periodoId) return movimiento.periodoId === contexto.id;
-  return Boolean(fecha && fecha >= contexto.inicio && fecha <= contexto.fin);
 }

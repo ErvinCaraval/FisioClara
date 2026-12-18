@@ -11,9 +11,10 @@ function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
 function controlCierrePeriodo(modelo) {
   return modelo.periodClosed
     ? `<div class="period-close-status" role="status">Período cerrado · ${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)} · <a href="/historial">Ver historial</a></div>`
-    : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period>
+    : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period${modelo.periodHasMovements ? "" : " disabled"}>
         <span class="period-close-main">Cerrar período seleccionado</span>
         <span class="period-close-range">${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)}</span>
+        ${modelo.periodHasMovements ? "" : '<span class="period-close-disabled-note">Sin movimientos: registra un cobro, gasto o aporte.</span>'}
       </button>`;
 }
 

@@ -52,7 +52,7 @@ Devuelve la instantánea PostgreSQL del usuario.
 
 Body: `{ "state": ..., "expectedRevision": number }`.
 
-Valida el estado completo, protección de períodos cerrados y revisión optimista.
+Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre de un período sin cobros, gastos ni aportes registrados.
 
 ### `POST /api/state/reset`
 

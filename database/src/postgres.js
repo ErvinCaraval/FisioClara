@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
+import { periodoTieneMovimientosFinancieros } from "../../shared/financial-periods.js";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
 import { construirLimpioEstado } from "./state/defaults.js";
@@ -151,6 +152,29 @@ function verificarCierresPeriodosInmutables(
   for (const [periodoId] of periodosCerrados) {
     if (periodosEliminables.has(periodoId) && !periodosSiguientes.has(periodoId)) continue;
     verificarEntregasPeriodo(periodoId, false);
+  }
+}
+
+async function verificarNuevosCierresPeriodosNoVacios(cliente, estado) {
+  const periodosExistentes = await cliente.query(
+    "SELECT id, estado FROM periodos_financieros"
+  );
+  const estadoPorPeriodo = new Map(
+    periodosExistentes.rows.map((periodo) => [periodo.id, periodo.estado])
+  );
+  for (const periodo of estado.periodosFinancieros || []) {
+    if (
+      periodo.estado === "cerrado" &&
+      estadoPorPeriodo.get(periodo.id) !== "cerrado" &&
+      !periodoTieneMovimientosFinancieros(estado, periodo)
+    ) {
+      const error = new Error(
+        "No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero."
+      );
+      error.statusCode = 409;
+      error.code = "EMPTY_FINANCIAL_PERIOD";
+      throw error;
+    }
   }
 }
 
@@ -586,6 +610,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         conflicto.currentRevision = actualRevision;
         throw conflicto;
       }
+      await verificarNuevosCierresPeriodosNoVacios(cliente, estado);
       if (protegerPeriodosCerrados) {
         const estadoAnterior = await leerEstadoInstantanea(cliente);
         verificarCierresPeriodosInmutables(

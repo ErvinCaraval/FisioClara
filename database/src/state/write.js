@@ -17,19 +17,29 @@ import { escribirAhorros } from "./write/savings.js";
  * @param {number} revision Nueva revisión optimista a registrar en `app_state_meta`.
  * @returns {Promise<Date>} Marca de tiempo de actualización persistida.
  * @throws {Error} Si falla alguna restricción relacional o de integridad.
- * @sideeffect Limpia y reescribe todas las tablas de dominio del esquema activo.
+ * @sideeffect Reemplaza el estado de dominio, actualizando los períodos existentes de forma incremental.
  */
 export async function escribirEstadoInternal(cliente, estado, revision) {
   const eliminarTables = [
     "asignaciones_cobro", "cita_servicios", "paciente_servicios", "serie_cita_dias",
     "configuraciones_apartado", "deducciones_apartado",
     "entregas_apartado", "gastos_recurrentes_ocurrencias", "otros_gastos",
-    "gastos_recurrentes", "cobros", "periodos_financieros", "citas",
+    "gastos_recurrentes", "cobros", "citas",
     "series_citas", "pacientes", "servicios", "categorias_gastos", "apartados",
     "auditoria", "periodicidad_period_configurations", "selector_period_configurations",
     "periodicidades"
   ];
   for (const tabla of eliminarTables) await cliente.query(`DELETE FROM ${tabla}`);
+  const periodosFinancieros = estado.periodosFinancieros || [];
+  const idsPeriodos = periodosFinancieros.map((periodo) => periodo.id);
+  if (idsPeriodos.length) {
+    await cliente.query(
+      "DELETE FROM periodos_financieros WHERE NOT (id = ANY($1::text[]))",
+      [idsPeriodos]
+    );
+  } else {
+    await cliente.query("DELETE FROM periodos_financieros");
+  }
 
   const actualizadoEn = new Date();
   const configuracion = estado.config || {};
@@ -100,11 +110,18 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
 
   const { categoryIdFor: categoriaIdentificadorFor, serviceIds: servicioIds } = await escribirCatalogs(cliente, estado);
   const citaIds = await escribirCitas(cliente, estado, servicioIds);
-  for (const periodo of estado.periodosFinancieros || []) {
+  for (const periodo of periodosFinancieros) {
     await cliente.query(
       `INSERT INTO periodos_financieros
          (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         opcion = EXCLUDED.opcion,
+         etiqueta = EXCLUDED.etiqueta,
+         fecha_inicio = EXCLUDED.fecha_inicio,
+         fecha_fin = EXCLUDED.fecha_fin,
+         estado = EXCLUDED.estado,
+         cerrado_en = EXCLUDED.cerrado_en`,
       [
         periodo.id,
         periodo.opcion,
