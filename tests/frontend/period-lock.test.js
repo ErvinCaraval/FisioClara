@@ -50,7 +50,7 @@ test("period personalization lock is released only by closing its matching perio
   assert.equal(estado.config.periodCustomizationLock, null);
 });
 
-test("locked period customization is available only in the shared Money navigation", () => {
+test("locked period customization is placed in the global Summary period controls", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-16");
   estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
 
@@ -61,18 +61,21 @@ test("locked period customization is available only in the shared Money navigati
     selectedDate: "2026-12-16"
   });
   const agenda = representarAgendaVista(agendaModelo);
-  const dineroModelo = crearMoneyModelo(estado, {
-    tab: "ingresos",
-    periodSource: "global",
-    expenseFrequency: "Todos"
-  });
-  const dinero = representarMoneyVista(dineroModelo);
 
-  assert.doesNotMatch(resumen, /data-period-customize/);
+  assert.equal([...resumen.matchAll(/data-period-customize/g)].length, 1);
+  assert.ok(resumen.indexOf("data-period-customize") > resumen.indexOf("summary-period-customization"));
+  assert.match(resumen, /data-period-customize[^>]*disabled/);
   assert.doesNotMatch(agenda, /data-period-customize/);
-  assert.equal([...dinero.matchAll(/data-period-customize/g)].length, 1);
-  assert.match(dinero, /data-period-customize[^>]*disabled/);
-  for (const html of [resumen, agenda, dinero]) {
+  for (const tab of ["ingresos", "gastos", "apartados", "resumen"]) {
+    const dinero = representarMoneyVista(crearMoneyModelo(estado, {
+      tab,
+      periodSource: "global",
+      expenseFrequency: "Todos"
+    }));
+    const customizationCount = [...dinero.matchAll(/data-period-customize/g)].length;
+    assert.equal(customizationCount, 0, `Money ${tab} should not render global period settings`);
+  }
+  for (const html of [resumen, agenda]) {
     assert.doesNotMatch(html, /Personalización pausada hasta cerrar el período/);
   }
 });

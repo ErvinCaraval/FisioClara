@@ -15,52 +15,13 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: center;
 }
 
 .money-navigation-row .money-tabs {
   width: min(100%, 720px);
   min-width: 0;
-  flex: 1 1 720px;
-}
-
-.money-period-settings {
-  display: flex;
-  min-width: 0;
-  flex: 0 0 auto;
-  padding-left: 16px;
-  border-left: 1px solid var(--border);
-  justify-content: flex-end;
-}
-
-.money-period-settings .period-customize-trigger {
-  min-height: 44px;
-  gap: 8px;
-  padding: 0 14px;
-  border: 1px solid var(--primary-border);
-  border-radius: 14px;
-  background: var(--primary-tint);
-  color: var(--primary);
-  box-shadow: none;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-
-.money-period-settings .period-customize-trigger:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  transform: translateY(-1px);
-}
-
-.period-customize-trigger svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
+  flex: 0 1 720px;
 }
 
 .period-close-status {
@@ -87,6 +48,7 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-4);
+  padding: clamp(12px, 1.8vw, 16px);
 }
 
 .money-view-heading {

@@ -10,6 +10,7 @@ import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/t
 import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
 import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
 import { crearResumenModelo } from "../../frontend/src/presenters/summary.js";
+import { normalizarEstado } from "../../frontend/src/core/migrations.js";
 import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
 import { representarMoneyVista } from "../../frontend/src/views/money.js";
 import { representarResumenVista } from "../../frontend/src/views/summary.js";
@@ -614,13 +615,13 @@ test("money presenter shows ordinary expense entries without the removed transpo
 });
 
 test("money projections let users choose training history and disclose model confidence", () => {
-  const modelo = crearMoneyModelo({
-    periodosFinancieros: [
-      { id: "p1", inicio: "2026-10-01", fin: "2026-10-30", estado: "cerrado" },
-      { id: "p2", inicio: "2026-11-01", fin: "2026-11-30", estado: "cerrado" },
-      { id: "p3", inicio: "2026-12-01", fin: "2026-12-30", estado: "cerrado" }
-    ]
-  }, {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+  estado.periodosFinancieros = [
+    { id: "p1", inicio: "2026-10-01", fin: "2026-10-30", estado: "cerrado" },
+    { id: "p2", inicio: "2026-11-01", fin: "2026-11-30", estado: "cerrado" },
+    { id: "p3", inicio: "2026-12-01", fin: "2026-12-30", estado: "cerrado" }
+  ];
+  const modelo = crearMoneyModelo(estado, {
     tab: "proyecciones",
     periodSource: "global",
     expenseFrequency: "Todos",
@@ -669,6 +670,25 @@ test("money projections let users choose training history and disclose model con
   assert.match(html, /\$120\.000/);
   assert.match(html, /La muestra es pequeña/);
   assert.match(html, /no se envían a servicios externos/);
+  assert.match(html, /class="money-period-controls period-controls-panel projection-period-controls"/);
+  assert.equal([...html.matchAll(/data-close-financial-period/g)].length, 1);
+});
+
+test("the financial period close control appears only in Projections", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+
+  for (const tab of ["ingresos", "gastos", "apartados", "resumen", "proyecciones"]) {
+    const html = representarMoneyVista(crearMoneyModelo(estado, {
+      tab,
+      periodSource: "global",
+      expenseFrequency: "Todos"
+    }));
+    assert.equal(
+      [...html.matchAll(/data-close-financial-period/g)].length,
+      tab === "proyecciones" ? 1 : 0,
+      `The close control should only appear in the Projections tab (got ${tab})`
+    );
+  }
 });
 
 test("apartments view highlights the estimated free balance and rule progress", () => {

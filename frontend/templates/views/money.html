@@ -3,9 +3,6 @@
     <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero">
       {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-din-tab="{{id}}">{{label}}</button>{{/tabs}}
     </div>
-    <div class="money-period-settings">
-      {{{periodCustomization}}}
-    </div>
   </div>
   {{#metricsUnavailable}}
   <div class="callout callout-warn" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
@@ -21,7 +18,7 @@
       </div>
     </div>
     <div class="income-period-controls period-controls-panel">
-      {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
+      {{{periodCarousel}}}{{{periodNavigation}}}
     </div>
     <div class="income-overview">
       <div class="income-total-card">
@@ -116,7 +113,7 @@
       </div>
     </div>
     <div class="money-period-controls period-controls-panel">
-      {{{scopeCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
+      {{{scopeCarousel}}}{{{periodNavigation}}}
     </div>
     <section class="card expense-summary">
       <div class="expense-summary-label">{{expenseSummaryLabel}}</div>
@@ -209,7 +206,7 @@
       </div>
     </div>
     <div class="money-period-controls period-controls-panel">
-      {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
+      {{{periodCarousel}}}{{{periodNavigation}}}
     </div>
     <div class="apartments-overview">
       <p class="apartments-calculation-note">{{apartmentCallout}}</p>
@@ -319,7 +316,7 @@
       </div>
     </div>
     <div class="money-period-controls period-controls-panel">
-      {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
+      {{{periodCarousel}}}{{{periodNavigation}}}
     </div>
     <div class="card money-chart-card">
       <div class="chart-card-heading">
@@ -365,6 +362,9 @@
         <h3>Proyecciones futuras</h3>
         <p>Entrena una tendencia con tus períodos cerrados para estimar ingresos, gastos y saldo.</p>
       </div>
+    </div>
+    <div class="money-period-controls period-controls-panel projection-period-controls">
+      {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
     </div>
     <section class="card projection-controls">
       <div class="projection-control-copy">

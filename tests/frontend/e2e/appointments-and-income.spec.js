@@ -159,6 +159,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
   estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.cobros.length === 1);
 
   await navegarA(pagina, "dinero");
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
   const rangoCerrado = await pagina.locator(".period-navigation-label").first().textContent();
   await pagina.locator("[data-close-financial-period]").click();
   const [anio, mes] = fecha.split("-").map(Number);

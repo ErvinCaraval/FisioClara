@@ -56,8 +56,7 @@ prueba("main sections support direct URLs, reload, and browser history", async (
 });
 
 prueba("custom inclusive period ranges are saved and restored from PostgreSQL", async ({ page: pagina, request: solicitud }) => {
-  await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await pagina.locator("[data-period-customize]").click();
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await pagina.locator("[data-period-mode]").selectOption("rango");
   await pagina.locator("[data-period-start]").fill("2026-12-10");
   await pagina.locator("[data-period-end]").fill("2027-01-10");
@@ -75,25 +74,24 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
     }
   });
   expect(estado.config.periodCustomizationLock).toBe("period_2026-12-10_2027-01-10");
-  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   ({ state: estado } = await leerRemotoEstado(solicitud));
   expect(estado.config.periodCustomizationLock).toBeNull();
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
-  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
-  await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await expect(pagina.locator("[data-period-customize]")).toBeEnabled();
+  await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeEnabled();
 
-  await pagina.locator('[data-period-option="7d"]').click();
+  await pagina.locator('[data-hoy-per="7d"]').click();
   await pagina.locator('[data-period-step="today"]').click();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText("14 al 20 dic 2026");
-  await pagina.locator("[data-period-customize]").click();
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("anclado");
   await pagina.locator("[data-period-interval]").fill("2");
@@ -117,7 +115,8 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await expect(pagina.locator("[data-period-customize]")).toBeDisabled();
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
@@ -127,8 +126,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
 
   await pagina.locator('[data-hoy-per="1m"]').click();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 ene al 11 feb 2027");
-  await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await pagina.locator("[data-period-customize]").click();
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("calendario");
   await pagina.locator("[data-period-apply]").click();
@@ -137,21 +135,135 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   expect(estado.config.selectorGlobal.modoPeriodo).toBe("calendario");
 });
 
-prueba("period customization appears once in the shared Money navigation", async ({ page: pagina }) => {
-  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+prueba("period customization appears only in Summary global period controls", async ({ page: pagina }) => {
+  const verificarFilaCentrada = async (selector) => {
+    const posiciones = await pagina.locator(selector).evaluate((fila) => {
+      const bounds = fila.getBoundingClientRect();
+      const carrusel = fila.querySelector(".carousel-shell").getBoundingClientRect();
+      return {
+        filaCentro: bounds.left + bounds.width / 2,
+        carruselCentro: carrusel.left + carrusel.width / 2
+      };
+    });
+    expect(Math.abs(posiciones.filaCentro - posiciones.carruselCentro)).toBeLessThan(2);
+  };
+  const verificarFechaCentrada = async (selector) => {
+    const posiciones = await pagina.locator(selector).evaluate((panel) => {
+      const bounds = panel.getBoundingClientRect();
+      const fecha = panel.querySelector(".period-navigation-shell").getBoundingClientRect();
+      return {
+        panelCentro: bounds.left + bounds.width / 2,
+        fechaCentro: fecha.left + fecha.width / 2
+      };
+    });
+    expect(Math.abs(posiciones.panelCentro - posiciones.fechaCentro)).toBeLessThan(2);
+  };
+  const verificarPersonalizacionCentrada = async () => {
+    const posiciones = await pagina.locator(".summary-toolbar").evaluate((toolbar) => {
+      const periodos = toolbar.querySelector(".period-options-control").getBoundingClientRect();
+      const boton = toolbar.querySelector(".summary-period-customization [data-period-customize]").getBoundingClientRect();
+      return {
+        periodosCentro: periodos.left + periodos.width / 2,
+        botonCentro: boton.left + boton.width / 2
+      };
+    });
+    expect(Math.abs(posiciones.periodosCentro - posiciones.botonCentro)).toBeLessThan(2);
+  };
+  const personalizar = pagina.locator(".summary-period-customization [data-period-customize]");
+  await expect(personalizar).toHaveCount(1);
+  await expect(personalizar).toBeVisible();
+  await verificarFilaCentrada(".summary-toolbar .period-options-row");
+  await verificarPersonalizacionCentrada();
+
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await pagina.locator('[data-ag-tab="citas"]').click();
+  await verificarFilaCentrada(".agenda-appointments-toolbar .period-options-row");
 
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await expect(pagina.locator("[data-period-customize]")).toHaveCount(1);
-  await expect(pagina.locator("[data-period-customize]")).toBeVisible();
-  await pagina.locator("[data-period-customize]").click();
+  await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  for (const pestana of ["ingresos", "gastos", "apartados", "resumen", "proyecciones"]) {
+    await pagina.locator(`[data-din-tab="${pestana}"]`).click();
+    await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+    await expect(pagina.locator("[data-close-financial-period]")).toHaveCount(
+      pestana === "proyecciones" ? 1 : 0
+    );
+    await verificarFilaCentrada(".money-period-controls .period-options-row");
+    if (pestana !== "proyecciones") {
+      await verificarFechaCentrada(
+        pestana === "ingresos" ? ".income-period-controls" : ".money-period-controls"
+      );
+    } else {
+      const posiciones = await pagina.locator(".projection-period-controls").evaluate((panel) => {
+        const fecha = panel.querySelector(".period-navigation-shell").getBoundingClientRect();
+        const cierre = panel.querySelector(".period-close-button, .period-close-status").getBoundingClientRect();
+        return {
+          fechaWidth: fecha.width,
+          cierreWidth: cierre.width,
+          fechaCentroY: fecha.top + fecha.height / 2,
+          cierreCentroY: cierre.top + cierre.height / 2
+        };
+      });
+      expect(Math.abs(posiciones.fechaWidth - posiciones.cierreWidth)).toBeLessThan(2);
+      expect(Math.abs(posiciones.fechaCentroY - posiciones.cierreCentroY)).toBeLessThan(2);
+    }
+  }
+
+  await pagina.locator('.nav-item[data-tab="hoy"]').click();
+  await pagina.setViewportSize({ width: 320, height: 640 });
+  const toolbarMobile = await pagina.locator(".summary-toolbar").boundingBox();
+  const opcionesMobile = await pagina.locator(".summary-toolbar .period-options-control").boundingBox();
+  const personalizarMobile = await personalizar.boundingBox();
+  expect(personalizarMobile.y).toBeGreaterThanOrEqual(opcionesMobile.y + opcionesMobile.height);
+  expect(personalizarMobile.x + personalizarMobile.width).toBeLessThanOrEqual(
+    toolbarMobile.x + toolbarMobile.width
+  );
+  await verificarFilaCentrada(".summary-toolbar .period-options-row");
+  await verificarPersonalizacionCentrada();
+  const distribucionPeriodos = await pagina
+    .locator(".summary-toolbar .period-options-row .carousel-track")
+    .evaluate((track) => {
+      const bounds = track.getBoundingClientRect();
+      const filas = new Map();
+      for (const opcion of track.querySelectorAll(".pill-tab")) {
+        const opcionBounds = opcion.getBoundingClientRect();
+        const claveFila = Math.round(opcionBounds.top);
+        const fila = filas.get(claveFila) || { left: opcionBounds.left, right: opcionBounds.right };
+        fila.left = Math.min(fila.left, opcionBounds.left);
+        fila.right = Math.max(fila.right, opcionBounds.right);
+        filas.set(claveFila, fila);
+      }
+      return {
+        centroTrack: bounds.left + bounds.width / 2,
+        anchoContenido: track.scrollWidth,
+        anchoTrack: track.clientWidth,
+        centrosFilas: [...filas.values()].map((fila) => (fila.left + fila.right) / 2)
+      };
+    });
+  expect(distribucionPeriodos.anchoContenido).toBeLessThanOrEqual(distribucionPeriodos.anchoTrack + 1);
+  expect(distribucionPeriodos.centrosFilas).toHaveLength(2);
+  for (const centroFila of distribucionPeriodos.centrosFilas) {
+    expect(Math.abs(centroFila - distribucionPeriodos.centroTrack)).toBeLessThan(2);
+  }
+  await personalizar.click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await expect(pagina.locator("[data-period-config-panel]")).toHaveAttribute("open", "");
+  const verificarAccionesVisibles = async () => {
+    const bounds = await pagina.evaluate(() => {
+      const body = document.querySelector(".period-config-body").getBoundingClientRect();
+      const actions = document.querySelector(".period-config-actions").getBoundingClientRect();
+      const dialog = document.querySelector(".period-config").getBoundingClientRect();
+      return { bodyBottom: body.bottom, actionsTop: actions.top, actionsBottom: actions.bottom, dialogBottom: dialog.bottom };
+    });
+    expect(bounds.actionsTop).toBeGreaterThanOrEqual(bounds.bodyBottom);
+    expect(bounds.actionsBottom).toBeLessThanOrEqual(bounds.dialogBottom);
+  };
+  await verificarAccionesVisibles();
   await pagina.getByRole("button", { name: "Cancelar" }).click();
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
   await pagina.setViewportSize({ width: 320, height: 640 });
   await pagina.locator("[data-period-customize]").click();
+  await verificarAccionesVisibles();
   const dialogoMovil = await pagina.locator("[data-period-config-panel]").boundingBox();
   expect(dialogoMovil.x).toBeGreaterThanOrEqual(0);
   expect(dialogoMovil.x + dialogoMovil.width).toBeLessThanOrEqual(320);
@@ -160,14 +272,68 @@ prueba("period customization appears once in the shared Money navigation", async
   await pagina.keyboard.press("Escape");
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
 
-  for (const pestana of ["ingresos", "gastos", "apartados", "resumen"]) {
-    await pagina.locator(`[data-din-tab="${pestana}"]`).click();
-    await expect(pagina.locator("[data-period-customize]")).toHaveCount(1);
-    await expect(pagina.locator("[data-period-customize]")).toBeVisible();
-  }
+  await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await expect(pagina.locator(".projection-period-controls")).toBeVisible();
+  const distribucionMovil = await pagina.locator(".projection-period-controls").evaluate((panel) => {
+    const fecha = panel.querySelector(".period-navigation-shell").getBoundingClientRect();
+    const cierre = panel.querySelector(".period-close-button, .period-close-status").getBoundingClientRect();
+    return {
+      fechaBottom: fecha.bottom,
+      cierreTop: cierre.top,
+      fechaWidth: fecha.width,
+      cierreWidth: cierre.width,
+      panelLeft: panel.getBoundingClientRect().left,
+      panelRight: panel.getBoundingClientRect().right,
+      fechaLeft: fecha.left,
+      fechaRight: fecha.right,
+      cierreLeft: cierre.left,
+      cierreRight: cierre.right,
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth
+    };
+  });
+  expect(distribucionMovil.fechaBottom).toBeLessThanOrEqual(distribucionMovil.cierreTop);
+  expect(Math.abs(distribucionMovil.fechaWidth - distribucionMovil.cierreWidth)).toBeLessThan(2);
+  expect(distribucionMovil.fechaLeft).toBeGreaterThanOrEqual(distribucionMovil.panelLeft);
+  expect(distribucionMovil.fechaRight).toBeLessThanOrEqual(distribucionMovil.panelRight);
+  expect(distribucionMovil.cierreLeft).toBeGreaterThanOrEqual(distribucionMovil.panelLeft);
+  expect(distribucionMovil.cierreRight).toBeLessThanOrEqual(distribucionMovil.panelRight);
+  expect(distribucionMovil.documentWidth).toBeLessThanOrEqual(distribucionMovil.viewportWidth);
 });
 
 prueba("main navigation, every period, theme persistence, backup modal and mobile layout", async ({ page: pagina }) => {
+  const verificarPeriodosEnDosFilas = async () => {
+    const distribucion = await pagina
+      .locator(".income-period-controls .carousel-track")
+      .evaluate((track) => {
+        const bounds = track.getBoundingClientRect();
+        const filas = new Map();
+        for (const opcion of track.querySelectorAll(".pill-tab")) {
+          const opcionBounds = opcion.getBoundingClientRect();
+          const fila = Math.round(opcionBounds.top);
+          const extremos = filas.get(fila) || { left: opcionBounds.left, right: opcionBounds.right };
+          extremos.left = Math.min(extremos.left, opcionBounds.left);
+          extremos.right = Math.max(extremos.right, opcionBounds.right);
+          filas.set(fila, extremos);
+        }
+        return {
+          display: getComputedStyle(track).display,
+          scrollWidth: track.scrollWidth,
+          clientWidth: track.clientWidth,
+          trackCenter: bounds.left + bounds.width / 2,
+          rowCenters: [...filas.values()].map((row) => (row.left + row.right) / 2),
+          optionCount: track.querySelectorAll(".pill-tab").length
+        };
+      });
+    expect(distribucion.display).toBe("flex");
+    expect(distribucion.scrollWidth).toBeLessThanOrEqual(distribucion.clientWidth + 1);
+    expect(distribucion.optionCount).toBe(7);
+    expect(distribucion.rowCenters).toHaveLength(2);
+    for (const center of distribucion.rowCenters) {
+      expect(Math.abs(center - distribucion.trackCenter)).toBeLessThan(2);
+    }
+  };
   await expect(pagina.getByRole("heading", { name: "Resumen general" })).toBeVisible();
   await expect(pagina.locator("#appMain")).not.toHaveAttribute("aria-busy", "true");
   await pagina.keyboard.press("Tab");
@@ -195,6 +361,42 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   for (const pestana of ["personas", "servicios", "citas"]) {
     await pagina.locator(`[data-ag-tab="${pestana}"]`).click();
     await expect(pagina.locator(`[data-ag-tab="${pestana}"]`)).toHaveAttribute("aria-selected", "true");
+  }
+  const verificarEtiquetasAgendaCentradas = async () => {
+    const posiciones = await pagina.locator(".agenda-tabs").evaluate((tabs) =>
+      [...tabs.querySelectorAll(".agenda-tab-label")].map((label) => {
+        const labelBounds = label.getBoundingClientRect();
+        const tabBounds = label.closest(".seg-tab").getBoundingClientRect();
+        return {
+          text: label.textContent.trim(),
+          labelCenter: labelBounds.left + labelBounds.width / 2,
+          tabCenter: tabBounds.left + tabBounds.width / 2
+        };
+      })
+    );
+    for (const etiqueta of posiciones) {
+      expect(Math.abs(etiqueta.labelCenter - etiqueta.tabCenter)).toBeLessThan(2);
+    }
+  };
+  await pagina.setViewportSize({ width: 1024, height: 768 });
+  await verificarEtiquetasAgendaCentradas();
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await verificarEtiquetasAgendaCentradas();
+  for (const [tab, section] of [
+    ["personas", ".agenda-people"],
+    ["servicios", ".agenda-services"]
+  ]) {
+    await pagina.locator(`[data-ag-tab="${tab}"]`).click();
+    for (const width of [390, 1024]) {
+      await pagina.setViewportSize({ width, height: 844 });
+      const inset = await pagina.locator(section).evaluate((content) => {
+        const bounds = content.getBoundingClientRect();
+        const headingText = content.querySelector(".view-section-heading > div").getBoundingClientRect();
+        return headingText.left - bounds.left;
+      });
+      expect(inset).toBeGreaterThanOrEqual(7);
+      expect(inset).toBeLessThanOrEqual(9);
+    }
   }
 
   await navegarA(pagina, "dinero");
@@ -271,15 +473,7 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   expect(mobileHeader.titleHeight).toBeLessThanOrEqual(mobileHeader.titleLineHeight + 2);
   expect(mobileHeader.subtitleDisplay).toBe("none");
   expect(mobileHeader.logoutHeight).toBeGreaterThanOrEqual(38);
-  const mobilePeriodCarousel = await pagina.locator(".income-period-controls .carousel-track").evaluate((track) => ({
-    display: getComputedStyle(track).display,
-    scrollWidth: track.scrollWidth,
-    clientWidth: track.clientWidth,
-    optionCount: track.querySelectorAll(".pill-tab").length
-  }));
-  expect(mobilePeriodCarousel.display).toBe("flex");
-  expect(mobilePeriodCarousel.scrollWidth).toBeGreaterThan(mobilePeriodCarousel.clientWidth);
-  expect(mobilePeriodCarousel.optionCount).toBe(7);
+  await verificarPeriodosEnDosFilas();
   await pagina.setViewportSize({ width: 320, height: 844 });
   const narrowHeader = await pagina.evaluate(() => {
     const title = document.querySelector(".app-title");
@@ -303,17 +497,7 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   expect(narrowHeader.titleFits).toBe(true);
   expect(narrowHeader.navigationLabelsFit).toBe(true);
   expect(narrowHeader.undersizedButtons).toEqual([]);
-  const narrowPeriodCarousel = await pagina.locator(".income-period-controls .carousel-track").evaluate((track) => ({
-    display: getComputedStyle(track).display,
-    overflowX: getComputedStyle(track).overflowX,
-    scrollWidth: track.scrollWidth,
-    clientWidth: track.clientWidth,
-    optionCount: track.querySelectorAll(".pill-tab").length
-  }));
-  expect(narrowPeriodCarousel.display).toBe("flex");
-  expect(narrowPeriodCarousel.overflowX).toBe("auto");
-  expect(narrowPeriodCarousel.scrollWidth).toBeGreaterThan(narrowPeriodCarousel.clientWidth);
-  expect(narrowPeriodCarousel.optionCount).toBe(7);
+  await verificarPeriodosEnDosFilas();
   await pagina.setViewportSize({ width: 390, height: 844 });
 
   const verificarNoHorizontalDesbordamiento = async () => {
@@ -363,27 +547,32 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
           const movimientosDesktop = await pagina.locator(".expense-movements").boundingBox();
           expect(await pagina.locator(".expense-obligations").count()).toBe(0);
           expect(movimientosDesktop.y).toBeGreaterThanOrEqual(resumenDesktop.y + resumenDesktop.height);
-          const personalizarDesktop = await pagina.locator(".period-customize-trigger").boundingBox();
-          const frecuenciaDesktop = await pagina.locator("[data-period-scope]").first().boundingBox();
-          const ajustesPeriodoDesktop = await pagina.locator(".money-period-settings").boundingBox();
-          expect(personalizarDesktop.y + personalizarDesktop.height).toBeLessThanOrEqual(frecuenciaDesktop.y);
-          expect(Math.abs(
-            personalizarDesktop.x + personalizarDesktop.width -
-            ajustesPeriodoDesktop.x - ajustesPeriodoDesktop.width
-          )).toBeLessThan(2);
-
+          await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
           await pagina.setViewportSize({ width: 390, height: 844 });
-          const personalizarMobile = await pagina.locator(".period-customize-trigger").boundingBox();
-          const frecuenciaMobile = await pagina.locator("[data-period-scope]").first().boundingBox();
-          const ajustesPeriodoMobile = await pagina.locator(".money-period-settings").boundingBox();
-          expect(personalizarMobile.y + personalizarMobile.height).toBeLessThanOrEqual(frecuenciaMobile.y);
-          expect(Math.abs(
-            personalizarMobile.x + personalizarMobile.width -
-            ajustesPeriodoMobile.x - ajustesPeriodoMobile.width
-          )).toBeLessThan(2);
+          await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
           expect(await pagina.locator(".expense-obligations").count()).toBe(0);
         }
       }
+      await pagina.setViewportSize({ width: 320, height: 900 });
+      const pestañasDinero = await pagina.locator(".money-tabs").evaluate((navigation) => {
+        const last = navigation.querySelector(".seg-tab:last-child");
+        navigation.scrollLeft = navigation.scrollWidth;
+        const lastBounds = last.getBoundingClientRect();
+        const bounds = navigation.getBoundingClientRect();
+        return {
+          overflowX: getComputedStyle(navigation).overflowX,
+          documentWidth: document.documentElement.scrollWidth,
+          viewportWidth: document.documentElement.clientWidth,
+          labelsStayWhole: [...navigation.querySelectorAll(".seg-tab")].every(
+            (tab) => getComputedStyle(tab).whiteSpace === "nowrap"
+          ),
+          lastTabReachable: lastBounds.right <= bounds.right + 1
+        };
+      });
+      expect(pestañasDinero.overflowX).toBe("auto");
+      expect(pestañasDinero.documentWidth).toBeLessThanOrEqual(pestañasDinero.viewportWidth);
+      expect(pestañasDinero.labelsStayWhole).toBe(true);
+      expect(pestañasDinero.lastTabReachable).toBe(true);
     }
   }
 });

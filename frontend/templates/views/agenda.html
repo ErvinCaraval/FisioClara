@@ -1,6 +1,6 @@
 <div class="agenda-page">
   <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
-    {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}">{{label}}<span>{{count}}</span></button>{{/tabs}}
+    {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
   </div>
 
   {{#showServices}}

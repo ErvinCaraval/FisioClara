@@ -1,5 +1,6 @@
 import { PERIODO_CONTEXTO_LABELS } from "../config/constants.js";
 import { formatearFechaCorto } from "../core/periods.js";
+import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarPlantilla } from "../core/templates.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 
@@ -16,6 +17,7 @@ export function representarResumenVista({
   selectedOption: seleccionadoOpcion,
   metrics: metricas,
   metricsUnavailable: metricasUnavailable = false,
+  periodCustomizationLockMessage: mensajeBloqueoPersonalizacion = "",
   todayAppointments: hoyCitas = [],
   todayOutsidePeriod: hoyFueraDelPeriodo = false,
   formatCOP: formatearCOP
@@ -43,8 +45,12 @@ export function representarResumenVista({
       rango,
       configuracion,
       mostrarHoyBoton,
-      "Navegación del período del resumen general"
+      "Navegación del período global"
     ),
+    periodCustomization: representarPersonalizacionPeriodo(configuracion, {
+      locked: Boolean(mensajeBloqueoPersonalizacion),
+      lockMessage: mensajeBloqueoPersonalizacion
+    }),
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,
     heroTitle: tieneProvisionalDiezmo ? "Ganancia estimada después del diezmo" : "Ganancia neta",

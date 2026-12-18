@@ -373,16 +373,6 @@ tr:last-child td {
   color: var(--primary);
 }
 
-.period-config-actions {
-  position: sticky;
-  bottom: 0;
-  margin: 22px -28px -28px;
-  padding: 14px 28px 20px;
-  background: var(--surface-container-low);
-  border-top: 1px solid var(--outline-variant);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-
 .sync-pill,
 .theme-toggle-btn,
 .header-back-btn,

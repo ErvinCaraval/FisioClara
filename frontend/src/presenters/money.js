@@ -7,8 +7,7 @@ import { obtenerMontoRecibidoForCita } from "../domain/payments.js";
 import { mismosAjustesPorPeriodo } from "../core/period-config.js";
 import {
   crearContextoPeriodo,
-  movimientoPerteneceAlPeriodo,
-  obtenerBloqueoPersonalizacionPeriodo
+  movimientoPerteneceAlPeriodo
 } from "../core/financial-periods.js";
 
 function crearRangoResolver(estado, periodoOrigen) {
@@ -322,9 +321,20 @@ function crearProyeccionesModelo(estado, {
   const periodosCerrados = (estado.periodosFinancieros || [])
     .filter((periodo) => periodo.estado === "cerrado")
     .sort((a, b) => a.fin.localeCompare(b.fin));
+  const configuracion = estado.config.selectorGlobal;
+  const referencia = configuracion.fechaReferencia || estado.meta.hoyISO;
+  const rango = resolverPeriodoRango(configuracion, referencia);
+  const contextoPeriodo = crearContextoPeriodo(configuracion, rango);
   return {
     tab: "proyecciones",
     closedPeriodCount: periodosCerrados.length,
+    config: configuracion,
+    range: rango,
+    activeRange: rango,
+    periodContext: contextoPeriodo,
+    periodClosed: periodosCerrados.some((periodo) => periodo.id === contextoPeriodo.id),
+    showTodayButton: estado.meta.hoyISO < rango.start || estado.meta.hoyISO > rango.end,
+    periodOptions: PERIODO_OPCIONES,
     projectionPeriodCount: cantidadPeriodos,
     projectionHorizon: horizonte,
     projectionData: datosProyeccion,
@@ -376,10 +386,6 @@ export function crearMoneyModelo(estado, {
   modelo.periodClosed = estado.periodosFinancieros?.some(
     (periodo) => periodo.id === modelo.periodContext.id && periodo.estado === "cerrado"
   ) || false;
-  modelo.periodCustomizationLockMessage = obtenerBloqueoPersonalizacionPeriodo(
-    estado,
-    modelo.periodContext
-  );
   modelo.activeRange = modelo.range || modelo.info.range;
   modelo.showTodayButton = estado.meta.hoyISO < modelo.activeRange.start || estado.meta.hoyISO > modelo.activeRange.end;
   modelo.periodOptions = PERIODO_OPCIONES;

@@ -162,6 +162,16 @@
   flex: 1;
 }
 
+.period-options-control .period-options-row {
+  justify-content: center;
+}
+
+.period-options-control .period-options-row > .carousel-shell {
+  width: fit-content;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
 .period-customize-trigger {
   min-height: 42px;
   padding: 0 15px;

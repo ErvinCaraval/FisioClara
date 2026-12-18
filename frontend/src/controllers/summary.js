@@ -5,9 +5,11 @@ import { crearResumenModelo } from "../presenters/summary.js";
 import { mostrarToast } from "../ui/toast.js";
 import { representarResumenVista } from "../views/summary.js";
 import { resolverPeriodoRango } from "../core/periods.js";
+import { bloquearPersonalizacionPeriodo } from "../core/financial-periods.js";
 import {
   moverPeriodoConfigurado,
-  seleccionarOpcionPeriodo
+  seleccionarOpcionPeriodo,
+  vincularConfiguracionPeriodo
 } from "../core/period-config.js";
 
 /**
@@ -52,6 +54,13 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
         almacen.saveState({ notify: false });
         alRepresentar();
       });
+    });
+    vincularConfiguracionPeriodo(container, modelo.config, {
+      locked: Boolean(modelo.periodCustomizationLockMessage),
+      lockMessage: modelo.periodCustomizationLockMessage,
+      onApply: () => bloquearPersonalizacionPeriodo(estado, modelo.config),
+      guardar: () => almacen.saveState({ notify: false }),
+      representar: alRepresentar
     });
     container.querySelector("#btnHoyVerAgenda")?.addEventListener("click", () => {
       navegar("agenda", "citas");
