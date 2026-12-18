@@ -30,7 +30,8 @@ export const migrationVersions = [
   "20261229_admin_bootstrap_and_role_management",
   "20261230_admin_setup_link_consumer",
   "20261231_period_customization_lock",
-  "20270101_expense_formula_snapshots"
+  "20270101_expense_formula_snapshots",
+  "20270102_allow_anchor_in_exact_periods"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,

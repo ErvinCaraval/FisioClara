@@ -7,6 +7,7 @@ import { mostrarToast } from "../ui/toast.js";
 import { representarAgendaVista } from "../views/agenda.js";
 import {
   moverPeriodoConfigurado,
+  notificarPeriodoSeleccionado,
   seleccionarOpcionPeriodo
 } from "../core/period-config.js";
 
@@ -105,6 +106,7 @@ export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), moda
       boton.addEventListener("click", () => {
         seleccionarOpcionPeriodo(selector, boton.getAttribute("data-agenda-view"));
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(selector, selector.fechaReferencia || estado.meta.hoyISO);
         representar(container, estado);
       });
     });
@@ -125,6 +127,7 @@ export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), moda
           estado.meta.hoyISO
         );
         almacen.saveState({ notify: false });
+        notificarPeriodoSeleccionado(selector, selector.fechaReferencia || estado.meta.hoyISO);
         representar(container, estado);
       });
     });

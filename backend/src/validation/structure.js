@@ -99,8 +99,7 @@ export function validarConfiguracionPeriodo(configuracion, etiqueta = "período"
   }
   if (modo === "rango") {
     verificar(
-      (configuracion.fechaAncla === undefined || configuracion.fechaAncla === null) &&
-        esValidoISOFecha(configuracion.customStart) &&
+      esValidoISOFecha(configuracion.customStart) &&
         esValidoISOFecha(configuracion.customEnd) &&
         configuracion.customStart <= configuracion.customEnd,
       `El rango personalizado de ${etiqueta} requiere fechas válidas y un inicio no posterior al fin.`

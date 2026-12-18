@@ -29,6 +29,28 @@ test("legacy active period customization migrates into its frequency-specific se
   });
 });
 
+test("range period normalization preserves a valid navigation anchor", () => {
+  const { state: estado } = normalizarEstado(
+    {
+      config: {
+        selectorGlobal: {
+          opcion: "6m",
+          modoPeriodo: "rango",
+          intervalo: 1,
+          fechaAncla: "2027-01-05",
+          customStart: "2027-01-05",
+          customEnd: "2027-07-04"
+        }
+      }
+    },
+    "2027-01-05"
+  );
+
+  assert.equal(estado.config.selectorGlobal.fechaAncla, "2027-01-05");
+  assert.equal(estado.config.selectorGlobal.ajustesPorPeriodo["6m"].fechaAncla, "2027-01-05");
+  assert.equal(estado.config.selectorGlobal.customEnd, "2027-07-04");
+});
+
 test("local state normalization preserves a formula snapshot on an expense", () => {
   const formula = {
     version: 1,

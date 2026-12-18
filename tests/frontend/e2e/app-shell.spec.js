@@ -62,18 +62,19 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator("[data-period-end]").fill("2027-01-10");
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 dic 2026 al 10 ene 2027");
+  await expect(pagina.locator("#toast")).toContainText("Para reactivar la personalización");
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 dic 2026 al 10 ene 2027");
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   let { state: estado } = await leerRemotoEstado(solicitud);
   expect(estado.config.selectorGlobal).toMatchObject({
     modoPeriodo: "rango",
-    customStart: "2026-12-10",
+    customStart: "2026-12-11",
     customEnd: "2027-01-10",
     ajustesPorPeriodo: {
-      "1m": { modoPeriodo: "rango", customStart: "2026-12-10", customEnd: "2027-01-10" }
+      "1m": { modoPeriodo: "rango", customStart: "2026-12-11", customEnd: "2027-01-10" }
     }
   });
-  expect(estado.config.periodCustomizationLock).toBe("period_2026-12-10_2027-01-10");
+  expect(estado.config.periodCustomizationLock).toBe("period_2026-12-11_2027-01-10");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
@@ -106,7 +107,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
     intervalo: 2,
     fechaAncla: "2026-12-10",
     ajustesPorPeriodo: {
-      "1m": { modoPeriodo: "rango", customStart: "2027-01-11", customEnd: "2027-02-11" },
+      "1m": { modoPeriodo: "rango", customStart: "2027-01-11", customEnd: "2027-02-10" },
       "7d": { modoPeriodo: "anclado", intervalo: 2, fechaAncla: "2026-12-10" }
     }
   });
@@ -125,7 +126,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
 
   await pagina.locator('[data-hoy-per="1m"]').click();
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 ene al 11 feb 2027");
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 ene al 10 feb 2027");
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("calendario");
@@ -188,7 +189,10 @@ prueba("period customization appears only in Summary global period controls", as
     await expect(pagina.locator("[data-close-financial-period]")).toHaveCount(
       pestana === "proyecciones" ? 1 : 0
     );
-    await verificarFilaCentrada(".money-period-controls .period-options-row");
+    const filaPeriodo = pestana === "ingresos"
+      ? ".income-period-controls .period-options-row"
+      : ".money-period-controls .period-options-row";
+    await verificarFilaCentrada(filaPeriodo);
     if (pestana !== "proyecciones") {
       await verificarFechaCentrada(
         pestana === "ingresos" ? ".income-period-controls" : ".money-period-controls"
@@ -417,6 +421,8 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     const opcion = pagina.locator(`[data-period-option="${periodo}"]`);
     await opcion.click();
     await expect(opcion).toHaveClass(/active/);
+    await expect(pagina.locator("#toast")).toBeVisible();
+    await expect(pagina.locator("#toast")).toContainText(":");
   }
   const periodoEtiqueta = pagina.locator(".period-navigation-label").first();
   const actualRango = await periodoEtiqueta.textContent();

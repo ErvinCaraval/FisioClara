@@ -1,5 +1,9 @@
 import { moverPeriodoConfigurado } from "./period-config.js";
-import { createFinancialPeriodId, resolverPeriodoRango } from "./periods.js";
+import {
+  createFinancialPeriodId,
+  formatearRangoEtiqueta,
+  resolverPeriodoRango
+} from "./periods.js";
 
 /**
  * Construye el descriptor normalizado de un período financiero a partir de su configuración y rango.
@@ -53,12 +57,18 @@ export function bloquearPersonalizacionPeriodo(estado, configuracion) {
  */
 export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
   if (estado.config?.periodCustomizationLock) {
-    return "Personalización pausada hasta cerrar el período en el que se aplicó.";
+    const coincidencia = estado.config.periodCustomizationLock.match(
+      /^period_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/
+    );
+    const rango = coincidencia
+      ? ` (${formatearRangoEtiqueta(coincidencia[1], coincidencia[2])})`
+      : "";
+    return `Para reactivar la personalización, ve a Dinero > Proyección, selecciona y cierra el mismo período${rango}. El cierre archiva sus movimientos y no se puede deshacer.`;
   }
   if (estado.periodosFinancieros?.some(
     (periodo) => periodo.id === contexto?.id && periodo.estado === "cerrado"
   )) {
-    return "Este período ya está cerrado; cambia a uno abierto para personalizarlo.";
+    return `Este período (${contexto.etiqueta}) ya está cerrado; selecciona un período abierto para personalizarlo.`;
   }
   return "";
 }
@@ -76,9 +86,9 @@ export function desbloquearPersonalizacionPeriodo(estado, periodoId) {
 }
 
 /**
- * Avanza automáticamente el selector global al siguiente período abierto cuando el seleccionado está cerrado.
+ * Avanza el selector global ante períodos cerrados y libera bloqueos obsoletos.
  * @param {object} estado Estado mutable de la aplicación.
- * @returns {boolean} `true` si el selector cambió de período.
+ * @returns {boolean} `true` si el selector cambió o se liberó un bloqueo obsoleto.
  */
 export function avanzarPeriodoCerradoSeleccionado(estado) {
   const configuracion = estado.config?.selectorGlobal;
@@ -87,8 +97,10 @@ export function avanzarPeriodoCerradoSeleccionado(estado) {
       .filter((periodo) => periodo.estado === "cerrado")
       .map((periodo) => periodo.id)
   );
+  let cambioEstado = periodosCerrados.has(estado.config?.periodCustomizationLock)
+    ? desbloquearPersonalizacionPeriodo(estado, estado.config.periodCustomizationLock)
+    : false;
   const periodosVisitados = new Set();
-  let avanzo = false;
 
   while (configuracion && periodosCerrados.size > periodosVisitados.size) {
     const referencia = configuracion.fechaReferencia || estado.meta.hoyISO;
@@ -97,10 +109,10 @@ export function avanzarPeriodoCerradoSeleccionado(estado) {
     if (!periodosCerrados.has(contexto.id) || periodosVisitados.has(contexto.id)) break;
     periodosVisitados.add(contexto.id);
     moverPeriodoConfigurado(configuracion, configuracion, rango, "next", estado.meta.hoyISO);
-    avanzo = true;
+    cambioEstado = true;
   }
 
-  return avanzo;
+  return cambioEstado;
 }
 
 /**

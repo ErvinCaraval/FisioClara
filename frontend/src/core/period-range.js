@@ -218,13 +218,26 @@ export function resolvePeriodRange(config = {}, referenceISO) {
     }
     const length = differenceDaysISO(start, end) + 1;
     const nextStart = addDaysISO(end, 1);
+    const option = config.opcion || "1m";
+    const supportsAnchoredCadence =
+      ["1d", "7d", "15d"].includes(option) ||
+      Object.prototype.hasOwnProperty.call(MONTHS_PER_OPTION, option);
+    const anchor = config.fechaAncla || start;
+    const cadenceRange = supportsAnchoredCadence
+      ? resolveAnchoredPeriod({
+          opcion: option,
+          intervalo: 1,
+          fechaAncla: anchor
+        }, start)
+      : null;
+    const followsCadence = cadenceRange?.start === start && cadenceRange.end === end;
     return {
       start,
       end,
-      prevStart: addDaysISO(start, -length),
-      prevEnd: addDaysISO(start, -1),
-      nextStart,
-      nextEnd: addDaysISO(nextStart, length - 1),
+      prevStart: followsCadence ? cadenceRange.prevStart : addDaysISO(start, -length),
+      prevEnd: followsCadence ? cadenceRange.prevEnd : addDaysISO(start, -1),
+      nextStart: followsCadence ? cadenceRange.nextStart : nextStart,
+      nextEnd: followsCadence ? cadenceRange.nextEnd : addDaysISO(nextStart, length - 1),
       isInProgress: reference >= start && reference <= end,
       label: formatRangeLabel(start, end),
       mode,

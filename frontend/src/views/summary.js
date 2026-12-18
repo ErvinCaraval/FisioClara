@@ -50,7 +50,6 @@ export function representarResumenVista({
     ),
     periodCustomization: representarPersonalizacionPeriodo(configuracion, {
       locked: Boolean(mensajeBloqueoPersonalizacion),
-      lockMessage: mensajeBloqueoPersonalizacion,
       referenceISO: hoyISO
     }),
     contextLabel: contextoEtiqueta,

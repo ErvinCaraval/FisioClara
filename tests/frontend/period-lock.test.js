@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bloquearPersonalizacionPeriodo, desbloquearPersonalizacionPeriodo } from "../../frontend/src/core/financial-periods.js";
+import {
+  avanzarPeriodoCerradoSeleccionado,
+  bloquearPersonalizacionPeriodo,
+  desbloquearPersonalizacionPeriodo,
+  obtenerBloqueoPersonalizacionPeriodo
+} from "../../frontend/src/core/financial-periods.js";
 import {
   representarPersonalizacionPeriodo,
   vincularConfiguracionPeriodo
@@ -78,9 +83,44 @@ test("locked period customization is placed in the global Summary period control
     const customizationCount = [...dinero.matchAll(/data-period-customize/g)].length;
     assert.equal(customizationCount, 0, `Money ${tab} should not render global period settings`);
   }
-  for (const html of [resumen, agenda]) {
-    assert.doesNotMatch(html, /Personalización pausada hasta cerrar el período/);
-  }
+  assert.doesNotMatch(resumen, /period-customize-lock|Para reactivar la personalización/);
+  assert.doesNotMatch(agenda, /Personalización pausada/);
+});
+
+test("a stale customization lock clears after its matching period is already closed", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-16");
+  const configuracion = estado.config.selectorGlobal;
+  Object.assign(configuracion, {
+    modoPeriodo: "rango",
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10",
+    fechaReferencia: "2026-12-10"
+  });
+  const periodoId = "period_2026-12-10_2027-01-10";
+  estado.config.periodCustomizationLock = periodoId;
+  estado.periodosFinancieros.push({ id: periodoId, estado: "cerrado" });
+
+  assert.equal(avanzarPeriodoCerradoSeleccionado(estado), true);
+  assert.equal(estado.config.periodCustomizationLock, null);
+  assert.equal(configuracion.customStart, "2027-01-11");
+  assert.equal(configuracion.customEnd, "2027-02-11");
+  assert.equal(
+    obtenerBloqueoPersonalizacionPeriodo(estado, { id: "period_2027-01-11_2027-02-11" }),
+    ""
+  );
+});
+
+test("clearing a stale lock is reported even when the selector is on another period", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-16");
+  estado.config.periodCustomizationLock = "period_2026-11-01_2026-11-30";
+  estado.periodosFinancieros.push({
+    id: "period_2026-11-01_2026-11-30",
+    estado: "cerrado"
+  });
+
+  assert.equal(avanzarPeriodoCerradoSeleccionado(estado), true);
+  assert.equal(estado.config.periodCustomizationLock, null);
+  assert.equal(estado.config.selectorGlobal.fechaReferencia, "2026-12-16");
 });
 
 test("period customization handler refuses to open while the lock is active", () => {
@@ -146,7 +186,9 @@ test("exact-range fields initialize from the selected cadence and clear constrai
   const rangeFields = { hidden: true };
   const start = makeInput("start");
   const end = makeInput("end");
-  const apply = { addEventListener() {} };
+  const apply = {
+    addEventListener: (event, callback) => listeners.set(`apply-${event}`, callback)
+  };
   const elements = new Map([
     ["[data-period-customize]", trigger],
     ["[data-period-config-panel]", panel],
@@ -162,11 +204,12 @@ test("exact-range fields initialize from the selected cadence and clear constrai
     querySelectorAll: () => []
   };
 
-  vincularConfiguracionPeriodo(container, {
+  const configuracion = {
     opcion: "7d",
     fechaReferencia: "2026-12-10",
     modoPeriodo: "calendario"
-  }, {
+  };
+  vincularConfiguracionPeriodo(container, configuracion, {
     guardar() {},
     representar() {}
   });
@@ -175,14 +218,20 @@ test("exact-range fields initialize from the selected cadence and clear constrai
   listeners.get("mode-change")();
   assert.equal(start.value, "2026-12-07");
   assert.equal(end.value, "2026-12-13");
-  assert.equal(start.max, "2026-12-13");
-  assert.equal(end.min, "2026-12-07");
+  assert.equal(start.max, "");
+  assert.equal(end.min, "");
 
-  start.value = "2026-12-20";
+  start.value = "2026-12-15";
   listeners.get("start-input")();
-  assert.notEqual(start.validationMessage, "");
-  end.value = "2026-12-20";
+  assert.equal(start.value, "2026-12-15");
+  assert.equal(end.value, "2026-12-21");
+  assert.equal(start.max, "");
+  assert.equal(end.min, "");
+
+  end.value = "2026-12-08";
   listeners.get("end-input")();
+  assert.equal(start.value, "2026-12-02");
+  assert.equal(end.value, "2026-12-08");
   assert.equal(start.validationMessage, "");
   assert.equal(end.validationMessage, "");
 
@@ -192,6 +241,61 @@ test("exact-range fields initialize from the selected cadence and clear constrai
   assert.equal(end.min, "");
   assert.equal(start.validationMessage, "");
   assert.equal(end.validationMessage, "");
+
+  const allCadences = [
+    ["1d", "2026-06-03", "2026-06-03", "2026-06-03", "2026-06-04", "2026-06-04", "2026-06-04"],
+    ["7d", "2026-06-03", "2026-06-03", "2026-06-09", "2026-06-10", "2026-06-04", "2026-06-10"],
+    ["15d", "2026-06-03", "2026-06-03", "2026-06-17", "2026-06-20", "2026-06-06", "2026-06-20"],
+    ["1m", "2026-06-03", "2026-06-03", "2026-07-02", "2026-06-20", "2026-05-21", "2026-06-20"],
+    ["3m", "2026-06-03", "2026-06-03", "2026-09-02", "2026-06-20", "2026-03-21", "2026-06-20"],
+    ["6m", "2026-06-03", "2026-06-03", "2026-12-02", "2026-06-20", "2025-12-21", "2026-06-20"],
+    ["6m", "2027-01-05", "2027-01-05", "2027-07-04", "2027-07-04", "2027-01-05", "2027-07-04"],
+    ["1y", "2026-06-03", "2026-06-03", "2027-06-02", "2026-06-20", "2025-06-21", "2026-06-20"],
+    ["1y", "2026-06-01", "2026-06-01", "2027-05-31", "2027-06-01", "2026-06-02", "2027-06-01"]
+  ];
+  mode.value = "rango";
+  listeners.get("mode-change")();
+  for (const [opcion, inicio, inicioDesde, finDesde, fin, inicioHasta, finHasta] of allCadences) {
+    configuracion.opcion = opcion;
+    start.value = inicio;
+    listeners.get("start-input")();
+    assert.equal(start.value, inicioDesde, `start for ${opcion} after changing start`);
+    assert.equal(end.value, finDesde, `end for ${opcion} after changing start`);
+    end.value = fin;
+    listeners.get("end-input")();
+    assert.equal(start.value, inicioHasta, `start for ${opcion} after changing end`);
+    assert.equal(end.value, finHasta, `end for ${opcion} after changing end`);
+  }
+
+  const boundaryCases = [
+    ["1d", "2026-12-31", "2026-12-31", "2026-12-31", "2027-01-01", "2027-01-01", "2027-01-01"],
+    ["7d", "2026-12-31", "2026-12-31", "2027-01-06", "2027-01-01", "2026-12-26", "2027-01-01"],
+    ["15d", "2026-12-31", "2026-12-31", "2027-01-14", "2027-01-01", "2026-12-18", "2027-01-01"],
+    ["1m", "2024-01-31", "2024-01-31", "2024-02-28", "2024-02-29", "2024-02-01", "2024-02-29"],
+    ["3m", "2026-12-31", "2026-12-31", "2027-03-30", "2027-01-01", "2026-10-02", "2027-01-01"],
+    ["6m", "2026-12-31", "2026-12-31", "2027-06-29", "2027-01-01", "2026-07-02", "2027-01-01"],
+    ["1y", "2026-12-31", "2026-12-31", "2027-12-30", "2027-01-01", "2026-01-02", "2027-01-01"]
+  ];
+  for (const [opcion, inicio, inicioDesde, finDesde, fin, inicioHasta, finHasta] of boundaryCases) {
+    configuracion.opcion = opcion;
+    start.value = inicio;
+    listeners.get("start-change")();
+    assert.equal(start.value, inicioDesde, `boundary start for ${opcion}`);
+    assert.equal(end.value, finDesde, `boundary end for ${opcion}`);
+    end.value = fin;
+    listeners.get("end-change")();
+    assert.equal(start.value, inicioHasta, `boundary start from end for ${opcion}`);
+    assert.equal(end.value, finHasta, `boundary end from end for ${opcion}`);
+  }
+
+  configuracion.opcion = "1m";
+  mode.value = "rango";
+  listeners.get("mode-change")();
+  end.value = "2024-03-30";
+  listeners.get("end-input")();
+  assert.equal(start.value, "2024-02-29");
+  listeners.get("apply-click")();
+  assert.equal(configuracion.fechaAncla, "2024-03-31");
 });
 
 test("rendered exact-range dates use the active calendar cadence and preserve saved custom bounds", () => {

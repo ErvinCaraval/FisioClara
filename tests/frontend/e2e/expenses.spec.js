@@ -212,6 +212,8 @@ prueba("schedules recurring expenses and creates only the occurrence due today",
     valor: 65000
   });
   await expect(pagina.locator(".expense-schedules")).toContainText("Internet del consultorio");
+  await expect(pagina.locator(".expense-schedule-row")).toContainText("1 gasto generado");
+  await expect(pagina.locator(`[data-edit-otro-gasto="${generados[0].id}"]`)).toBeVisible();
 
   const metricas = await solicitud.get(`/api/metrics?start=${hoy}&end=${hoy}`);
   const metricasJson = await metricas.json();

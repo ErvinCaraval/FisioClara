@@ -1,5 +1,5 @@
 import { MONEY_PESTANA_LABELS } from "../config/constants.js";
-import { formatearFechaCorto } from "../core/periods.js";
+import { formatearFechaCorto, formatearRangoEtiqueta } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 import { representarProyecciones } from "../presenters/projections.js";
@@ -10,8 +10,11 @@ function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
 
 function controlCierrePeriodo(modelo) {
   return modelo.periodClosed
-    ? '<div class="period-close-status" role="status">Período cerrado · <a href="/historial">Ver historial</a></div>'
-    : '<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period>Cerrar y guardar período</button>';
+    ? `<div class="period-close-status" role="status">Período cerrado · ${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)} · <a href="/historial">Ver historial</a></div>`
+    : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period>
+        <span class="period-close-main">Cerrar período seleccionado</span>
+        <span class="period-close-range">${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)}</span>
+      </button>`;
 }
 
 function periodoCarousel(configuracion, section, opciones) {

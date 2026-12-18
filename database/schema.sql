@@ -209,7 +209,7 @@ CREATE TABLE application_settings (
     period_custom_end date,
     period_customization_lock text,
     CONSTRAINT application_settings_id_check CHECK ((id = 1)),
-    CONSTRAINT ck_application_settings_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
+    CONSTRAINT ck_application_settings_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
     CONSTRAINT ck_application_settings_period_interval CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
     CONSTRAINT ck_application_settings_period_mode CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text]))),
     CONSTRAINT ck_application_settings_tipo_empresa CHECK ((tipo_empresa = ANY (ARRAY['PN'::text, 'PJ'::text])))
@@ -575,7 +575,7 @@ CREATE TABLE periodicidad_period_configurations (
     period_anchor_date date,
     period_custom_start date,
     period_custom_end date,
-    CONSTRAINT periodicidad_period_configurations_check CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
+    CONSTRAINT periodicidad_period_configurations_check CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
     CONSTRAINT periodicidad_period_configurations_period_interval_check CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
     CONSTRAINT periodicidad_period_configurations_period_mode_check CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text])))
 );
@@ -598,7 +598,7 @@ CREATE TABLE periodicidades (
     period_custom_end date,
     CONSTRAINT ck_periodicidades_estado CHECK ((estado = ANY (ARRAY['activa'::text, 'suspendida'::text, 'finalizada'::text]))),
     CONSTRAINT ck_periodicidades_module_key CHECK ((module_key = ANY (ARRAY['ingresos'::text, 'gastos'::text, 'apartados'::text, 'resumen'::text, 'obligaciones'::text]))),
-    CONSTRAINT ck_periodicidades_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
+    CONSTRAINT ck_periodicidades_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
     CONSTRAINT ck_periodicidades_period_interval CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
     CONSTRAINT ck_periodicidades_period_mode CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text])))
 );
@@ -633,7 +633,7 @@ CREATE TABLE selector_period_configurations (
     period_anchor_date date,
     period_custom_start date,
     period_custom_end date,
-    CONSTRAINT selector_period_configurations_check CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
+    CONSTRAINT selector_period_configurations_check CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
     CONSTRAINT selector_period_configurations_period_interval_check CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
     CONSTRAINT selector_period_configurations_period_mode_check CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text])))
 );
@@ -1638,7 +1638,8 @@ VALUES
   ('20261229_admin_bootstrap_and_role_management'),
   ('20261230_admin_setup_link_consumer'),
   ('20261231_period_customization_lock'),
-  ('20270101_expense_formula_snapshots')
+  ('20270101_expense_formula_snapshots'),
+  ('20270102_allow_anchor_in_exact_periods')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)
