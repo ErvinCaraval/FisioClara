@@ -1,7 +1,33 @@
 import { expect, prueba as pruebaSinBootstrap } from "./playwright-api.js";
 import { prueba, navegarA, leerRemotoEstado } from "./support.js";
+import { resolverPeriodoRango } from "../../../frontend/src/core/periods.js";
 
 const periods = ["1d", "7d", "15d", "1m", "3m", "6m", "1y"];
+
+async function registrarMovimientoParaPeriodoActual(pagina, solicitud) {
+  const inicial = await leerRemotoEstado(solicitud);
+  const rango = resolverPeriodoRango(
+    inicial.state.config.selectorGlobal,
+    inicial.state.config.selectorGlobal.fechaReferencia || inicial.state.meta.hoyISO
+  );
+  const estado = structuredClone(inicial.state);
+  estado.cobros.push({
+    id: `cob_period_close_${Date.now()}`,
+    fecha: rango.start,
+    monto: 1000,
+    medio: "Efectivo",
+    pagador: "Prueba de cierre",
+    nota: "",
+    esDevolucion: false
+  });
+  const respuesta = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+  expect(respuesta.ok()).toBeTruthy();
+  await pagina.reload();
+  await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+}
 
 pruebaSinBootstrap("unauthenticated visitors only see the Google login gate", async ({ page }) => {
   await page.route("**/api/auth/session", (route) =>
@@ -81,6 +107,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await registrarMovimientoParaPeriodoActual(pagina, solicitud);
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
@@ -118,6 +145,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
+  await registrarMovimientoParaPeriodoActual(pagina, solicitud);
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);

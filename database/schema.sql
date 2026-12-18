@@ -57,6 +57,62 @@ $$;
 
 
 --
+-- Name: prevent_empty_financial_period_closure(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION prevent_empty_financial_period_closure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.estado = OLD.estado THEN
+    RETURN NULL;
+  END IF;
+
+  IF NEW.estado <> 'cerrado' THEN
+    RETURN NULL;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM cobros
+    WHERE periodo_id = NEW.id
+       OR (
+         periodo_id IS NULL
+         AND fecha BETWEEN NEW.fecha_inicio AND NEW.fecha_fin
+       )
+  ) OR EXISTS (
+    SELECT 1
+    FROM otros_gastos
+    WHERE periodo_id = NEW.id
+       OR (
+         periodo_id IS NULL
+         AND (
+           CASE
+             WHEN estado_pago = 'pendiente' THEN fecha_ocurrencia
+             ELSE COALESCE(fecha_pago, fecha_ocurrencia)
+           END
+         ) BETWEEN NEW.fecha_inicio AND NEW.fecha_fin
+       )
+  ) OR EXISTS (
+    SELECT 1
+    FROM entregas_apartado
+    WHERE periodo_id = NEW.id
+       OR (
+         periodo_id IS NULL
+         AND fecha BETWEEN NEW.fecha_inicio AND NEW.fecha_fin
+       )
+  ) THEN
+    RETURN NULL;
+  END IF;
+
+  RAISE EXCEPTION 'No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero.'
+    USING ERRCODE = '23514',
+          CONSTRAINT = 'ck_periodos_financieros_nonempty_close';
+END;
+$$;
+
+
+--
 -- Name: validate_payment_allocation_rows(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1337,6 +1393,13 @@ CREATE CONSTRAINT TRIGGER trg_cobros_allocation_integrity AFTER INSERT OR UPDATE
 
 
 --
+-- Name: periodos_financieros trg_periodos_financieros_nonempty_close; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER trg_periodos_financieros_nonempty_close AFTER INSERT OR UPDATE ON periodos_financieros DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION prevent_empty_financial_period_closure();
+
+
+--
 -- Name: serie_cita_dias trg_serie_cita_dias_weekdays; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1639,7 +1702,8 @@ VALUES
   ('20261230_admin_setup_link_consumer'),
   ('20261231_period_customization_lock'),
   ('20270101_expense_formula_snapshots'),
-  ('20270102_allow_anchor_in_exact_periods')
+  ('20270102_allow_anchor_in_exact_periods'),
+  ('20270103_prevent_empty_financial_period_closures')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

@@ -25,7 +25,8 @@ VALUES
   ('20261230_admin_setup_link_consumer'),
   ('20261231_period_customization_lock'),
   ('20270101_expense_formula_snapshots'),
-  ('20270102_allow_anchor_in_exact_periods')
+  ('20270102_allow_anchor_in_exact_periods'),
+  ('20270103_prevent_empty_financial_period_closures')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

@@ -9,11 +9,46 @@ import {
   registrarGasto
 } from "./support.js";
 import {
+  createFinancialPeriodId,
   agregarDiasISO,
   agregarMesesClamped,
   formatearRangoEtiqueta,
   resolverPeriodoRango
 } from "../../../frontend/src/core/periods.js";
+
+prueba("no permite cerrar un período vacío desde la proyección ni desde la API", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "dinero");
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  const botonCierre = pagina.locator("[data-close-financial-period]");
+  await expect(botonCierre).toBeDisabled();
+  await expect(botonCierre).toContainText("Sin movimientos");
+
+  const inicial = await leerRemotoEstado(solicitud);
+  const rango = resolverPeriodoRango(
+    inicial.state.config.selectorGlobal,
+    inicial.state.meta.hoyISO
+  );
+  const periodoId = createFinancialPeriodId(rango.start, rango.end);
+  const estado = structuredClone(inicial.state);
+  estado.periodosFinancieros.push({
+    id: periodoId,
+    opcion: inicial.state.config.selectorGlobal.opcion,
+    etiqueta: "Período vacío E2E",
+    inicio: rango.start,
+    fin: rango.end,
+    estado: "cerrado",
+    cerradoEn: new Date().toISOString()
+  });
+  const respuesta = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+  expect(respuesta.status()).toBe(409);
+  expect((await respuesta.json()).error).toContain("período vacío");
+  await expect(botonCierre).toBeDisabled();
+});
 
 async function marcarCitaYRegistrarCobro(pagina, solicitud, citaId, fecha, monto) {
   await navegarA(pagina, "agenda");

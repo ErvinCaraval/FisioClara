@@ -7,7 +7,8 @@ import { obtenerMontoRecibidoForCita } from "../domain/payments.js";
 import { mismosAjustesPorPeriodo } from "../core/period-config.js";
 import {
   crearContextoPeriodo,
-  movimientoPerteneceAlPeriodo
+  movimientoPerteneceAlPeriodo,
+  periodoTieneMovimientosFinancieros
 } from "../core/financial-periods.js";
 
 function crearRangoResolver(estado, periodoOrigen) {
@@ -333,6 +334,7 @@ function crearProyeccionesModelo(estado, {
     activeRange: rango,
     periodContext: contextoPeriodo,
     periodClosed: periodosCerrados.some((periodo) => periodo.id === contextoPeriodo.id),
+    periodHasMovements: periodoTieneMovimientosFinancieros(estado, contextoPeriodo),
     showTodayButton: estado.meta.hoyISO < rango.start || estado.meta.hoyISO > rango.end,
     periodOptions: PERIODO_OPCIONES,
     projectionPeriodCount: cantidadPeriodos,

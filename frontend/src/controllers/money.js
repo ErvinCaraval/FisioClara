@@ -8,7 +8,9 @@ import { mostrarToast } from "../ui/toast.js";
 import { confirmarDialog } from "../ui/modal.js";
 import {
   asegurarPeriodoAbierto,
-  desbloquearPersonalizacionPeriodo
+  desbloquearPersonalizacionPeriodo,
+  periodoTieneMovimientosFinancieros,
+  movimientoPerteneceAlPeriodo
 } from "../core/financial-periods.js";
 import { representarMoneyVista } from "../views/money.js";
 import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
@@ -85,6 +87,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     container.querySelector("[data-close-financial-period]")?.addEventListener("click", async () => {
       const contexto = modelo.periodContext;
       if (modelo.periodClosed) return;
+      if (!periodoTieneMovimientosFinancieros(estado, contexto)) {
+        mostrarToast("No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero.");
+        return;
+      }
       const cobros = (estado.cobros || []).filter((pago) =>
         pago.periodoId === contexto.id ||
         (!pago.periodoId && pago.fecha >= contexto.inicio && pago.fecha <= contexto.fin)
@@ -96,6 +102,8 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         return gasto.periodoId === contexto.id ||
           (!gasto.periodoId && fecha >= contexto.inicio && fecha <= contexto.fin);
       });
+      const aportes = (estado.apartados || []).flatMap((apartado) => apartado.entregas || [])
+        .filter((entrega) => movimientoPerteneceAlPeriodo(entrega, contexto, entrega.fecha));
       const cobrosPosteriores = cobros.filter((pago) => pago.fecha > estado.meta.hoyISO);
       const gastosPosteriores = gastos.filter((gasto) => {
         const fecha = gasto.estadoPago === "pendiente"
@@ -103,6 +111,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
           : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
         return fecha > estado.meta.hoyISO;
       });
+      const aportesPosteriores = aportes.filter((aporte) => aporte.fecha > estado.meta.hoyISO);
       const ingresosPosteriores = cobrosPosteriores.reduce(
         (suma, pago) => suma + Number(pago.monto || 0),
         0
@@ -113,14 +122,15 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       const mensajeRangoFuturo = contexto.fin > estado.meta.hoyISO
         ? `El rango termina el ${formatearFechaCorto(contexto.fin)}, después de hoy.`
         : "";
-      const totalMovimientosPosteriores = cobrosPosteriores.length + gastosPosteriores.length;
+      const totalMovimientosPosteriores =
+        cobrosPosteriores.length + gastosPosteriores.length + aportesPosteriores.length;
       const mensajeMovimientosFuturos = totalMovimientosPosteriores
-        ? `Hay ${cobrosPosteriores.length} ingresos y ${gastosPosteriores.length} gastos fechados después de hoy; se archivarán también. Ingresos netos: ${formatearCOP(ingresosPosteriores)}; gastos pagados: ${formatearCOP(gastosPagadosPosteriores)}.`
+        ? `Hay ${cobrosPosteriores.length} ingresos, ${gastosPosteriores.length} gastos y ${aportesPosteriores.length} aportes fechados después de hoy; se archivarán también. Ingresos netos: ${formatearCOP(ingresosPosteriores)}; gastos pagados: ${formatearCOP(gastosPagadosPosteriores)}.`
         : "";
       const aceptado = await confirmarDialog({
         title: "Cerrar período financiero",
         message: [
-          `Se guardarán ${cobros.length} ingresos y ${gastos.length} gastos en ${contexto.etiqueta}.`,
+          `Se guardarán ${cobros.length} ingresos, ${gastos.length} gastos y ${aportes.length} aportes en ${contexto.etiqueta}.`,
           mensajeRangoFuturo,
           mensajeMovimientosFuturos,
           "Después del cierre, los movimientos no se podrán editar ni eliminar. ¿Continuar?"
@@ -156,7 +166,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         "Período financiero cerrado",
         contexto.etiqueta,
         "Abierto",
-        `${cobros.length} ingresos · ${gastos.length} gastos`
+        `${cobros.length} ingresos · ${gastos.length} gastos · ${aportes.length} aportes`
       );
       moverPeriodoConfigurado(
         periodoConfiguracion || estado.config.selectorGlobal,

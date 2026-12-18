@@ -1473,6 +1473,54 @@ test("buildCleanState initializes valid 10% tithe rule", () => {
   assert.equal(limpio.apartados[0].valor, 10);
 });
 
+test("the API rejects closing an empty financial period but accepts one with a payment", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const periodoId = "period_2026-01-01_2026-01-31";
+    estado.periodosFinancieros.push({
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado",
+      cerradoEn: "2026-02-01T00:00:00.000Z"
+    });
+
+    const respuestaVacia = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(respuestaVacia.status, 409);
+    assert.match((await respuestaVacia.json()).error, /período vacío/);
+
+    estado.cobros.push({
+      id: "cobro_periodo_no_vacio",
+      fecha: "2026-01-15",
+      monto: 25000,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "",
+      esDevolucion: false,
+      periodoId
+    });
+    const respuestaConMovimiento = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(respuestaConMovimiento.status, 200);
+    const guardado = await respuestaConMovimiento.json();
+    assert.equal(guardado.state.periodosFinancieros[0].estado, "cerrado");
+    assert.equal(guardado.state.cobros[0].periodoId, periodoId);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("financial periods retain explicitly assigned movements and protect closed records", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
   try {
