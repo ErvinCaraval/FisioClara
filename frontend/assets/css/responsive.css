@@ -120,7 +120,7 @@
   }
 
   .agenda-page > .agenda-tabs {
-    align-self: flex-start;
+    align-self: center;
     width: min(100%, 720px);
   }
 
