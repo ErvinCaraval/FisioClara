@@ -11,6 +11,7 @@ RUN cd /app/backend && npm ci --omit=dev \
 
 COPY --chown=node:node backend ./backend
 COPY --chown=node:node database ./database
+COPY --chown=node:node shared ./shared
 
 WORKDIR /app/backend
 
