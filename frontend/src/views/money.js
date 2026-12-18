@@ -1,7 +1,6 @@
 import { MONEY_PESTANA_LABELS } from "../config/constants.js";
 import { formatearFechaCorto } from "../core/periods.js";
 import { representarPlantilla } from "../core/templates.js";
-import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarNavegacionPeriodo } from "./period-navigation.js";
 import { representarProyecciones } from "../presenters/projections.js";
 
@@ -59,7 +58,6 @@ function representarIngreso(modelo) {
       periodoOpciones
     ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
-    periodCloseControl: controlCierrePeriodo(modelo),
     incomeTotal: formatearCOP(metricas.ingresos),
     paymentCountNumber: cobros.length,
     paymentMethodsBreakdown: pagoMethodsBreakdown,
@@ -127,7 +125,6 @@ function representarGastos(modelo) {
       options: alcanceOpciones.map((opcion) => ({ ...opcion, active: alcance === opcion.id }))
     }),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
-    periodCloseControl: controlCierrePeriodo(modelo),
     expenseSummaryLabel: frecuencia === "Todos" ? "Total real del período" : `Subtotal por frecuencia · ${frecuencia}`,
     expenseSummaryNote: periodoFrecuencia
       ? `Los resultados reales incluyen los gastos pagados correspondientes a este período (${formatearCOP(periodoMatchedTotal)}).`
@@ -226,7 +223,6 @@ function representarApartments(modelo) {
       periodoOpciones
     ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
-    periodCloseControl: controlCierrePeriodo(modelo),
     apartmentCallout: metricas.diezmoReglaConfigurada
       ? `el diezmo se calcula con la regla configurada (${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "monto fijo"}) sobre los ingresos menos los gastos del período con frecuencia ${freqEtiqueta}.`
       : `no hay una regla de diezmo configurada. Crea una regla para que se calcule después de restar los gastos con frecuencia ${freqEtiqueta}.`,
@@ -427,7 +423,6 @@ function representarAnalisis(modelo) {
       periodoOpciones
     ),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
-    periodCloseControl: controlCierrePeriodo(modelo),
     comparisonLabel: comparacionEtiqueta,
     hasComparisonData: metricas.ingresos > 0 || metricas.totalGastos > 0,
     bars: barraValues,
@@ -464,23 +459,15 @@ export function representarMoneyVista(modelo) {
   if (modelo.tab === "proyecciones") {
     return representarPlantilla("money", {
       ...vistaBase,
-      ...representarProyecciones(modelo)
+      ...representarProyecciones(modelo),
+      periodCarousel: periodoCarousel(modelo.config, "Proyecciones", modelo.periodOptions),
+      periodNavigation: periodoNavegacion(modelo.range, modelo.config, modelo.showTodayButton),
+      periodCloseControl: controlCierrePeriodo(modelo)
     });
   }
 
-  const vista = {
-    ...vistaBase,
-    periodCustomization: representarPersonalizacionPeriodo(
-      modelo.config || modelo.info?.config,
-      {
-        locked: Boolean(modelo.periodCustomizationLockMessage),
-        lockMessage: modelo.periodCustomizationLockMessage
-      }
-    ),
-  };
-
   Object.assign(
-    vista,
+    vistaBase,
     modelo.tab === "ingresos"
       ? representarIngreso(modelo)
       : modelo.tab === "gastos"
@@ -490,5 +477,5 @@ export function representarMoneyVista(modelo) {
           : representarAnalisis(modelo)
   );
 
-  return representarPlantilla("money", vista);
+  return representarPlantilla("money", vistaBase);
 }

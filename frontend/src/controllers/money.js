@@ -8,7 +8,6 @@ import { mostrarToast } from "../ui/toast.js";
 import { confirmarDialog } from "../ui/modal.js";
 import {
   asegurarPeriodoAbierto,
-  bloquearPersonalizacionPeriodo,
   desbloquearPersonalizacionPeriodo
 } from "../core/financial-periods.js";
 import { representarMoneyVista } from "../views/money.js";
@@ -16,8 +15,7 @@ import { formatearFechaCorto, resolverPeriodoRango } from "../core/periods.js";
 import {
   moverPeriodoConfigurado,
   seleccionarOpcionPeriodo,
-  mismosAjustesPorPeriodo,
-  vincularConfiguracionPeriodo
+  mismosAjustesPorPeriodo
 } from "../core/period-config.js";
 
 /**
@@ -75,15 +73,6 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         alRepresentar();
       });
     });
-    if (periodoConfiguracion) {
-      vincularConfiguracionPeriodo(container, periodoConfiguracion, {
-        locked: Boolean(modelo.periodCustomizationLockMessage),
-        lockMessage: modelo.periodCustomizationLockMessage,
-        onApply: () => bloquearPersonalizacionPeriodo(estado, periodoConfiguracion),
-        guardar: () => almacen.saveState({ notify: false }),
-        representar: alRepresentar
-      });
-    }
     container.querySelector("[data-close-financial-period]")?.addEventListener("click", async () => {
       const contexto = modelo.periodContext;
       if (modelo.periodClosed) return;
@@ -335,9 +324,12 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     const modeloInicial = crearModeloProyecciones(estado, { cargando: cantidadDisponible > 0 });
     container.innerHTML = representarMoneyVista(modeloInicial);
     vincularPestanaNavegacion(container);
+    vincularPeriodoActions(container, estado, modeloInicial);
     vincularProyeccionesActions(container, cantidadDisponible);
+    vincularCarousels(container);
     if (!cantidadDisponible || !esActualRepresentar()) return;
 
+    let modeloRenderizado = modeloInicial;
     try {
       if (typeof almacen.fetchProjections !== "function") {
         throw new Error("Las proyecciones requieren conexión con el backend.");
@@ -347,17 +339,17 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         horizonteProyeccion
       );
       if (solicitudId !== solicitudProyeccionId || !esActualRepresentar()) return;
-      container.innerHTML = representarMoneyVista(
-        crearModeloProyecciones(estado, { resultado })
-      );
+      modeloRenderizado = crearModeloProyecciones(estado, { resultado });
+      container.innerHTML = representarMoneyVista(modeloRenderizado);
     } catch (error) {
       if (solicitudId !== solicitudProyeccionId || !esActualRepresentar()) return;
-      container.innerHTML = representarMoneyVista(
-        crearModeloProyecciones(estado, { error: error.message || "Error de conexión." })
-      );
+      modeloRenderizado = crearModeloProyecciones(estado, { error: error.message || "Error de conexión." });
+      container.innerHTML = representarMoneyVista(modeloRenderizado);
     }
     vincularPestanaNavegacion(container);
+    vincularPeriodoActions(container, estado, modeloRenderizado);
     vincularProyeccionesActions(container, cantidadDisponible);
+    vincularCarousels(container);
   }
 
   async function cargarMetricas(inicio, fin, opcion) {

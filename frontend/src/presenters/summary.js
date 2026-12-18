@@ -1,5 +1,9 @@
 import { PERIODO_CONTEXTO_LABELS, PERIODO_OPCIONES, TIMEZONE } from "../config/constants.js";
 import { formatearCOP } from "../core/formatters.js";
+import {
+  crearContextoPeriodo,
+  obtenerBloqueoPersonalizacionPeriodo
+} from "../core/financial-periods.js";
 import { resolverPeriodoRango } from "../core/periods.js";
 import { obtenerCitaServicioIds } from "../domain/appointments.js";
 import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
@@ -92,6 +96,10 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
     periodOptions: PERIODO_OPCIONES,
     config: configuracion,
     range: rango,
+    periodCustomizationLockMessage: obtenerBloqueoPersonalizacionPeriodo(
+      estado,
+      crearContextoPeriodo(configuracion, rango)
+    ),
     todayISO: hoyISO,
     showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
     selectedOption: seleccionadoOpcion,
