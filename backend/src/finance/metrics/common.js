@@ -55,6 +55,6 @@ export function obtenerGastoFecha(gasto, fechaCriterio) {
 export function obtenerGastoMetricasEnRango(estado, inicioISO, finISO, fechaCriterio, periodoId = null) {
   return (estado.otrosGastos || []).filter((gasto) => {
     const fecha = obtenerGastoFecha(gasto, fechaCriterio);
-    return movimientoPerteneceAlRango(gasto, fecha, inicioISO, finISO, periodoId);
+    return Boolean(fecha) && movimientoPerteneceAlRango(gasto, fecha, inicioISO, finISO, periodoId);
   });
 }

@@ -35,11 +35,22 @@ test("expense formula snapshots survive PostgreSQL state round trips", async () 
       nota: "",
       calculoFormula: formula
     });
+    state.otrosGastos.push({
+      id: "expense_occurrence_payment_date",
+      frecuencia: "Ocasional",
+      categoria: "Insumos",
+      tipo: "Trabajo",
+      fechaOcurrencia: "2026-12-16",
+      estadoPago: "pagado",
+      valor: 1000,
+      nota: ""
+    });
 
     await database.writeState(state);
     const saved = await database.readState();
 
     assert.deepEqual(saved.state.otrosGastos[0].calculoFormula, formula);
+    assert.equal(saved.state.otrosGastos[1].fechaPago, "2026-12-16");
   } finally {
     await database.close();
   }

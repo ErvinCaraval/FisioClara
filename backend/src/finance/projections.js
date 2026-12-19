@@ -1,231 +1,159 @@
-function diferenciaDias(inicio, fin) {
-  const inicioMs = Date.parse(`${inicio}T00:00:00Z`);
-  const finMs = Date.parse(`${fin}T00:00:00Z`);
-  return Math.floor((finMs - inicioMs) / 86_400_000) + 1;
+import {
+  crearCompromisosFuturos,
+  crearHistorialEconomico
+} from "./projections/drivers.js";
+import {
+  medianaHistorica,
+  nivelConfiabilidad,
+  pronosticarSerie
+} from "./projections/statistics.js";
+import {
+  crearEscenariosPeriodo,
+  crearRangoFechas
+} from "./projections/scenarios.js";
+
+const MODEL_ID = "tendencia_financiera_robusta_v2";
+const MODEL_DESCRIPTION =
+  "Pronóstico diario robusto con validación retrospectiva, compromisos recurrentes, gastos pendientes y reglas financieras configuradas.";
+const MAX_BACKTEST_ORIGINS = 5;
+
+function daysBetween(start, end) {
+  return Math.floor(
+    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
+  ) + 1;
 }
 
-function sumarDias(fecha, dias) {
-  const fechaMs = Date.parse(`${fecha}T00:00:00Z`);
-  if (!Number.isFinite(fechaMs)) return null;
-  return new Date(fechaMs + dias * 86_400_000).toISOString().slice(0, 10);
+function addDays(date, days) {
+  const timestamp = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(timestamp)
+    ? new Date(timestamp + days * 86_400_000).toISOString().slice(0, 10)
+    : null;
 }
 
-function modeloLineal(valores) {
-  const cantidad = valores.length;
-  const promedioY = valores.reduce((total, valor) => total + valor, 0) / cantidad;
-  if (cantidad === 1) {
-    return { intercepto: promedioY, pendiente: 0, error: Math.max(Math.abs(promedioY) * 0.25, 1000) };
-  }
-
-  const promedioX = (cantidad - 1) / 2;
-  let numerador = 0;
-  let denominador = 0;
-  valores.forEach((valor, indice) => {
-    numerador += (indice - promedioX) * (valor - promedioY);
-    denominador += (indice - promedioX) ** 2;
-  });
-  const pendiente = denominador ? numerador / denominador : 0;
-  const intercepto = promedioY - pendiente * promedioX;
-  const sumaCuadrados = valores.reduce((total, valor, indice) => {
-    const diferencia = valor - (intercepto + pendiente * indice);
-    return total + diferencia ** 2;
-  }, 0);
+function emptyProjection(horizon) {
   return {
-    intercepto,
-    pendiente,
-    error: Math.sqrt(sumaCuadrados / Math.max(1, cantidad - 2))
+    model: MODEL_ID,
+    modelDescription: MODEL_DESCRIPTION,
+    availablePeriodCount: 0,
+    trainingPeriodCount: 0,
+    validationPeriodCount: 0,
+    horizon,
+    confidence: "Muy baja",
+    confidenceExplanation: "Aún no hay períodos cerrados para aprender del historial.",
+    historical: [],
+    forecasts: [],
+    recommendations: [{
+      type: "info",
+      title: "Todavía no hay períodos cerrados",
+      detail: "Cierra al menos un período para generar una primera referencia."
+    }]
   };
 }
 
-function estimar(modelo, indice, duracionDias) {
-  return Math.max(0, Math.round((modelo.intercepto + modelo.pendiente * indice) * duracionDias));
-}
-
-function intervaloEstimacion(modelo, estimado, duracionDias) {
-  const margen = Math.max(
-    Math.round(1.96 * modelo.error * duracionDias),
-    Math.round(Math.abs(estimado) * 0.15),
-    1000
-  );
-  return {
-    minimo: Math.max(0, estimado - margen),
-    maximo: Math.min(Number.MAX_SAFE_INTEGER, estimado + margen)
-  };
-}
-
-function asignarMovimiento(periodos, porId, movimiento, fecha) {
-  if (movimiento.periodoId && porId.has(movimiento.periodoId)) {
-    return porId.get(movimiento.periodoId);
-  }
-  const candidatos = periodos
-    .filter((periodo) => fecha >= periodo.inicio && fecha <= periodo.fin)
-    .sort((a, b) => diferenciaDias(a.inicio, a.fin) - diferenciaDias(b.inicio, b.fin));
-  return candidatos[0] || null;
-}
-
-function crearDatosHistoricos(estado, periodos) {
-  const porId = new Map(periodos.map((periodo) => [periodo.id, {
-    id: periodo.id,
-    inicio: periodo.inicio,
-    fin: periodo.fin,
-    dias: diferenciaDias(periodo.inicio, periodo.fin),
-    ingresos: 0,
-    gastos: 0,
-    gastosPorCategoria: {}
-  }]));
-  for (const cobro of estado.cobros || []) {
-    const periodo = asignarMovimiento(periodos, porId, cobro, cobro.fecha);
-    if (periodo) periodo.ingresos += Number(cobro.monto) || 0;
-  }
-  for (const gasto of estado.otrosGastos || []) {
-    if (gasto.estadoPago === "pendiente") continue;
-    const fecha = gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
-    const periodo = asignarMovimiento(periodos, porId, gasto, fecha);
-    if (!periodo) continue;
-    const valor = Number(gasto.valor) || 0;
-    periodo.gastos += valor;
-    const categoria = gasto.categoria || "Sin categoría";
-    periodo.gastosPorCategoria[categoria] = (periodo.gastosPorCategoria[categoria] || 0) + valor;
-  }
-  return periodos.map((periodo) => porId.get(periodo.id));
-}
-
-function nivelConfianza(cantidad, erroresRelativos) {
-  let nivel = cantidad < 2 ? "Muy baja" : cantidad < 4 ? "Baja" : cantidad < 7 ? "Media" : "Alta";
-  if (erroresRelativos > 0.6) {
-    nivel = nivel === "Alta" ? "Media" : nivel === "Media" ? "Baja" : "Muy baja";
-  }
-  return nivel;
-}
-
-/**
- * Entrena modelos de regresión lineal sobre períodos cerrados para estimar ingresos, gastos y saldo futuros.
- * @param {Object} estado Estado del usuario con `periodosFinancieros`, `cobros` y `otrosGastos`.
- * @param {number} periodCount Cantidad de períodos cerrados recientes a incluir en el entrenamiento.
- * @param {number} [horizon] Cantidad de períodos futuros a proyectar (1 a 6).
- * @returns {Object} Resultados de proyección, rangos orientativos, nivel de confianza y recomendaciones.
- * @throws {RangeError} Si `periodCount` o `horizon` están fuera del rango permitido.
- */
-export function crearProyeccionesFinancieras(estado, periodCount, horizon = 3) {
-  const periodosCerrados = (estado.periodosFinancieros || [])
-    .filter((periodo) =>
-      periodo.estado === "cerrado" &&
-      typeof periodo.id === "string" &&
-      typeof periodo.inicio === "string" &&
-      typeof periodo.fin === "string" &&
-      periodo.fin >= periodo.inicio
-    )
-    .sort((a, b) => a.fin.localeCompare(b.fin) || a.inicio.localeCompare(b.inicio));
-
-  if (periodosCerrados.length === 0) {
-    if (periodCount !== 0) {
-      throw new RangeError("No hay períodos cerrados disponibles para entrenar el modelo.");
-    }
-    return {
-      model: "regresion_lineal_v1",
-      availablePeriodCount: 0,
-      trainingPeriodCount: 0,
-      horizon,
-      confidence: "Muy baja",
-      historical: [],
-      forecasts: [],
-      recommendations: [{
-        type: "info",
-        title: "Todavía no hay períodos cerrados",
-        detail: "Cierra al menos un período para generar una primera referencia."
-      }]
-    };
-  }
-  if (!Number.isSafeInteger(periodCount) || periodCount < 1 || periodCount > periodosCerrados.length) {
-    throw new RangeError(`Elige entre 1 y ${periodosCerrados.length} períodos cerrados.`);
-  }
+function validateInputs(periodCount, horizon, closedPeriodCount) {
   if (!Number.isSafeInteger(horizon) || horizon < 1 || horizon > 6) {
     throw new RangeError("El horizonte debe estar entre 1 y 6 períodos.");
   }
+  if (closedPeriodCount === 0) {
+    if (periodCount !== 0) {
+      throw new RangeError("No hay períodos cerrados disponibles para entrenar el modelo.");
+    }
+    return;
+  }
+  if (
+    !Number.isSafeInteger(periodCount) ||
+    periodCount < 1 ||
+    periodCount > closedPeriodCount
+  ) {
+    throw new RangeError(`Elige entre 1 y ${closedPeriodCount} períodos cerrados.`);
+  }
+}
 
-  const periodosEntrenamiento = periodosCerrados.slice(-periodCount);
-  const historicos = crearDatosHistoricos(estado, periodosEntrenamiento);
-  const duracionDias = Math.max(
-    1,
-    Math.round(historicos
-      .map((periodo) => periodo.dias)
-      .sort((a, b) => a - b)[Math.floor(periodCount / 2)])
+function sumItems(items, field) {
+  return items.reduce((sum, item) => sum + (Number(item[field]) || 0), 0);
+}
+
+function getExpenseCategoryModels(state, historical, horizon, periodDays) {
+  const names = new Set(
+    historical.flatMap((period) => Object.keys(period.nonRecurringExpensesByCategory))
   );
-  const valoresIngresoDia = historicos.map((periodo) => periodo.ingresos / periodo.dias);
-  const valoresGastoDia = historicos.map((periodo) => periodo.gastos / periodo.dias);
-  const modeloIngresos = modeloLineal(valoresIngresoDia);
-  const modeloGastos = modeloLineal(valoresGastoDia);
-  const erroresRelativos = Math.max(
-    modeloIngresos.error / Math.max(1, valoresIngresoDia.reduce((suma, valor) => suma + Math.abs(valor), 0) / periodCount),
-    modeloGastos.error / Math.max(1, valoresGastoDia.reduce((suma, valor) => suma + Math.abs(valor), 0) / periodCount)
+  const categoryMetadata = new Map(
+    (state.categoriasGastos || []).map((category) => [category.nombre, category])
   );
-  const confianza = nivelConfianza(periodCount, erroresRelativos);
-  const fechaBase = estado.meta?.hoyISO || periodosEntrenamiento.at(-1).fin;
-  const forecasts = Array.from({ length: horizon }, (_, indice) => {
-    const periodoIndice = periodCount + indice;
-    const ingresos = estimar(modeloIngresos, periodoIndice, duracionDias);
-    const gastos = estimar(modeloGastos, periodoIndice, duracionDias);
-    const start = sumarDias(fechaBase, 1 + indice * duracionDias);
+  return [...names].map((category) => {
+    const metadata = categoryMetadata.get(category);
+    const series = pronosticarSerie(
+      historical.map((period) =>
+        (period.nonRecurringExpensesByCategory[category] || 0) / period.days
+      ),
+      horizon,
+      periodDays
+    );
     return {
-      offset: indice + 1,
-      label: `Período +${indice + 1}`,
-      start,
-      end: start ? sumarDias(start, duracionDias - 1) : null,
-      ingresos,
-      gastos,
-      balance: ingresos - gastos,
-      ranges: {
-        ingresos: intervaloEstimacion(modeloIngresos, ingresos, duracionDias),
-        gastos: intervaloEstimacion(modeloGastos, gastos, duracionDias)
-      }
+      category,
+      type: metadata?.tipo || "Sin clasificar",
+      frequency: metadata?.frecuencia || "Ocasional",
+      forecasts: series.forecasts
     };
   });
+}
 
+function buildRecommendationList({
+  periodCount,
+  forecasts,
+  historical,
+  incomeModel,
+  periodDays
+}) {
   const recommendations = [];
-  if (periodCount === 1) {
+  if (periodCount < 3) {
     recommendations.push({
       type: "info",
-      title: "Referencia inicial, no una tendencia",
-      detail: "Con un solo período el modelo replica una base y no puede aprender cambios personales. Guarda más períodos para mejorar la proyección."
+      title: "Historial todavía corto",
+      detail: periodCount === 1
+        ? "Con un solo período el modelo ofrece una referencia suavizada; aún no puede aprender una tendencia."
+        : "Con menos de tres períodos el modelo usa una referencia suavizada y no proyecta una tendencia aprendida."
     });
   } else {
-    const siguiente = forecasts[0];
-    if (siguiente.balance < 0) {
+    if (forecasts[0].ranges.balance.minimo < 0) {
       recommendations.push({
         type: "warning",
-        title: "Posible saldo negativo",
-        detail: "La tendencia estima gastos superiores a los ingresos. Revisa los costos previstos y las metas del próximo período."
+        title: forecasts[0].balance < 0 ? "Posible saldo negativo" : "El saldo podría ser negativo",
+        detail: "El rango de incertidumbre incluye un resultado negativo. Revisa los compromisos y contrástalos con tus registros."
       });
     }
-    if (modeloIngresos.pendiente < 0) {
+    if (incomeModel.slopePerDay < 0 && incomeModel.trendReliability >= 0.35) {
       recommendations.push({
         type: "income",
         title: "Ingresos con tendencia descendente",
-        detail: "El modelo observa una disminución en los ingresos diarios de los períodos seleccionados."
+        detail: "La tendencia robusta amortiguada observa una disminución en los ingresos diarios de los períodos seleccionados."
       });
     }
-
-    const categorias = [...new Set(historicos.flatMap((periodo) => Object.keys(periodo.gastosPorCategoria)))];
-    const tendenciasCategoria = categorias
-      .map((categoria) => {
-        const valores = historicos.map((periodo) =>
-          (periodo.gastosPorCategoria[categoria] || 0) / periodo.dias
+    const categoryNames = [...new Set(
+      historical.flatMap((period) => Object.keys(period.expensesByCategory))
+    )];
+    const risingCategories = categoryNames
+      .map((category) => {
+        const values = historical.map((period) =>
+          (period.expensesByCategory[category] || 0) / period.days
         );
-        const modelo = modeloLineal(valores);
-        const promedio = valores.reduce((suma, valor) => suma + valor, 0) / periodCount;
-        return { categoria, modelo, promedio };
+        const trend = pronosticarSerie(values, 1, periodDays);
+        const current = values.at(-1) || 0;
+        return { category, increase: trend.slopePerDay * periodDays, current: current * periodDays };
       })
-      .filter(({ modelo, promedio }) => modelo.pendiente * duracionDias > Math.max(1000, promedio * 0.15))
-      .sort((a, b) => b.modelo.pendiente - a.modelo.pendiente)
+      .filter(({ increase, current }) =>
+        increase > Math.max(1000, Math.abs(current) * 0.1)
+      )
+      .sort((a, b) => b.increase - a.increase)
       .slice(0, 3);
-    for (const { categoria } of tendenciasCategoria) {
+    for (const { category } of risingCategories) {
       recommendations.push({
         type: "expense",
-        title: `Gasto en aumento: ${categoria}`,
-        detail: "La tendencia lineal muestra un aumento en esta categoría. Revisa si es un cambio esperado o un costo que puedas ajustar."
+        title: `Gasto en aumento: ${category}`,
+        detail: "El historial muestra un aumento en esta categoría. Revisa si corresponde a un cambio esperado o a un costo que puedas ajustar."
       });
     }
-    if (recommendations.length === 0) {
+    if (!recommendations.length) {
       recommendations.push({
         type: "positive",
         title: "Sin alertas de tendencia",
@@ -233,24 +161,157 @@ export function crearProyeccionesFinancieras(estado, periodCount, horizon = 3) {
       });
     }
   }
+  return recommendations;
+}
 
-  return {
-    model: "regresion_lineal_v1",
-    availablePeriodCount: periodosCerrados.length,
-    trainingPeriodCount: periodCount,
+export function crearProyeccionesFinancieras(state, periodCount, horizon = 3) {
+  const closedPeriods = (state.periodosFinancieros || [])
+    .filter((period) =>
+      period.estado === "cerrado" &&
+      typeof period.id === "string" &&
+      typeof period.inicio === "string" &&
+      typeof period.fin === "string" &&
+      period.fin >= period.inicio
+    )
+    .sort((a, b) => a.fin.localeCompare(b.fin) || a.inicio.localeCompare(b.inicio));
+  validateInputs(periodCount, horizon, closedPeriods.length);
+  if (!closedPeriods.length) return emptyProjection(horizon);
+
+  const selectedPeriods = closedPeriods.slice(-periodCount);
+  const historical = crearHistorialEconomico(state, selectedPeriods);
+  const periodDays = Math.max(1, Math.round(medianaHistorica(historical.map((period) => period.days))));
+  const grossIncomeModel = pronosticarSerie(
+    historical.map((period) => period.grossIncome / period.days),
     horizon,
-    targetPeriodDays: duracionDias,
-    confidence: confianza,
-    historical: historicos.map((periodo) => ({
-      id: periodo.id,
-      start: periodo.inicio,
-      end: periodo.fin,
-      days: periodo.dias,
-      income: periodo.ingresos,
-      expenses: periodo.gastos,
-      balance: periodo.ingresos - periodo.gastos
+    periodDays
+  );
+  const refundsModel = pronosticarSerie(
+    historical.map((period) => period.refunds / period.days),
+    horizon,
+    periodDays
+  );
+  const nonRecurringExpenseModel = pronosticarSerie(
+    historical.map((period) => period.nonRecurringExpenses / period.days),
+    horizon,
+    periodDays
+  );
+  const categoryModels = getExpenseCategoryModels(state, historical, horizon, periodDays);
+  const confidenceError = Math.max(
+    grossIncomeModel.relativeError,
+    nonRecurringExpenseModel.relativeError,
+    historical.some((period) => period.refunds > 0) ? refundsModel.relativeError : 0
+  );
+  const confidence = nivelConfiabilidad(periodCount, confidenceError);
+  const today = state.meta?.hoyISO || selectedPeriods.at(-1).fin;
+  const ranges = crearRangoFechas(today, periodDays, horizon);
+  const commitments = crearCompromisosFuturos(state, ranges, today);
+  const forecasts = ranges.map((range, index) => {
+    const scenarioSet = crearEscenariosPeriodo({
+      state,
+      range,
+      offset: index,
+      grossForecast: grossIncomeModel,
+      refundsForecast: refundsModel,
+      nonRecurringForecast: nonRecurringExpenseModel,
+      categoryModels,
+      commitments
+    });
+    const base = scenarioSet.base;
+    const gross = grossIncomeModel.forecasts[index];
+    const refunds = refundsModel.forecasts[index];
+    const nonRecurring = nonRecurringExpenseModel.forecasts[index];
+    const periodCommitments = commitments.byPeriod[index];
+    const recurring = sumItems(periodCommitments.recurringExpenses, "amount");
+    const pending = sumItems(periodCommitments.pendingExpenses, "amount");
+    const incomeRange = {
+      minimo: gross.minimum - refunds.maximum,
+      maximo: gross.maximum - refunds.minimum
+    };
+    const expenseRange = {
+      minimo: nonRecurring.minimum + recurring + pending,
+      maximo: nonRecurring.maximum + recurring + pending
+    };
+    return {
+      offset: index + 1,
+      label: `Período +${index + 1}`,
+      start: range.start,
+      end: range.end,
+      ingresos: base.income,
+      gastos: base.expenses,
+      balance: base.operatingBalance,
+      ranges: {
+        ingresos: incomeRange,
+        gastos: expenseRange,
+        balance: {
+          minimo: incomeRange.minimo - expenseRange.maximo,
+          maximo: incomeRange.maximo - expenseRange.minimo
+        }
+      },
+      escenarios: scenarioSet,
+      compromisos: {
+        recurrentes: periodCommitments.recurringExpenses,
+        pendientes: periodCommitments.pendingExpenses,
+        citas: periodCommitments.appointments
+      },
+      pipelineCitas: {
+        count: periodCommitments.appointments.length,
+        outstanding: sumItems(periodCommitments.appointments, "outstanding"),
+        expectedCollection: sumItems(periodCommitments.appointments, "expectedCollection")
+      },
+      sources: {
+        grossIncome: gross.value,
+        refunds: refunds.value,
+        nonRecurringExpenses: nonRecurring.value,
+        recurringExpenses: recurring,
+        pendingExpenses: pending
+      }
+    };
+  });
+
+  const validationPeriodCount = Math.min(
+    MAX_BACKTEST_ORIGINS,
+    Math.max(0, periodCount - 3)
+  );
+  return {
+    model: MODEL_ID,
+    modelDescription: MODEL_DESCRIPTION,
+    availablePeriodCount: closedPeriods.length,
+    trainingPeriodCount: periodCount,
+    validationPeriodCount,
+    horizon,
+    targetPeriodDays: periodDays,
+    confidence,
+    confidenceExplanation: `Indicador orientativo calculado con ${periodCount} períodos y ${validationPeriodCount} pruebas retrospectivas; no representa una probabilidad garantizada.`,
+    historical: historical.map((period) => ({
+      id: period.id,
+      start: period.start,
+      end: period.end,
+      days: period.days,
+      grossIncome: period.grossIncome,
+      refunds: period.refunds,
+      income: period.income,
+      expenses: period.expenses,
+      recurringExpenses: period.recurringExpenses,
+      nonRecurringExpenses: period.nonRecurringExpenses,
+      expensesByCategory: period.expensesByCategory,
+      expenseTypes: period.expenseTypes,
+      expenseFrequencies: period.expenseFrequencies,
+      balance: period.income - period.expenses,
+      appointmentCount: period.appointmentCount,
+      completedAppointments: period.completedAppointments,
+      missedAppointments: period.missedAppointments,
+      titheDeducted: period.titheDeducted,
+      titheDelivered: period.titheDelivered,
+      savingsDelivered: period.savingsDelivered
     })),
     forecasts,
-    recommendations
+    recommendations: buildRecommendationList({
+      periodCount,
+      forecasts,
+      historical,
+      incomeModel: grossIncomeModel,
+      periodDays
+    }),
+    attendance: commitments.attendance
   };
 }

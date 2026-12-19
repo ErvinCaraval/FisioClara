@@ -59,6 +59,14 @@
     "id": "modal-refund",
     "path": "templates/modals/income.html"
   },
+  "modal-manual-income": {
+    "id": "modal-manual-income",
+    "path": "templates/modals/income.html"
+  },
+  "modal-income-sources": {
+    "id": "modal-income-sources",
+    "path": "templates/modals/income.html"
+  },
   "modal-apartado": {
     "id": "modal-apartado",
     "path": "templates/modals/savings.html"

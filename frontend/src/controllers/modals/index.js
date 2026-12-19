@@ -10,6 +10,8 @@ import {
   abrirDevolucionModal,
   abrirIngresoModal as abrirIngresoPanel
 } from "./income.js";
+import { abrirIngresoManualModal } from "./manual-income.js";
+import { abrirFuentesIngresosModal } from "./income-sources.js";
 import {
   abrirConfirmarEliminarPersonaModal,
   abrirPersonaModal
@@ -46,12 +48,16 @@ export function crearModalActions({ onRender: alRepresentar }) {
         periodContext,
         onOpenCita: (destinoCitaIdentificador) => abrirCita(destinoCitaIdentificador)
       }),
+    openManualIncomeModal: (cobroIdentificador = null, periodContext = null) =>
+      abrirIngresoManualModal(cobroIdentificador, { onRender: alRepresentar, periodContext }),
+    openIncomeSourcesModal: () => abrirFuentesIngresosModal({ onRender: alRepresentar }),
     openDevolucionModal: (cobroIdentificador) => abrirDevolucionModal(cobroIdentificador, { onRender: alRepresentar }),
     openRegistrarGastoModal: (periodContext = null) =>
       abrirRegistrarGastoModal({ onRender: alRepresentar, periodContext }),
-    openOtroGastoModal: (identificador, periodContext = null) =>
-      abrirOtroGastoModal(identificador, { onRender: alRepresentar, periodContext }),
-    openGastoRecurrenteModal: (identificador) => abrirGastoRecurrenteModal(identificador, { onRender: alRepresentar }),
+    openOtroGastoModal: (identificador, periodContext = null, options = {}) =>
+      abrirOtroGastoModal(identificador, { onRender: alRepresentar, periodContext, ...options }),
+    openGastoRecurrenteModal: (identificador, periodContext = null) =>
+      abrirGastoRecurrenteModal(identificador, { onRender: alRepresentar, periodContext }),
     openCategoriasGastosModal: () => abrirCategoriaManagerModal({ onRender: alRepresentar }),
     openApartadoModal: (identificador) => abrirAhorrosReglaModal(identificador, { onRender: alRepresentar }),
     openAporteApartadoModal: (identificador) => abrirAhorrosReglaContributionModal(identificador, { onRender: alRepresentar }),

@@ -5,11 +5,16 @@ import {
   resolverPeriodoRango
 } from "./periods.js";
 import {
+  eliminarCitasDePeriodosCerrados,
   movimientoPerteneceAlPeriodo,
   periodoTieneMovimientosFinancieros
 } from "../../../shared/financial-periods.js";
 
-export { movimientoPerteneceAlPeriodo, periodoTieneMovimientosFinancieros };
+export {
+  eliminarCitasDePeriodosCerrados,
+  movimientoPerteneceAlPeriodo,
+  periodoTieneMovimientosFinancieros
+};
 
 /**
  * Construye el descriptor normalizado de un período financiero a partir de su configuración y rango.
@@ -94,9 +99,10 @@ export function desbloquearPersonalizacionPeriodo(estado, periodoId) {
 /**
  * Avanza el selector global ante períodos cerrados y libera bloqueos obsoletos.
  * @param {object} estado Estado mutable de la aplicación.
+ * @param {{advance?: boolean}} [opciones] Controla si el selector también debe avanzar.
  * @returns {boolean} `true` si el selector cambió o se liberó un bloqueo obsoleto.
  */
-export function avanzarPeriodoCerradoSeleccionado(estado) {
+export function avanzarPeriodoCerradoSeleccionado(estado, { advance = true } = {}) {
   const configuracion = estado.config?.selectorGlobal;
   const periodosCerrados = new Set(
     (estado.periodosFinancieros || [])
@@ -106,6 +112,8 @@ export function avanzarPeriodoCerradoSeleccionado(estado) {
   let cambioEstado = periodosCerrados.has(estado.config?.periodCustomizationLock)
     ? desbloquearPersonalizacionPeriodo(estado, estado.config.periodCustomizationLock)
     : false;
+  if (!advance) return cambioEstado;
+
   const periodosVisitados = new Set();
 
   while (configuracion && periodosCerrados.size > periodosVisitados.size) {

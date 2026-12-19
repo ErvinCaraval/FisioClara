@@ -53,7 +53,8 @@ export function calcularServidorMetricas(estado, inicioISO, finISO, periodoOpcio
     finISO,
     diezmoMetricas.saldoEstimado,
     diezmoMetricas.gananciaAntesDiezmo,
-    ingresoMetricas.ingresos
+    ingresoMetricas.ingresos,
+    periodoId
   );
 
   return {

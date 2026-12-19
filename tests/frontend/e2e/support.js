@@ -71,12 +71,32 @@ export async function crearCita(pagina, {
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
 }
 
-export async function registrarGasto(pagina, { category: categoria, date: fecha, amount: monto, note = "" }) {
+export async function registrarGasto(pagina, {
+  category: categoria,
+  date: fecha,
+  endDate = fecha,
+  amount: monto,
+  note = "",
+  paymentStatus = "pagado",
+  paymentDate = fecha
+}) {
   await pagina.locator("#btnAddOtroGasto").click();
   await pagina.locator("#registroGastoCategoria").selectOption({ label: categoria });
-  await pagina.locator("#registroGastoFecha").fill(fecha);
+  await pagina.locator("#registroGastoDesde").fill(fecha);
+  const fechaHasta = pagina.locator("#registroGastoHasta");
+  if (await fechaHasta.isEnabled()) await fechaHasta.fill(endDate);
   await pagina.locator("#registroGastoValor").fill(String(monto));
+  await pagina.locator("#registroGastoEstadoPago").selectOption(paymentStatus);
+  if (paymentStatus === "pagado") {
+    await pagina.locator("#registroGastoFechaPago").fill(paymentDate);
+  } else {
+    await expect(pagina.locator("#registroGastoFechaPago")).toBeDisabled();
+  }
   await pagina.locator("#registroGastoNota").fill(note);
   await pagina.locator("#btnRegistrarCategoria").click();
+  if (endDate !== fecha) {
+    await expect(pagina.locator("#btnConfirmAccept")).toBeVisible();
+    await pagina.locator("#btnConfirmAccept").click();
+  }
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
 }

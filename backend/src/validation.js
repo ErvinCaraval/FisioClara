@@ -1,6 +1,7 @@
 import { validarCitas } from "./validation/appointments.js";
 import { validarAuditoria } from "./validation/audit.js";
 import { validarGastos } from "./validation/expenses.js";
+import { validarFuentesIngresos } from "./validation/income-sources.js";
 import { validarPagos } from "./validation/payments.js";
 import { validarPersonas } from "./validation/people.js";
 import { validarPayloadStructure } from "./validation/structure.js";
@@ -22,6 +23,7 @@ export function validarEstadoPayload(payload) {
 
   validarPersonas(payload, servicioIds);
   validarCitas(payload, pacienteIds, citaSeriesIds);
+  validarFuentesIngresos(payload);
   validarPagos(payload);
   validarGastos(payload);
   validarAhorros(payload);

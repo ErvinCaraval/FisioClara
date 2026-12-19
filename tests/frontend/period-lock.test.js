@@ -123,6 +123,34 @@ test("clearing a stale lock is reported even when the selector is on another per
   assert.equal(estado.config.selectorGlobal.fechaReferencia, "2026-12-16");
 });
 
+test("render-time closed-period cleanup preserves a manually selected closed period", () => {
+  const { state: estado } = normalizarEstado({}, "2027-03-03");
+  const configuracion = estado.config.selectorGlobal;
+  Object.assign(configuracion, {
+    modoPeriodo: "rango",
+    customStart: "2027-02-02",
+    customEnd: "2027-03-02",
+    fechaReferencia: "2027-02-02"
+  });
+  estado.config.periodCustomizationLock = "period_2026-11-01_2026-11-30";
+  estado.periodosFinancieros.push(
+    {
+      id: "period_2026-11-01_2026-11-30",
+      estado: "cerrado"
+    },
+    {
+      id: "period_2027-02-02_2027-03-02",
+      estado: "cerrado"
+    }
+  );
+
+  assert.equal(avanzarPeriodoCerradoSeleccionado(estado, { advance: false }), true);
+  assert.equal(estado.config.periodCustomizationLock, null);
+  assert.equal(configuracion.customStart, "2027-02-02");
+  assert.equal(configuracion.customEnd, "2027-03-02");
+  assert.equal(configuracion.fechaReferencia, "2027-02-02");
+});
+
 test("period customization handler refuses to open while the lock is active", () => {
   const listeners = new Map();
   let modalOpens = 0;

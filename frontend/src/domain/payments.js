@@ -102,7 +102,10 @@ export function crearDevolucion(pago, monto, fecha, identificador, cobros) {
     medio: pago.medio,
     pagador: pago.pagador,
     nota: `Devolución de ${pago.id}`,
-    esDevolucion: true
+    esDevolucion: true,
+    ...(pago.origen ? { origen: pago.origen } : {}),
+    ...(pago.fuenteIngresoId ? { fuenteIngresoId: pago.fuenteIngresoId } : {}),
+    ...(pago.concepto ? { concepto: pago.concepto } : {})
   };
 
   return devolucion;

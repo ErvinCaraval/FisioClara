@@ -112,7 +112,7 @@ export function representarAgendaVista(modelo) {
     statusFilters: modelo.statusFilters || [],
     hasStatusFilters: Boolean(modelo.statusFilters?.length),
     periodLabel: modelo.periodLabel || "",
-    filteredCountLabel: `${citas.length} ${citas.length === 1 ? "cita" : "citas"}`,
+    filteredCountLabel: `${citas.length} ${citas.length === 1 ? "cita" : "citas"} en este período`,
     rangeLabel: modelo.range?.label || "",
     periodNavigation: modelo.range
       ? representarNavegacionPeriodo(

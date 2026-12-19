@@ -57,6 +57,30 @@ $$;
 
 
 --
+-- Name: prevent_appointments_in_closed_periods(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION prevent_appointments_in_closed_periods() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM periodos_financieros
+    WHERE estado = 'cerrado'
+      AND NEW.fecha BETWEEN fecha_inicio AND fecha_fin
+  ) THEN
+    RAISE EXCEPTION 'No se pueden guardar citas dentro de un período cerrado.'
+      USING ERRCODE = '23514',
+            CONSTRAINT = 'ck_citas_closed_period';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: prevent_empty_financial_period_closure(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -108,85 +132,6 @@ BEGIN
   RAISE EXCEPTION 'No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero.'
     USING ERRCODE = '23514',
           CONSTRAINT = 'ck_periodos_financieros_nonempty_close';
-END;
-$$;
-
-
---
--- Name: validate_payment_allocation_rows(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION validate_payment_allocation_rows() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP <> 'INSERT' THEN
-    PERFORM validate_payment_allocations(OLD.cobro_id);
-  END IF;
-  IF TG_OP <> 'DELETE' THEN
-    PERFORM validate_payment_allocations(NEW.cobro_id);
-  END IF;
-  RETURN NULL;
-END;
-$$;
-
-
---
--- Name: validate_payment_allocations(text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION validate_payment_allocations(payment_identifier text) RETURNS void
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-  payment_amount BIGINT;
-  allocation_count BIGINT;
-  allocation_total NUMERIC;
-  allocation_signs_match BOOLEAN;
-BEGIN
-  SELECT monto
-  INTO payment_amount
-  FROM cobros
-  WHERE id = payment_identifier;
-
-  IF NOT FOUND THEN
-    RETURN;
-  END IF;
-
-  SELECT COUNT(*), COALESCE(SUM(monto), 0),
-         COALESCE(BOOL_AND(SIGN(monto) = SIGN(payment_amount)), TRUE)
-  INTO allocation_count, allocation_total, allocation_signs_match
-  FROM asignaciones_cobro
-  WHERE cobro_id = payment_identifier;
-
-  IF allocation_count > 1 THEN
-    RAISE EXCEPTION 'Un cobro solo puede vincularse a una cita.'
-      USING ERRCODE = '23514';
-  END IF;
-  IF allocation_count > 0 AND allocation_total <> payment_amount THEN
-    RAISE EXCEPTION 'La suma de asignaciones debe coincidir con el monto del cobro.'
-      USING ERRCODE = '23514';
-  END IF;
-  IF NOT allocation_signs_match THEN
-    RAISE EXCEPTION 'Los signos de las asignaciones deben coincidir con el monto del cobro.'
-      USING ERRCODE = '23514';
-  END IF;
-END;
-$$;
-
-
---
--- Name: validate_payment_row_allocations(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION validate_payment_row_allocations() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-  IF TG_OP <> 'DELETE' THEN
-    PERFORM validate_payment_allocations(NEW.id);
-  END IF;
-  RETURN NULL;
 END;
 $$;
 
@@ -243,7 +188,7 @@ CREATE TABLE app_state_meta (
     revision integer NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     demo_data_version integer DEFAULT 6 NOT NULL,
-    state_schema_version integer DEFAULT 11 NOT NULL,
+    state_schema_version integer DEFAULT 13 NOT NULL,
     CONSTRAINT app_state_meta_id_check CHECK ((id = 1)),
     CONSTRAINT app_state_meta_revision_check CHECK ((revision > 0))
 );
@@ -258,16 +203,8 @@ CREATE TABLE application_settings (
     tipo_empresa text NOT NULL,
     selector_opcion text NOT NULL,
     selector_fecha_referencia date NOT NULL,
-    period_mode text DEFAULT 'calendario'::text NOT NULL,
-    period_interval smallint DEFAULT 1 NOT NULL,
-    period_anchor_date date,
-    period_custom_start date,
-    period_custom_end date,
     period_customization_lock text,
     CONSTRAINT application_settings_id_check CHECK ((id = 1)),
-    CONSTRAINT ck_application_settings_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
-    CONSTRAINT ck_application_settings_period_interval CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
-    CONSTRAINT ck_application_settings_period_mode CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text]))),
     CONSTRAINT ck_application_settings_tipo_empresa CHECK ((tipo_empresa = ANY (ARRAY['PN'::text, 'PJ'::text])))
 );
 
@@ -280,10 +217,6 @@ CREATE TABLE asignaciones_cobro (
     cobro_id text NOT NULL,
     cita_id text,
     cita_id_snapshot text NOT NULL,
-    sort_order integer NOT NULL,
-    monto bigint NOT NULL,
-    CONSTRAINT asignaciones_cobro_monto_check CHECK ((monto <> 0)),
-    CONSTRAINT ck_asignaciones_cobro_monto_seguro CHECK (((monto >= '-9007199254740991'::bigint) AND (monto <= '9007199254740991'::bigint))),
     CONSTRAINT ck_asignaciones_cobro_snapshot CHECK (((cita_id IS NULL) OR (cita_id = cita_id_snapshot)))
 );
 
@@ -400,10 +333,13 @@ CREATE TABLE cobros (
     medio text NOT NULL,
     pagador text NOT NULL,
     nota text NOT NULL,
-    es_devolucion boolean DEFAULT false NOT NULL,
+    origen text,
+    fuente_ingreso_id text,
+    concepto text DEFAULT ''::text NOT NULL,
+    CONSTRAINT ck_cobros_manual_fuente CHECK (((origen <> 'manual'::text) OR (fuente_ingreso_id IS NOT NULL))),
     CONSTRAINT ck_cobros_monto_seguro CHECK (((monto >= '-9007199254740991'::bigint) AND (monto <= '9007199254740991'::bigint))),
-    CONSTRAINT ck_cobros_origen_por_tipo CHECK (((es_devolucion AND (cobro_origen_id IS NOT NULL)) OR ((NOT es_devolucion) AND (cobro_origen_id IS NULL)))),
-    CONSTRAINT cobros_check CHECK (((es_devolucion AND (monto < 0)) OR ((NOT es_devolucion) AND (monto > 0))))
+    CONSTRAINT ck_cobros_origen CHECK (((origen IS NULL) OR (origen = ANY (ARRAY['cita'::text, 'manual'::text])))),
+    CONSTRAINT ck_cobros_refund_direction CHECK ((((monto < 0) AND (cobro_origen_id IS NOT NULL)) OR ((monto > 0) AND (cobro_origen_id IS NULL))))
 );
 
 
@@ -508,6 +444,35 @@ CREATE TABLE entregas_apartado (
 
 
 --
+-- Name: formulas_gasto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE formulas_gasto (
+    gasto_id text NOT NULL,
+    version smallint NOT NULL,
+    expresion text NOT NULL,
+    CONSTRAINT formulas_gasto_expresion_check CHECK ((length(btrim(expresion)) > 0)),
+    CONSTRAINT formulas_gasto_version_check CHECK ((version = 1))
+);
+
+
+--
+-- Name: fuentes_ingresos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE fuentes_ingresos (
+    id text NOT NULL,
+    sort_order integer NOT NULL,
+    nombre text NOT NULL,
+    descripcion text DEFAULT ''::text NOT NULL,
+    color text NOT NULL,
+    activa boolean DEFAULT true NOT NULL,
+    creado_en timestamp with time zone NOT NULL,
+    CONSTRAINT fuentes_ingresos_color_check CHECK ((color ~ '^#[0-9A-Fa-f]{6}$'::text))
+);
+
+
+--
 -- Name: gastos_recurrentes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -524,6 +489,7 @@ CREATE TABLE gastos_recurrentes (
     fecha_inicio date NOT NULL,
     fecha_fin date,
     estado text DEFAULT 'activa'::text NOT NULL,
+    periodo_id text,
     CONSTRAINT gastos_recurrentes_check CHECK (((fecha_fin IS NULL) OR (fecha_fin >= fecha_inicio))),
     CONSTRAINT gastos_recurrentes_estado_check CHECK ((estado = ANY (ARRAY['activa'::text, 'suspendida'::text, 'finalizada'::text]))),
     CONSTRAINT gastos_recurrentes_frecuencia_check CHECK ((frecuencia = ANY (ARRAY['Diario'::text, 'Semanal'::text, 'Quincenal'::text, 'Mensual'::text, 'Trimestral'::text, 'Semestral'::text, 'Anual'::text]))),
@@ -573,14 +539,9 @@ CREATE TABLE otros_gastos (
     fecha_pago date,
     estado_pago text NOT NULL,
     valor bigint NOT NULL,
-    calculo_formula jsonb,
     nota text NOT NULL,
-    gasto_recurrente_id text,
-    fecha_programada date,
-    CONSTRAINT ck_otros_gastos_calculo_formula CHECK (((calculo_formula IS NULL) OR ((jsonb_typeof(calculo_formula) = 'object'::text) AND ((calculo_formula ->> 'version'::text) = '1'::text) AND (jsonb_typeof((calculo_formula -> 'expression'::text)) = 'string'::text) AND (jsonb_typeof((calculo_formula -> 'variables'::text)) = 'object'::text)))),
     CONSTRAINT ck_otros_gastos_fecha_pendiente CHECK (((estado_pago <> 'pendiente'::text) OR (fecha_pago IS NULL))),
     CONSTRAINT ck_otros_gastos_frecuencia CHECK ((frecuencia = ANY (ARRAY['Diario'::text, 'Semanal'::text, 'Quincenal'::text, 'Mensual'::text, 'Trimestral'::text, 'Semestral'::text, 'Anual'::text, 'Ocasional'::text]))),
-    CONSTRAINT ck_otros_gastos_programados CHECK ((((gasto_recurrente_id IS NULL) AND (fecha_programada IS NULL)) OR ((gasto_recurrente_id IS NOT NULL) AND (fecha_programada IS NOT NULL)))),
     CONSTRAINT ck_otros_gastos_valor_seguro CHECK ((valor <= '9007199254740991'::bigint)),
     CONSTRAINT otros_gastos_check CHECK (((estado_pago <> 'pagado'::text) OR (fecha_pago IS NOT NULL))),
     CONSTRAINT otros_gastos_estado_pago_check CHECK ((estado_pago = ANY (ARRAY['pagado'::text, 'pendiente'::text]))),
@@ -647,16 +608,8 @@ CREATE TABLE periodicidades (
     opcion text NOT NULL,
     estado text NOT NULL,
     es_legal_mixta boolean DEFAULT false NOT NULL,
-    period_mode text DEFAULT 'calendario'::text NOT NULL,
-    period_interval smallint DEFAULT 1 NOT NULL,
-    period_anchor_date date,
-    period_custom_start date,
-    period_custom_end date,
     CONSTRAINT ck_periodicidades_estado CHECK ((estado = ANY (ARRAY['activa'::text, 'suspendida'::text, 'finalizada'::text]))),
-    CONSTRAINT ck_periodicidades_module_key CHECK ((module_key = ANY (ARRAY['ingresos'::text, 'gastos'::text, 'apartados'::text, 'resumen'::text, 'obligaciones'::text]))),
-    CONSTRAINT ck_periodicidades_period_dates CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
-    CONSTRAINT ck_periodicidades_period_interval CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
-    CONSTRAINT ck_periodicidades_period_mode CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text])))
+    CONSTRAINT ck_periodicidades_module_key CHECK ((module_key = ANY (ARRAY['ingresos'::text, 'gastos'::text, 'apartados'::text, 'resumen'::text, 'obligaciones'::text])))
 );
 
 
@@ -797,6 +750,19 @@ ALTER TABLE usuarios ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
 
 
 --
+-- Name: variables_formula_gasto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE variables_formula_gasto (
+    gasto_id text NOT NULL,
+    nombre text NOT NULL,
+    valor numeric NOT NULL,
+    CONSTRAINT variables_formula_gasto_nombre_check CHECK ((nombre ~ '^[A-Za-z_][A-Za-z0-9_]*$'::text)),
+    CONSTRAINT variables_formula_gasto_valor_check CHECK ((valor >= (0)::numeric))
+);
+
+
+--
 -- Name: apartados apartados_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -841,7 +807,7 @@ ALTER TABLE ONLY application_settings
 --
 
 ALTER TABLE ONLY asignaciones_cobro
-    ADD CONSTRAINT asignaciones_cobro_pkey PRIMARY KEY (cobro_id, sort_order);
+    ADD CONSTRAINT asignaciones_cobro_pkey PRIMARY KEY (cobro_id);
 
 
 --
@@ -978,6 +944,30 @@ ALTER TABLE ONLY entregas_apartado
 
 ALTER TABLE ONLY entregas_apartado
     ADD CONSTRAINT entregas_apartado_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: formulas_gasto formulas_gasto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY formulas_gasto
+    ADD CONSTRAINT formulas_gasto_pkey PRIMARY KEY (gasto_id);
+
+
+--
+-- Name: fuentes_ingresos fuentes_ingresos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY fuentes_ingresos
+    ADD CONSTRAINT fuentes_ingresos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fuentes_ingresos fuentes_ingresos_sort_order_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY fuentes_ingresos
+    ADD CONSTRAINT fuentes_ingresos_sort_order_key UNIQUE (sort_order);
 
 
 --
@@ -1157,14 +1147,6 @@ ALTER TABLE ONLY sesiones_autenticacion
 
 
 --
--- Name: asignaciones_cobro uq_asignaciones_cobro_cita; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY asignaciones_cobro
-    ADD CONSTRAINT uq_asignaciones_cobro_cita UNIQUE (cobro_id, cita_id_snapshot);
-
-
---
 -- Name: cita_servicios uq_cita_servicios_snapshot; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1194,6 +1176,14 @@ ALTER TABLE ONLY usuarios
 
 ALTER TABLE ONLY usuarios
     ADD CONSTRAINT usuarios_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: variables_formula_gasto variables_formula_gasto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY variables_formula_gasto
+    ADD CONSTRAINT variables_formula_gasto_pkey PRIMARY KEY (gasto_id, nombre);
 
 
 --
@@ -1257,6 +1247,13 @@ CREATE INDEX idx_citas_serie ON citas USING btree (serie_id);
 --
 
 CREATE INDEX idx_cobros_fecha ON cobros USING btree (fecha);
+
+
+--
+-- Name: idx_cobros_fuente_ingreso; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_cobros_fuente_ingreso ON cobros USING btree (fuente_ingreso_id);
 
 
 --
@@ -1351,10 +1348,10 @@ CREATE UNIQUE INDEX uq_categorias_gastos_nombre_normalizado ON categorias_gastos
 
 
 --
--- Name: uq_otros_gastos_recurrentes_fecha; Type: INDEX; Schema: public; Owner: -
+-- Name: uq_fuentes_ingresos_nombre_normalizado; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX uq_otros_gastos_recurrentes_fecha ON otros_gastos USING btree (gasto_recurrente_id, fecha_programada) WHERE (gasto_recurrente_id IS NOT NULL);
+CREATE UNIQUE INDEX uq_fuentes_ingresos_nombre_normalizado ON fuentes_ingresos USING btree (lower(regexp_replace(NORMALIZE(nombre, NFKC), '^[[:space:]]+|[[:space:]]+$'::text, ''::text, 'g'::text)));
 
 
 --
@@ -1379,17 +1376,10 @@ CREATE UNIQUE INDEX uq_usuarios_google_sub ON usuarios USING btree (google_sub) 
 
 
 --
--- Name: asignaciones_cobro trg_asignaciones_cobro_integrity; Type: TRIGGER; Schema: public; Owner: -
+-- Name: citas trg_citas_closed_periods; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER trg_asignaciones_cobro_integrity AFTER INSERT OR DELETE OR UPDATE ON asignaciones_cobro DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION validate_payment_allocation_rows();
-
-
---
--- Name: cobros trg_cobros_allocation_integrity; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER trg_cobros_allocation_integrity AFTER INSERT OR UPDATE ON cobros DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION validate_payment_row_allocations();
+CREATE TRIGGER trg_citas_closed_periods BEFORE INSERT OR UPDATE OF fecha ON citas FOR EACH ROW EXECUTE FUNCTION prevent_appointments_in_closed_periods();
 
 
 --
@@ -1526,11 +1516,27 @@ ALTER TABLE ONLY entregas_apartado
 
 
 --
+-- Name: application_settings fk_application_settings_active_period_configuration; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY application_settings
+    ADD CONSTRAINT fk_application_settings_active_period_configuration FOREIGN KEY (selector_opcion) REFERENCES selector_period_configurations(period_option) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: application_settings fk_application_settings_opcion_periodo; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY application_settings
     ADD CONSTRAINT fk_application_settings_opcion_periodo FOREIGN KEY (selector_opcion) REFERENCES opciones_periodo(codigo) ON UPDATE RESTRICT ON DELETE RESTRICT;
+
+
+--
+-- Name: cobros fk_cobros_fuente_ingreso; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY cobros
+    ADD CONSTRAINT fk_cobros_fuente_ingreso FOREIGN KEY (fuente_ingreso_id) REFERENCES fuentes_ingresos(id) ON DELETE RESTRICT;
 
 
 --
@@ -1550,19 +1556,19 @@ ALTER TABLE ONLY enlaces_configuracion_admin
 
 
 --
--- Name: otros_gastos fk_otros_gastos_recurrentes; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY otros_gastos
-    ADD CONSTRAINT fk_otros_gastos_recurrentes FOREIGN KEY (gasto_recurrente_id) REFERENCES gastos_recurrentes(id) ON DELETE SET NULL;
-
-
---
 -- Name: periodicidad_period_configurations fk_periodicidad_period_configurations_opcion_periodo; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY periodicidad_period_configurations
     ADD CONSTRAINT fk_periodicidad_period_configurations_opcion_periodo FOREIGN KEY (period_option) REFERENCES opciones_periodo(codigo) ON UPDATE RESTRICT ON DELETE RESTRICT;
+
+
+--
+-- Name: periodicidades fk_periodicidades_active_period_configuration; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY periodicidades
+    ADD CONSTRAINT fk_periodicidades_active_period_configuration FOREIGN KEY (module_key, opcion) REFERENCES periodicidad_period_configurations(module_key, period_option) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -1598,6 +1604,14 @@ ALTER TABLE ONLY sesiones_autenticacion
 
 
 --
+-- Name: formulas_gasto formulas_gasto_gasto_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY formulas_gasto
+    ADD CONSTRAINT formulas_gasto_gasto_id_fkey FOREIGN KEY (gasto_id) REFERENCES otros_gastos(id) ON DELETE CASCADE;
+
+
+--
 -- Name: gastos_recurrentes gastos_recurrentes_categoria_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1619,6 +1633,14 @@ ALTER TABLE ONLY gastos_recurrentes_ocurrencias
 
 ALTER TABLE ONLY gastos_recurrentes_ocurrencias
     ADD CONSTRAINT gastos_recurrentes_ocurrencias_gasto_recurrente_id_fkey FOREIGN KEY (gasto_recurrente_id) REFERENCES gastos_recurrentes(id) ON DELETE CASCADE;
+
+
+--
+-- Name: gastos_recurrentes gastos_recurrentes_periodo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY gastos_recurrentes
+    ADD CONSTRAINT gastos_recurrentes_periodo_id_fkey FOREIGN KEY (periodo_id) REFERENCES periodos_financieros(id) ON DELETE SET NULL;
 
 
 --
@@ -1670,6 +1692,14 @@ ALTER TABLE ONLY serie_cita_dias
 
 
 --
+-- Name: variables_formula_gasto variables_formula_gasto_gasto_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY variables_formula_gasto
+    ADD CONSTRAINT variables_formula_gasto_gasto_id_fkey FOREIGN KEY (gasto_id) REFERENCES formulas_gasto(gasto_id) ON DELETE CASCADE;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
@@ -1703,7 +1733,14 @@ VALUES
   ('20261231_period_customization_lock'),
   ('20270101_expense_formula_snapshots'),
   ('20270102_allow_anchor_in_exact_periods'),
-  ('20270103_prevent_empty_financial_period_closures')
+  ('20270103_prevent_empty_financial_period_closures'),
+  ('20270104_prevent_appointments_in_closed_periods'),
+  ('20270105_bound_recurring_expenses_to_periods'),
+  ('20270106_add_manual_income_sources'),
+  ('20270107_normalize_period_configurations'),
+  ('20270108_normalize_recurring_expense_occurrences'),
+  ('20270109_normalize_payment_relations'),
+  ('20270110_normalize_expense_formula_storage')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

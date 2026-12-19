@@ -70,6 +70,7 @@ services:
     profiles:
       - local-https
     image: nginxinc/nginx-unprivileged:1-alpine
+    user: "${LOCAL_HTTPS_PROXY_UID:-101}:${LOCAL_HTTPS_PROXY_GID:-101}"
     restart: unless-stopped
     ports:
       - "${LOCAL_HTTPS_PORT:-4173}:8443"

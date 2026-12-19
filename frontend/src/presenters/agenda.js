@@ -6,9 +6,9 @@ import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/pa
 import { formatearDiaHeading } from "./summary.js";
 
 const ESTADO_FILTRAR_OPCIONES = [
-  { id: "todas", label: "Todas" },
+  { id: "todas", label: "Todos" },
   { id: "pendientes", label: "Por atender" },
-  { id: "realizadas", label: "Realizadas" },
+  { id: "realizadas", label: "Realizados" },
   { id: "por_cobrar", label: "Por cobrar" }
 ];
 

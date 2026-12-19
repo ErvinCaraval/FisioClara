@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { obtenerHoyISO } from "../../../database/src/state/defaults.js";
+import { generarFechasGastoEnRango } from "../../../shared/expense-scheduling.js";
 import { siguienteRecurrenteOcurrencia } from "./calendar.js";
 
 const MAX_CATCH_UP_OCCURRENCES = 366;
@@ -26,6 +27,66 @@ export function materializarGastosRecurrentes(estado, fechaHoy) {
   let changed = false;
   for (const programacion of estado.gastosRecurrentes || []) {
     const ocurrencias = programacion.ocurrencias || (programacion.ocurrencias = []);
+    const periodo = programacion.periodoId
+      ? (estado.periodosFinancieros || []).find((elemento) => elemento.id === programacion.periodoId)
+      : null;
+    if (programacion.periodoId && !periodo) {
+      throw new Error(`No existe el período de la programación ${programacion.nombre}.`);
+    }
+    if (periodo?.estado === "cerrado") continue;
+
+    if (programacion.periodoId) {
+      const fechasProgramadas = generarFechasGastoEnRango({
+        inicio: programacion.fechaInicio,
+        fin: programacion.fechaFin,
+        frecuencia: programacion.frecuencia,
+        intervalo: programacion.intervalo,
+        maxOcurrencias: MAX_CATCH_UP_OCCURRENCES
+      });
+      if (!fechasProgramadas) {
+        throw new Error(`El rango de la programación ${programacion.nombre} no es válido.`);
+      }
+
+      const fechasProcesadas = new Set(ocurrencias.map((ocurrencia) => ocurrencia.fecha));
+      for (const fecha of fechasProgramadas) {
+        if (fecha > fechaHoy) break;
+        if (fechasProcesadas.has(fecha)) continue;
+
+        if (programacion.estado === "activa") {
+          const categoria = (estado.categoriasGastos || []).find(
+            (elemento) => elemento.nombre === programacion.categoria
+          );
+          if (!categoria) {
+            throw new Error(`No existe la categoría de la programación ${programacion.nombre}.`);
+          }
+          const gastoId = `gasto_programado_${randomUUID()}`;
+          estado.otrosGastos.push({
+            id: gastoId,
+            periodoId: programacion.periodoId,
+            frecuencia: programacion.frecuencia,
+            categoria: categoria.nombre,
+            tipo: categoria.tipo,
+            fecha,
+            fechaOcurrencia: fecha,
+            fechaPago: null,
+            estadoPago: "pendiente",
+            valor: programacion.valor,
+            nota: programacion.descripcion || `Programado: ${programacion.nombre}`,
+            recurrenteId: programacion.id,
+            fechaProgramada: fecha
+          });
+          ocurrencias.push({ fecha, gastoId, omitida: false });
+          creados += 1;
+          changed = true;
+        } else {
+          ocurrencias.push({ fecha, gastoId: null, omitida: true });
+          changed = true;
+        }
+        fechasProcesadas.add(fecha);
+      }
+      continue;
+    }
+
     const fechasProcesadas = new Set(ocurrencias.map((ocurrencia) => ocurrencia.fecha));
     const ultimaFechaProcesada = [...fechasProcesadas].sort().at(-1);
     let fecha = ultimaFechaProcesada

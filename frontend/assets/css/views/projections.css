@@ -87,6 +87,108 @@
   font-weight: 750;
 }
 
+.projection-confidence-wrap {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.projection-confidence-wrap small {
+  max-width: 240px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.projection-chart-card {
+  padding: 18px 20px;
+}
+
+.projection-chart-card .section-head {
+  margin-bottom: 8px;
+}
+
+.projection-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.projection-chart-zero {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 5;
+  stroke-width: 1;
+}
+
+.projection-chart-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.projection-chart-line.is-history {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+}
+
+.projection-chart-line.is-prudent {
+  stroke: var(--rose);
+}
+
+.projection-chart-line.is-base {
+  stroke: var(--primary);
+}
+
+.projection-chart-line.is-favorable {
+  stroke: var(--green);
+}
+
+.projection-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.projection-chart-legend span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.projection-chart-legend .is-history {
+  color: var(--text-muted);
+}
+
+.projection-chart-legend .is-prudent {
+  color: var(--rose);
+}
+
+.projection-chart-legend .is-base {
+  color: var(--primary);
+}
+
+.projection-chart-legend .is-favorable {
+  color: var(--green);
+}
+
+.projection-scenario-note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
 .projection-confidence-high {
   border-color: var(--green-soft);
   background: var(--green-soft);
@@ -173,6 +275,179 @@
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.projection-balance small {
+  color: var(--text-light);
+  font-size: 10.5px;
+}
+
+.projection-scenarios,
+.projection-expense-breakdown,
+.projection-commitments {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.projection-scenarios > strong,
+.projection-expense-breakdown > strong,
+.projection-commitments > strong {
+  color: var(--text-main);
+  font-size: 11.5px;
+}
+
+.projection-scenario-row {
+  display: grid;
+  grid-template-columns: minmax(65px, 0.6fr) minmax(80px, 1fr);
+  gap: 3px 8px;
+  padding-left: 8px;
+  border-left: 3px solid var(--border-strong);
+  font-size: 11px;
+}
+
+.projection-scenario-row.is-prudent {
+  border-left-color: var(--rose);
+}
+
+.projection-scenario-row.is-base {
+  border-left-color: var(--primary);
+}
+
+.projection-scenario-row.is-favorable {
+  border-left-color: var(--green);
+}
+
+.projection-scenario-row > span {
+  color: var(--text-muted);
+}
+
+.projection-scenario-row > strong {
+  text-align: right;
+}
+
+.projection-scenario-row small {
+  grid-column: 1 / -1;
+  color: var(--text-light);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.projection-expense-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 10.5px;
+}
+
+.projection-expense-row > span:first-child {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projection-expense-row > span:first-child small {
+  display: block;
+  color: var(--text-light);
+  font-size: 9px;
+}
+
+.projection-expense-track {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.projection-expense-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--rose);
+}
+
+.projection-commitments > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.projection-commitments > div span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projection-pipeline-note {
+  margin: 0;
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--primary-tint);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.projection-appointments {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.projection-appointments > strong {
+  color: var(--text-main);
+  font-size: 11.5px;
+}
+
+.projection-appointment-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+
+.projection-appointment-row > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.projection-appointment-row > div:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.projection-appointment-row > div > strong,
+.projection-appointment-row > div > span {
+  font-size: 10.5px;
+}
+
+.projection-appointment-row > div > span:not(.projection-appointment-status) {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projection-appointment-row small {
+  color: var(--text-light);
+  font-size: 9.5px;
+}
+
+.projection-appointment-status {
+  color: var(--primary);
+  font-size: 9px;
+  font-weight: 700;
 }
 
 .projection-recommendation-grid {

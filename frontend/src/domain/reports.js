@@ -52,8 +52,11 @@ export function construirFinanceCSV(estado, rango, periodoOpcion = null, servido
     ["Gastos proyectados", metricas.gastosProyectados ?? metricas.totalGastos],
     ["Resultado proyectado antes del diezmo", metricas.resultadoProyectado ?? ""],
     [],
-    ["Fecha", "Movimiento", "Detalle", "Frecuencia", "Clasificación", "Medio de pago", "Monto (COP)"]
+    ["Fecha", "Movimiento", "Detalle", "Origen", "Fuente", "Concepto", "Frecuencia", "Clasificación", "Medio de pago", "Monto (COP)"]
   ];
+  const fuentesIngresos = new Map(
+    (estado.fuentesIngresos || []).map((fuente) => [fuente.id, fuente.nombre])
+  );
 
   (estado.cobros || [])
     .filter((pago) =>
@@ -62,11 +65,15 @@ export function construirFinanceCSV(estado, rango, periodoOpcion = null, servido
     .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""))
     .forEach((pago) => {
       const esDevolucion = Boolean(pago.esDevolucion || Number(pago.monto) < 0);
-      const detalle = [pago.pagador, pago.nota].filter(Boolean).join(" · ") || (pago.citaId ? "Pago de cita" : "Ingreso");
+      const esCita = Boolean(pago.citaId || pago.origen === "cita");
+      const detalle = [pago.pagador, pago.nota].filter(Boolean).join(" · ") || (esCita ? "Pago de cita" : "Ingreso");
       rows.push([
         pago.fecha || "",
-        esDevolucion ? "Devolución" : "Ingreso",
+        esDevolucion ? "Devolución" : esCita ? "Ingreso de cita" : "Ingreso manual",
         detalle,
+        esCita ? "Cita" : "Manual",
+        fuentesIngresos.get(pago.fuenteIngresoId) || "",
+        pago.concepto || "",
         "",
         "",
         pago.medio || "",
@@ -96,6 +103,9 @@ export function construirFinanceCSV(estado, rango, periodoOpcion = null, servido
         fecha,
         gasto.estadoPago === "pendiente" ? "Gasto pendiente" : "Gasto",
         gasto.categoria || "Sin categoría",
+        "Gasto",
+        "",
+        "",
         obtenerGastoFrecuencia(estado, gasto),
         obtenerGastoTipo(estado, gasto),
         "",

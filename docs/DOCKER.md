@@ -54,7 +54,7 @@ Variables principales:
 - `DOCKERHUB_ACCESS_TOKEN`: token de acceso de Docker Hub con permiso de escritura para publicar imágenes; si se deja vacío, el script lo solicita sin mostrarlo.
 - `IMAGE_TAG`: etiqueta de las imágenes.
 
-Por defecto, el frontend queda en `http://127.0.0.1:8080`. Para OAuth local, configure y registre en Google Cloud `https://localhost:4173/api/auth/google/callback` en `.env.docker.development`. Los iniciadores pueden generar un certificado local (autofirmado) y activar el perfil `local-https` cuando se usa ese callback. En `.env.docker.production`, use el dominio HTTPS real y un certificado confiable.
+Por defecto, el frontend queda en `http://127.0.0.1:8080`. Para OAuth local, configure y registre en Google Cloud `https://localhost:4173/api/auth/google/callback` en `.env.docker.development`. Los iniciadores pueden generar un certificado local (autofirmado) y activar el perfil `local-https` cuando se usa ese callback. El proxy Nginx ejecuta con el UID/GID del usuario que inicia el script para leer la clave privada, que conserva permisos `0600`. En `.env.docker.production`, use el dominio HTTPS real y un certificado confiable.
 
 ## Construcción y ejecución local
 
@@ -73,7 +73,15 @@ También se puede iniciar directamente sin el proxy HTTPS local:
 docker compose --env-file .env.docker.development --project-name fisioclara-dev -f docker/compose/compose.yaml up --build --detach --wait
 ```
 
-Si necesita el proxy local, agregue `--profile local-https` al comando `up`. Consulte los logs con `docker compose --env-file .env.docker.development --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f`; para incluir el proxy, agregue también `--profile local-https`. Detenga desarrollo con `docker compose --env-file .env.docker.development --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down`, que conserva los datos.
+Si necesita el proxy local al usar Compose directamente, pase el UID/GID del usuario propietario del certificado:
+
+```sh
+LOCAL_HTTPS_PROXY_UID="$(id -u)" LOCAL_HTTPS_PROXY_GID="$(id -g)" \
+  docker compose --env-file .env.docker.development --project-name fisioclara-dev \
+  --profile local-https -f docker/compose/compose.yaml up --detach --wait
+```
+
+Consulte los logs con `docker compose --env-file .env.docker.development --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f`; para incluir el proxy, agregue también `--profile local-https`. Detenga desarrollo con `docker compose --env-file .env.docker.development --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down`, que conserva los datos.
 
 ## Ejecución local sin Docker
 

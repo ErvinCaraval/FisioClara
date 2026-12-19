@@ -209,7 +209,7 @@ export async function bootstrapAplicacion() {
     const generation = ++representarGeneration;
     const esActualRepresentar = () => generation === representarGeneration;
     const estado = almacen.getState();
-    if (avanzarPeriodoCerradoSeleccionado(estado)) {
+    if (avanzarPeriodoCerradoSeleccionado(estado, { advance: false })) {
       almacen.saveState({ notify: false });
     }
     const actualPestana = router.getCurrentTab();

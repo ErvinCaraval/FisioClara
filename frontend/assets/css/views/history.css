@@ -414,13 +414,18 @@
 }
 
 .history-movement-details > summary::after {
-  content: "⌄";
-  font-size: 17px;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
   transition: transform 0.15s ease;
 }
 
 .history-movement-details[open] > summary::after {
-  transform: rotate(180deg);
+  transform: translateY(2px) rotate(225deg);
 }
 
 .history-movement-details > .money-list-card {

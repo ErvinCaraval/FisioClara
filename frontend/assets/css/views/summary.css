@@ -144,14 +144,17 @@
 }
 
 .hero-breakdown-chevron {
-  flex: 0 0 auto;
-  font-size: 20px;
-  line-height: 1;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
   transition: transform 0.16s ease;
 }
 
 .hero-breakdown[open] .hero-breakdown-chevron {
-  transform: rotate(180deg);
+  transform: translateY(2px) rotate(225deg);
 }
 
 .hero-breakdown-rows {

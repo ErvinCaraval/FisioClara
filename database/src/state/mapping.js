@@ -29,6 +29,7 @@ export function esEstadoEfectivamenteVacio(estado) {
     (estado.pacientes?.length || 0) === 0 &&
     (estado.citas?.length || 0) === 0 &&
     (estado.cobros?.length || 0) === 0 &&
+    (estado.fuentesIngresos?.length || 0) === 0 &&
     (estado.otrosGastos?.length || 0) === 0 &&
     (estado.periodosFinancieros?.length || 0) === 0 &&
     (estado.gastosRecurrentes?.length || 0) === 0 &&

@@ -32,7 +32,14 @@ export const migrationVersions = [
   "20261231_period_customization_lock",
   "20270101_expense_formula_snapshots",
   "20270102_allow_anchor_in_exact_periods",
-  "20270103_prevent_empty_financial_period_closures"
+  "20270103_prevent_empty_financial_period_closures",
+  "20270104_prevent_appointments_in_closed_periods",
+  "20270105_bound_recurring_expenses_to_periods",
+  "20270106_add_manual_income_sources",
+  "20270107_normalize_period_configurations",
+  "20270108_normalize_recurring_expense_occurrences",
+  "20270109_normalize_payment_relations",
+  "20270110_normalize_expense_formula_storage"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,

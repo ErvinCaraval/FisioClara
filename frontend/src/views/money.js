@@ -43,12 +43,18 @@ function representarIngreso(modelo) {
     metrics: metricas,
     citasPendientes,
     cobros,
+    incomeFilter: filtroIngreso,
+    incomeFilterOptions: opcionesFiltroIngreso,
+    incomeTotal: totalIngresos,
+    incomeMethods: metodosIngreso,
+    incomeOrigins: origenesIngreso,
+    incomeSourceBreakdown: fuentesIngreso,
     formatCOP: formatearCOP,
     formatDateShort: formatearFechaCorto,
     periodOptions: periodoOpciones
   } = modelo;
 
-  const pagoMethodsBreakdown = (metricas.ingresosPorMedio || []).map((elemento) => ({
+  const pagoMethodsBreakdown = (metodosIngreso || []).map((elemento) => ({
     method: elemento.method,
     totalFormatted: formatearCOP(elemento.total),
     countLabel: `${elemento.count} ${elemento.count === 1 ? "mov." : "movs."}`,
@@ -62,7 +68,23 @@ function representarIngreso(modelo) {
       periodoOpciones
     ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
-    incomeTotal: formatearCOP(metricas.ingresos),
+    incomeTotal: formatearCOP(totalIngresos),
+    incomeFilter: filtroIngreso,
+    incomeFilterOptions: opcionesFiltroIngreso.map((opcion) => ({
+      ...opcion,
+      selected: opcion.id === filtroIngreso
+    })),
+    hasIncomeOrigins: origenesIngreso.some((elemento) => elemento.total !== 0),
+    incomeOrigins: origenesIngreso.map((elemento) => ({
+      label: elemento.label,
+      totalFormatted: formatearCOP(elemento.total)
+    })),
+    hasIncomeSources: fuentesIngreso.length > 0,
+    incomeSourceBreakdown: fuentesIngreso.map((fuente) => ({
+      label: fuente.label,
+      color: fuente.color,
+      totalFormatted: formatearCOP(fuente.total)
+    })),
     paymentCountNumber: cobros.length,
     paymentMethodsBreakdown: pagoMethodsBreakdown,
     hasMethodBreakdown: pagoMethodsBreakdown.length > 0,
@@ -86,7 +108,11 @@ function representarIngreso(modelo) {
       id: pago.id,
       payer: pago.pagador,
       isRefund: Boolean(pago.esDevolucion),
-      isAppointmentPayment: !pago.esDevolucion && Boolean(pago.citaId),
+      isAppointmentPayment: pago.isAppointmentPayment,
+      isManualPayment: pago.isManualPayment,
+      sourceName: pago.sourceName,
+      sourceInactive: pago.sourceInactive,
+      concept: pago.concepto || "",
       date: formatearFechaCorto(pago.fecha),
       method: pago.medio,
       note: pago.nota || "",
@@ -103,6 +129,8 @@ function representarGastos(modelo) {
     scope: alcance,
     config: configuracion,
     range: rango,
+    periodClosed: periodoCerrado,
+    hasExpenseCategories: tieneCategoriasGasto,
     showTodayButton: mostrarHoyBoton,
     periodFrequency: periodoFrecuencia,
     periodMatchedTotal: periodoMatchedTotal,
@@ -114,6 +142,7 @@ function representarGastos(modelo) {
     movements: movimientos,
     hasPendingExpenses,
     pendingExpenses,
+    projectedExpenseTotal: totalGastosPrevisto,
     emptyMovements: vacioMovimientos,
     scheduledExpenses: programaciones,
     hasScheduledExpenses: tieneGastosProgramados,
@@ -123,12 +152,19 @@ function representarGastos(modelo) {
 
   const breakdownRows = [];
   categoriaTotals.forEach(([etiqueta, monto]) => breakdownRows.push({ label: etiqueta, amount: formatearCOP(monto) }));
+  const canCreateExpense = !periodoCerrado && tieneCategoriasGasto;
+  const hasExpenseActionNotice = periodoCerrado || !tieneCategoriasGasto;
 
   return {
     scopeCarousel: representarPlantilla("expenseScopeCarousel", {
       options: alcanceOpciones.map((opcion) => ({ ...opcion, active: alcance === opcion.id }))
     }),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
+    canCreateExpense,
+    hasExpenseActionNotice,
+    expenseActionNotice: periodoCerrado
+      ? "El período está cerrado. Selecciona un período abierto para registrar o programar gastos."
+      : "Primero crea una categoría en «Categorías» para poder registrar o programar gastos.",
     expenseSummaryLabel: frecuencia === "Todos" ? "Total real del período" : `Subtotal por frecuencia · ${frecuencia}`,
     expenseSummaryNote: periodoFrecuencia
       ? `Los resultados reales incluyen los gastos pagados correspondientes a este período (${formatearCOP(periodoMatchedTotal)}).`
@@ -143,6 +179,7 @@ function representarGastos(modelo) {
     hasMovements: movimientos.length > 0,
     hasPendingExpenses,
     pendingExpenses,
+    projectedExpenseTotal: totalGastosPrevisto,
     hasScheduledExpenses: tieneGastosProgramados,
     scheduledExpenseCount: programaciones.length,
     scheduledExpenses: programaciones.map((programacion) => ({
@@ -159,6 +196,8 @@ function representarGastos(modelo) {
       frequency: movimiento.frequency,
       expenseType: movimiento.expenseType || "Trabajo",
       isPending: movimiento.paymentStatus === "pendiente",
+      isPaid: movimiento.paymentStatus !== "pendiente",
+      canMarkPaid: movimiento.paymentStatus === "pendiente" && !periodoCerrado,
       date: formatearFechaCorto(movimiento.date),
       detail: movimiento.detail,
       value: formatearCOP(movimiento.value)

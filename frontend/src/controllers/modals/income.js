@@ -47,14 +47,23 @@ export function abrirDevolucionModal(cobroIdentificador, {
       payer: orig.pagador,
       maxRefundFormatted: formatearCOP(maxDevolucion),
       periodLabel: contextoPeriodo.etiqueta,
-      defaultDate: estado.meta.hoyISO,
+      defaultDate: estado.meta.hoyISO >= contextoPeriodo.inicio && estado.meta.hoyISO <= contextoPeriodo.fin
+        ? estado.meta.hoyISO
+        : orig.fecha >= contextoPeriodo.inicio && orig.fecha <= contextoPeriodo.fin
+          ? orig.fecha
+          : contextoPeriodo.inicio,
+      periodStart: contextoPeriodo.inicio,
+      periodEnd: contextoPeriodo.fin,
       maxRefund: maxDevolucion
     }),
     (panel, cerrar) => {
       panel.querySelector("#btnGuardarDev").addEventListener("click", () => {
         const monto = leerEnteroSeguro(panel.querySelector("#devMonto").value);
         const fecha = panel.querySelector("#devFecha").value;
-        const devolucion = monto === null ? null : crearDevolucion(orig, monto, fecha, almacen.genId("dev"), estado.cobros);
+        const fechaEnPeriodo = fecha >= contextoPeriodo.inicio && fecha <= contextoPeriodo.fin;
+        const devolucion = monto === null || !fechaEnPeriodo
+          ? null
+          : crearDevolucion(orig, monto, fecha, almacen.genId("dev"), estado.cobros);
         if (!devolucion || !esValidoISOFecha(fecha)) {
           mostrarToast("El monto supera lo reembolsable o la fecha no es válida");
           return;
@@ -92,9 +101,14 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
   const estado = almacen.getState();
   const existente = cobroIdentificador ? estado.cobros.find((c) => c.id === cobroIdentificador) : null;
   const contextoPeriodo = obtenerContextoPeriodo(estado, contextoPeriodoPropio);
-  const periodoCerrado = Boolean(existente && estado.periodosFinancieros?.some(
-    (periodo) => periodo.id === existente.periodoId && periodo.estado === "cerrado"
-  ));
+  const periodoCerrado = Boolean(
+    (existente && estado.periodosFinancieros?.some(
+      (periodo) => periodo.id === existente.periodoId && periodo.estado === "cerrado"
+    )) ||
+    estado.periodosFinancieros?.some(
+      (periodo) => periodo.id === contextoPeriodo.id && periodo.estado === "cerrado"
+    )
+  );
   if (!existente && estado.periodosFinancieros?.some(
     (periodo) => periodo.id === contextoPeriodo.id && periodo.estado === "cerrado"
   )) {
@@ -105,7 +119,13 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
   const cita = destinoCitaIdentificador ? estado.citas.find((c) => c.id === destinoCitaIdentificador) : null;
   const pac = cita ? estado.pacientes.find((p) => p.id === cita.pacienteId) : null;
   const predeterminadoMonto = existente ? Math.abs(existente.monto) : cita ? obtenerPendienteMonto(cita, estado.cobros) : 110000;
-  const predeterminadoFecha = existente ? existente.fecha : estado.meta.hoyISO;
+  const predeterminadoFecha = existente
+    ? existente.fecha
+    : estado.meta.hoyISO >= contextoPeriodo.inicio && estado.meta.hoyISO <= contextoPeriodo.fin
+      ? estado.meta.hoyISO
+      : cita && cita.fecha >= contextoPeriodo.inicio && cita.fecha <= contextoPeriodo.fin
+        ? cita.fecha
+        : contextoPeriodo.inicio;
   const predeterminadoPagador = existente
     ? existente.pagador
     : pac
@@ -147,6 +167,8 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
       isRefund: esDevolucion,
       refundAmountFormatted: existente ? formatearCOP(existente.monto) : "",
       defaultDate: predeterminadoFecha,
+      periodStart: contextoPeriodo.inicio,
+      periodEnd: contextoPeriodo.fin,
       periodLabel: contextoPeriodo.etiqueta,
       periodClosed: periodoCerrado,
       amountLabel: esDevolucion ? "Monto devuelto (COP)" : "Monto recibido (COP)",
@@ -196,13 +218,23 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
           return;
         }
         const fecha = panel.querySelector("#cobFecha").value;
-        if (!esValidoISOFecha(fecha)) {
-          mostrarToast("Indica una fecha válida para el movimiento");
+        if (
+          !esValidoISOFecha(fecha) ||
+          fecha < contextoPeriodo.inicio ||
+          fecha > contextoPeriodo.fin
+        ) {
+          mostrarToast("La fecha debe estar dentro del período seleccionado.");
           return;
         }
         const pagador = panel.querySelector("#cobPagador").value.trim() || "Cliente";
         const nota = panel.querySelector("#cobNota").value.trim() || (esDevolucion ? "Devolución" : "Cita cobrada");
         const finalMonto = esDevolucion ? -montoAbs : montoAbs;
+
+        const periodo = asegurarPeriodoAbierto(estado, contextoPeriodo);
+        if (!periodo) {
+          mostrarToast("El período seleccionado está cerrado. Elige un período abierto.");
+          return;
+        }
 
         if (existente) {
           if (esDevolucion) {
@@ -220,6 +252,8 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
           }
           const anterior = formatearCOP(existente.monto);
           existente.fecha = fecha;
+          existente.periodoId = periodo.id;
+          if (!esDevolucion && existente.citaId) existente.origen = "cita";
           existente.monto = finalMonto;
           existente.medio = seleccionadoMedio;
           existente.pagador = pagador;
@@ -232,14 +266,10 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
           return;
         }
 
-        const periodo = asegurarPeriodoAbierto(estado, contextoPeriodo);
-        if (!periodo) {
-          mostrarToast("El período seleccionado está cerrado. Elige un período abierto.");
-          return;
-        }
         estado.cobros.push({
           id: almacen.genId("cob"),
           citaId: cita ? cita.id : null,
+          ...(cita ? { origen: "cita" } : {}),
           periodoId: periodo.id,
           fecha,
           monto: finalMonto,

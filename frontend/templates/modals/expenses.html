@@ -3,46 +3,83 @@
     <h3>Registrar gasto</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
-  <div class="field-group">
-    <label class="field-label" for="registroGastoCategoria">Categoría</label>
-    <select id="registroGastoCategoria" class="input-box">
-      <option value="">Elige una categoría</option>
-      {{#frequencyGroups}}
-      <optgroup label="{{frequency}}">
-        {{#categories}}
-        <option value="{{name}}">{{label}}</option>
-        {{/categories}}
-      </optgroup>
-      {{/frequencyGroups}}
-    </select>
-    <span class="field-help">Las categorías están agrupadas por frecuencia.</span>
-  </div>
+  <div class="expense-schedule-period">Período: <strong>{{periodLabel}}</strong></div>
+  <section class="expense-schedule-section" aria-labelledby="expenseRegisterDetailsTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseRegisterDetailsTitle">Detalles del gasto</h4>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="registroGastoCategoria">Categoría</label>
+      <select id="registroGastoCategoria" class="input-box">
+        <option value="">Elige una categoría</option>
+        {{#frequencyGroups}}
+        <optgroup label="{{frequency}}">
+          {{#categories}}
+          <option value="{{name}}">{{label}}</option>
+          {{/categories}}
+        </optgroup>
+        {{/frequencyGroups}}
+      </select>
+    </div>
+  </section>
   <div id="registroGastoCampos">
-    <p class="field-help expense-category-prompt">Elige una categoría para completar el registro.</p>
+    <p class="field-help expense-category-prompt">Selecciona una categoría.</p>
   </div>
 </template>
 
 <template id="modal-expense-register-category">
-  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
-  <div class="field-group">
-    <span class="field-label">Frecuencia de la categoría</span>
-    <div class="input-box" aria-readonly="true">{{frequency}}</div>
-  </div>
-  <div class="field-group">
-    <label class="field-label" for="registroGastoFecha">Fecha de compra o pago</label>
-    <input type="date" id="registroGastoFecha" class="input-box" value="{{defaultDate}}" />
-  </div>
-  <div class="field-group">
-    <label class="field-label" for="registroGastoValor">Monto (COP)</label>
-    <input type="number" id="registroGastoValor" class="input-box num" min="1" step="1" placeholder="Ej. 25.000" />
-  </div>
-  <details class="expense-formula-editor" open>
+  <section class="expense-schedule-section" aria-labelledby="expenseRegisterFrequencyTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseRegisterFrequencyTitle">Frecuencia y monto</h4>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="registroGastoFrecuencia">Frecuencia del gasto</label>
+      <select id="registroGastoFrecuencia" class="input-box">
+        {{#frequencies}}<option {{#selected}}selected{{/selected}}>{{name}}</option>{{/frequencies}}
+      </select>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="registroGastoValor">Monto por gasto (COP)</label>
+      <input type="number" id="registroGastoValor" class="input-box num" min="1" step="1" placeholder="Ej. 25.000" />
+    </div>
+  </section>
+  <section class="expense-schedule-section" aria-labelledby="expenseRegisterDatesTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseRegisterDatesTitle">Fechas</h4>
+    </div>
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label class="field-label" for="registroGastoDesde">Desde</label>
+        <input type="date" id="registroGastoDesde" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultStart}}" required />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="registroGastoHasta">Hasta</label>
+        <input type="date" id="registroGastoHasta" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultEnd}}" required />
+      </div>
+    </div>
+    <p class="expense-register-summary expense-schedule-preview" id="registroGastoRango" aria-live="polite"></p>
+  </section>
+  <section class="expense-schedule-section" aria-labelledby="expenseRegisterPaymentTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseRegisterPaymentTitle">Pago</h4>
+    </div>
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label class="field-label" for="registroGastoEstadoPago">Estado del pago</label>
+        <select id="registroGastoEstadoPago" class="input-box">
+          <option value="pagado" {{#paymentPaid}}selected{{/paymentPaid}}>Pagado</option>
+          <option value="pendiente" {{#paymentPending}}selected{{/paymentPending}}>Pendiente</option>
+        </select>
+      </div>
+      <div class="field-group" id="registroGastoFechaPagoWrap">
+        <label class="field-label" for="registroGastoFechaPago">Fecha de pago</label>
+        <input type="date" id="registroGastoFechaPago" class="input-box" value="{{defaultPaymentDate}}" required />
+      </div>
+    </div>
+  </section>
+  <details class="expense-formula-editor">
     <summary>Calculadora de gastos</summary>
     <div class="expense-formula-heading">
-      <div>
-        <span class="expense-formula-eyebrow">CÁLCULO CON VARIABLES</span>
-        <p class="field-help">Usa +, −, ×, ÷, potencias, raíz cuadrada y porcentaje(base, tasa). Define cada variable con un valor.</p>
-      </div>
       <span class="expense-formula-version">COP</span>
     </div>
     <div class="expense-formula-display">
@@ -52,7 +89,6 @@
     <div class="expense-formula-variable-section">
       <div class="expense-formula-section-title">
         <span>Variables</span>
-        <span class="field-help">Ingresa los valores para calcular</span>
       </div>
       <div id="expenseFormulaVariables" class="expense-formula-variables"></div>
     </div>
@@ -88,7 +124,7 @@
       </div>
     </div>
     <div class="expense-formula-preview" aria-live="polite">
-      <span id="expenseFormulaStatus">El cálculo requiere conexión con el backend.</span>
+      <span id="expenseFormulaStatus"></span>
       <div class="expense-formula-result">
         <span class="expense-formula-result-label">MONTO CALCULADO</span>
         <strong id="expenseFormulaResult" class="num"></strong>
@@ -96,14 +132,6 @@
     </div>
     <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar monto calculado</button>
   </details>
-  {{#isDaily}}
-  <div class="field-group">
-    <label class="field-label" for="registroGastoDias">¿Cuántos días consecutivos?</label>
-    <input type="number" id="registroGastoDias" class="input-box num" value="1" min="1" max="{{maxDays}}" step="1" />
-    <span class="field-help">Se registrará el mismo gasto en cada fecha, incluyendo fines de semana.</span>
-    <span class="field-help" id="registroGastoRango"></span>
-  </div>
-  {{/isDaily}}
   <div class="field-group">
     <label class="field-label" for="registroGastoNota">Nota (opcional)</label>
     <input type="text" id="registroGastoNota" class="input-box" placeholder="Detalle del gasto" />
@@ -135,20 +163,16 @@
   <div class="form-grid-2">
     <div class="field-group">
       <label class="field-label" for="otroGastoFecha">Fecha de ocurrencia</label>
-      <input type="date" id="otroGastoFecha" class="input-box" value="{{defaultOccurrenceDate}}" />
+      <input type="date" id="otroGastoFecha" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultOccurrenceDate}}" />
     </div>
     <div class="field-group">
       <label class="field-label" for="otroGastoValor">Monto (COP)</label>
       <input type="number" id="otroGastoValor" class="input-box num" value="{{defaultAmount}}" min="1" step="1" placeholder="Ej. 25.000" />
     </div>
   </div>
-  <details class="expense-formula-editor" open>
+  <details class="expense-formula-editor">
     <summary>Calculadora de gastos</summary>
     <div class="expense-formula-heading">
-      <div>
-        <span class="expense-formula-eyebrow">CÁLCULO CON VARIABLES</span>
-        <p class="field-help">Usa +, −, ×, ÷, potencias, raíz cuadrada y porcentaje(base, tasa). Define cada variable con un valor.</p>
-      </div>
       <span class="expense-formula-version">COP</span>
     </div>
     <div class="expense-formula-display">
@@ -158,7 +182,6 @@
     <div class="expense-formula-variable-section">
       <div class="expense-formula-section-title">
         <span>Variables</span>
-        <span class="field-help">Ingresa los valores para calcular</span>
       </div>
       <div id="expenseFormulaVariables" class="expense-formula-variables"></div>
     </div>
@@ -194,7 +217,7 @@
       </div>
     </div>
     <div class="expense-formula-preview" aria-live="polite">
-      <span id="expenseFormulaStatus">El cálculo requiere conexión con el backend.</span>
+      <span id="expenseFormulaStatus"></span>
       <div class="expense-formula-result">
         <span class="expense-formula-result-label">MONTO CALCULADO</span>
         <strong id="expenseFormulaResult" class="num"></strong>
@@ -219,7 +242,6 @@
   <div class="field-group {{#hideDaysWrap}}hidden{{/hideDaysWrap}}" id="otroGastoDiasWrap">
     <label class="field-label" for="otroGastoDias">¿Cuántos días consecutivos?</label>
     <input type="number" id="otroGastoDias" class="input-box num" value="1" min="1" max="{{maxDays}}" step="1" />
-    <span class="field-help">Disponible solo para categorías diarias. Se registrará un gasto en cada fecha, incluyendo fines de semana.</span>
     <span class="field-help" id="otroGastoDiasPreview"></span>
   </div>
   {{/isNew}}
@@ -230,12 +252,8 @@
   <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarOtroGasto">{{submitLabel}}</button>
   {{#isEdit}}
   {{#periodClosed}}<div class="callout callout-warn">Este gasto pertenece a un período cerrado. No se puede editar ni eliminar.</div>{{/periodClosed}}
-  {{^periodClosed}}<p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>{{/periodClosed}}
   <p class="field-help">{{deleteHelp}}</p>
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarOtroGasto" {{#periodClosed}}disabled{{/periodClosed}}>Eliminar gasto</button>
-  {{/isEdit}}
-  {{^isEdit}}
-  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
   {{/isEdit}}
 </template>
 
@@ -244,59 +262,126 @@
     <h3>{{title}}</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
-  <div class="field-group">
-    <label class="field-label" for="gastoProgramadoNombre">Nombre de la programación</label>
-    <input type="text" id="gastoProgramadoNombre" class="input-box" maxlength="80" value="{{defaultName}}" placeholder="Ej. Arriendo del consultorio" />
-  </div>
-  <div class="form-grid-2">
+  <div class="expense-schedule-period">Período: <strong>{{periodLabel}}</strong></div>
+  <section class="expense-schedule-section" aria-labelledby="expenseScheduleDetailsTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseScheduleDetailsTitle">Detalles del gasto</h4>
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="gastoProgramadoNombre">Nombre</label>
+      <input type="text" id="gastoProgramadoNombre" class="input-box" maxlength="80" value="{{defaultName}}" placeholder="Ej. Arriendo del consultorio" />
+    </div>
     <div class="field-group">
       <label class="field-label" for="gastoProgramadoCategoria">Categoría</label>
       <select id="gastoProgramadoCategoria" class="input-box">
-        {{#categories}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/categories}}
+        {{#categoryGroups}}
+        <optgroup label="{{frequency}}">
+          {{#categories}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/categories}}
+        </optgroup>
+        {{/categoryGroups}}
       </select>
     </div>
+  </section>
+  <section class="expense-schedule-section" aria-labelledby="expenseScheduleSetupTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseScheduleSetupTitle">Frecuencia y monto</h4>
+    </div>
     <div class="field-group">
-      <label class="field-label" for="gastoProgramadoFrecuencia">Repetir cada</label>
+      <label class="field-label" for="gastoProgramadoFrecuencia">Frecuencia del gasto</label>
       <select id="gastoProgramadoFrecuencia" class="input-box">
-        {{#frequencies}}<option {{#selected}}selected{{/selected}}>{{name}}</option>{{/frequencies}}
+        {{#frequencies}}<option value="{{name}}" {{#disabled}}disabled{{/disabled}} {{#selected}}selected{{/selected}}>{{label}}</option>{{/frequencies}}
       </select>
     </div>
-  </div>
-  <div class="form-grid-2">
-    <div class="field-group">
-      <label class="field-label" for="gastoProgramadoIntervalo">Intervalo</label>
-      <input type="number" id="gastoProgramadoIntervalo" class="input-box num" min="1" max="365" step="1" value="{{defaultInterval}}" />
-      <span class="field-help">Por ejemplo, cada 2 semanas.</span>
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label class="field-label" for="gastoProgramadoIntervalo">Repetir cada</label>
+        <input type="number" id="gastoProgramadoIntervalo" class="input-box num" min="1" max="365" step="1" value="{{defaultInterval}}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="gastoProgramadoTipoImporte">Tipo de monto</label>
+        <select id="gastoProgramadoTipoImporte" class="input-box">
+          {{#types}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/types}}
+        </select>
+      </div>
     </div>
     <div class="field-group">
-      <label class="field-label" for="gastoProgramadoTipoImporte">Tipo de monto</label>
-      <select id="gastoProgramadoTipoImporte" class="input-box">
-        {{#types}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/types}}
-      </select>
+      <label class="field-label" for="gastoProgramadoValor">Monto por ocurrencia (COP)</label>
+      <input type="number" id="gastoProgramadoValor" class="input-box num" min="1" step="1" value="{{defaultAmount}}" placeholder="Ej. 250.000" />
     </div>
-  </div>
+    <details class="expense-formula-editor">
+      <summary>Calculadora de gastos</summary>
+      <div class="expense-formula-heading">
+        <span class="expense-formula-version">COP</span>
+      </div>
+      <div class="expense-formula-display">
+        <label class="expense-formula-display-label" for="expenseFormulaExpression">Expresión</label>
+        <textarea id="expenseFormulaExpression" class="input-box expense-formula-expression" maxlength="512" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="cantidad * precio_unitario"></textarea>
+      </div>
+      <div class="expense-formula-variable-section">
+        <div class="expense-formula-section-title"><span>Variables</span></div>
+        <div id="expenseFormulaVariables" class="expense-formula-variables"></div>
+      </div>
+      <div class="expense-formula-keypad" id="expenseFormulaKeypad" role="group" aria-label="Teclas de la calculadora de gastos">
+        <div class="expense-formula-keypad-actions">
+          <button type="button" class="key-utility" data-formula-action="clear" aria-label="Borrar toda la fórmula">AC</button>
+          <button type="button" class="key-utility" data-formula-action="backspace" aria-label="Borrar el último carácter">⌫</button>
+        </div>
+        <div class="expense-formula-scientific-keys">
+          <button type="button" data-formula-insert="raiz()" data-formula-caret-offset="1" aria-label="Insertar raíz cuadrada">√x</button>
+          <button type="button" data-formula-insert="^" aria-label="Insertar potencia">xʸ</button>
+          <button type="button" data-formula-insert="porcentaje(, )" data-formula-caret-offset="1" aria-label="Insertar cálculo de porcentaje">%</button>
+          <button type="button" data-formula-insert="(" aria-label="Abrir paréntesis">(</button>
+          <button type="button" data-formula-insert=")" aria-label="Cerrar paréntesis">)</button>
+        </div>
+        <div class="expense-formula-basic-keys">
+          <button type="button" data-formula-insert="7">7</button>
+          <button type="button" data-formula-insert="8">8</button>
+          <button type="button" data-formula-insert="9">9</button>
+          <button type="button" class="key-operator" data-formula-insert="÷" aria-label="Dividir">÷</button>
+          <button type="button" data-formula-insert="4">4</button>
+          <button type="button" data-formula-insert="5">5</button>
+          <button type="button" data-formula-insert="6">6</button>
+          <button type="button" class="key-operator" data-formula-insert="×" aria-label="Multiplicar">×</button>
+          <button type="button" data-formula-insert="1">1</button>
+          <button type="button" data-formula-insert="2">2</button>
+          <button type="button" data-formula-insert="3">3</button>
+          <button type="button" class="key-operator" data-formula-insert="−" aria-label="Restar">−</button>
+          <button type="button" data-formula-insert="0">0</button>
+          <button type="button" data-formula-insert=".">.</button>
+          <button type="button" data-formula-insert="^2" aria-label="Elevar al cuadrado">x²</button>
+          <button type="button" class="key-operator" data-formula-insert="+" aria-label="Sumar">+</button>
+        </div>
+      </div>
+      <div class="expense-formula-preview" aria-live="polite">
+        <span id="expenseFormulaStatus"></span>
+        <div class="expense-formula-result">
+          <span class="expense-formula-result-label">MONTO CALCULADO</span>
+          <strong id="expenseFormulaResult" class="num"></strong>
+        </div>
+      </div>
+      <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar monto calculado</button>
+    </details>
+  </section>
+  <section class="expense-schedule-section" aria-labelledby="expenseScheduleDatesTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="expenseScheduleDatesTitle">Fechas</h4>
+    </div>
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label class="field-label" for="gastoProgramadoInicio">Desde</label>
+        <input type="date" id="gastoProgramadoInicio" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultStart}}" required />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="gastoProgramadoFin">Hasta</label>
+        <input type="date" id="gastoProgramadoFin" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultEnd}}" required />
+      </div>
+    </div>
+    <div class="expense-schedule-preview" id="gastoProgramadoVistaPrevia" aria-live="polite"></div>
+  </section>
   <div class="field-group">
-    <label class="field-label" for="gastoProgramadoValor">Monto de referencia (COP)</label>
-    <input type="number" id="gastoProgramadoValor" class="input-box num" min="1" step="1000" value="{{defaultAmount}}" placeholder="Ej. 250.000" />
-    <span class="field-help">Si el monto es variable, podrás ajustarlo en cada gasto generado.</span>
-  </div>
-  <div class="form-grid-2">
-    <div class="field-group">
-      <label class="field-label" for="gastoProgramadoInicio">Fecha del primer gasto</label>
-      <input type="date" id="gastoProgramadoInicio" class="input-box" value="{{defaultStart}}" />
-    </div>
-    <div class="field-group">
-      <label class="field-label" for="gastoProgramadoFin">Repetir hasta (opcional)</label>
-      <input type="date" id="gastoProgramadoFin" class="input-box" value="{{defaultEnd}}" />
-    </div>
-  </div>
-  <div class="field-group">
-    <label class="field-label" for="gastoProgramadoDescripcion">Nota (opcional)</label>
+    <label class="field-label" for="gastoProgramadoDescripcion">Nota <span class="field-help">(opcional)</span></label>
     <input type="text" id="gastoProgramadoDescripcion" class="input-box" maxlength="200" value="{{defaultDescription}}" placeholder="Detalle para identificar el gasto" />
   </div>
-  <p class="field-help">
-    Los gastos se generan como pendientes al llegar cada fecha programada. Las fechas futuras no se agregan antes ni cuentan como gastos reales.
-  </p>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarGastoProgramado">{{submitLabel}}</button>
   {{#isEditing}}
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarGastoProgramado">Eliminar programación</button>

@@ -38,6 +38,9 @@ read_env_value() {
 }
 
 cd "$ROOT"
+LOCAL_HTTPS_PROXY_UID=$(id -u)
+LOCAL_HTTPS_PROXY_GID=$(id -g)
+export LOCAL_HTTPS_PROXY_UID LOCAL_HTTPS_PROXY_GID
 COMPOSE_OPTIONS=()
 LOCAL_HTTPS_ENABLED=false
 IMAGE_TAG=$(read_env_value IMAGE_TAG "")
@@ -66,7 +69,8 @@ if grep -Fqx 'GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callbac
       -subj "/CN=localhost" \
       -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
   fi
-  chmod 644 "$CERT_DIR/localhost-cert.pem" "$CERT_DIR/localhost-key.pem"
+  chmod 644 "$CERT_DIR/localhost-cert.pem"
+  chmod 600 "$CERT_DIR/localhost-key.pem"
   COMPOSE_OPTIONS+=(--profile local-https)
   LOCAL_HTTPS_ENABLED=true
 fi

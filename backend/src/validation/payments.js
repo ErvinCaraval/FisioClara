@@ -28,7 +28,8 @@ export function validarPagos(payload) {
       pago,
       new Set([
         "id", "citaId", "cobroOrigenId", "fecha", "monto",
-        "medio", "pagador", "nota", "esDevolucion", "periodoId"
+        "medio", "pagador", "nota", "esDevolucion", "periodoId",
+        "origen", "fuenteIngresoId", "concepto"
       ]),
       "cobros"
     );
@@ -41,6 +42,40 @@ export function validarPagos(payload) {
     verificar(pago.monto !== 0, `Monto inválido en cobro ${pago.id}.`);
     if (pago.citaId !== undefined && pago.citaId !== null) {
       verificarTexto(pago.citaId, `Cita del cobro ${pago.id}`);
+    }
+    if (pago.origen !== undefined) {
+      verificar(["cita", "manual"].includes(pago.origen), `Origen inválido en cobro ${pago.id}.`);
+      verificar(
+        pago.origen !== "manual" || (!pago.citaId && typeof pago.fuenteIngresoId === "string"),
+        `El ingreso manual ${pago.id} requiere una fuente y no puede vincularse a una cita.`
+      );
+      verificar(
+        pago.origen !== "manual" || typeof pago.periodoId === "string",
+        `El ingreso ${pago.id} requiere un período financiero.`
+      );
+      verificar(
+        pago.origen !== "cita" || typeof pago.periodoId === "string",
+        `El cobro de cita ${pago.id} requiere un período financiero.`
+      );
+      verificar(
+        pago.origen !== "manual" || (typeof pago.concepto === "string" && pago.concepto.trim().length > 0),
+        `El ingreso manual ${pago.id} requiere un concepto.`
+      );
+      verificar(
+        pago.origen !== "cita" || Boolean(pago.citaId),
+        `El cobro de cita ${pago.id} requiere una cita vinculada.`
+      );
+    }
+    if (pago.fuenteIngresoId !== undefined && pago.fuenteIngresoId !== null) {
+      verificarTexto(pago.fuenteIngresoId, `Fuente del cobro ${pago.id}`, { requerido: true });
+      verificar(
+        (payload.fuentesIngresos || []).some((fuente) => fuente.id === pago.fuenteIngresoId),
+        `El cobro ${pago.id} referencia una fuente de ingresos inexistente.`
+      );
+    }
+    if (pago.concepto !== undefined) {
+      verificarTexto(pago.concepto, `Concepto del cobro ${pago.id}`);
+      verificar(pago.concepto.length <= 160, `El concepto del cobro ${pago.id} supera 160 caracteres.`);
     }
     if (pago.cobroOrigenId !== undefined && pago.cobroOrigenId !== null) {
       verificarTexto(pago.cobroOrigenId, `Cobro origen de ${pago.id}`, { requerido: true });
@@ -62,6 +97,14 @@ export function validarPagos(payload) {
       verificarTexto(origenId, `El cobro de origen de la devolución ${pago.id}`, { requerido: true });
       const origen = pagosPorIdentificador.get(origenId);
       verificar(origen && !origen.esDevolucion, `Cobro origen inválido en devolución ${pago.id}.`);
+      verificar(
+        pago.origen === undefined || pago.origen === origen.origen,
+        `La devolución ${pago.id} debe conservar el origen de su cobro original.`
+      );
+      verificar(
+        pago.fuenteIngresoId === undefined || pago.fuenteIngresoId === origen.fuenteIngresoId,
+        `La devolución ${pago.id} debe conservar la fuente de su cobro original.`
+      );
       verificar(
         !origen.citaId || pago.citaId === origen.citaId,
         `La devolución ${pago.id} debe conservar la cita de su cobro original.`

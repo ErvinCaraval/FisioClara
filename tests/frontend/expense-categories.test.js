@@ -255,3 +255,52 @@ test("deleting a category preserves its recorded expenses", () => {
   assert.ok(auditoria.some(([action]) => action === "Categoría eliminada"));
   assert.match(notifications[0], /los gastos registrados se conservaron/i);
 });
+
+test("recurring expense modal groups categories and frequencies like expense registration", () => {
+  const registrationHtml = representarPlantilla("modal-expense-register", {
+    periodLabel: "1 al 31 dic 2026",
+    frequencyGroups: []
+  });
+  const html = representarPlantilla("modal-recurring-expense", {
+    title: "Programar gasto recurrente",
+    periodLabel: "1 al 31 dic 2026",
+    categoryGroups: [{
+      frequency: "Mensual",
+      categories: [{ id: "rent", label: "Arriendo · Trabajo", selected: true }]
+    }],
+    frequencies: [
+      { name: "Mensual", label: "Mensual", selected: true },
+      { name: "Ocasional", label: "Ocasional", disabled: true }
+    ],
+    types: [{ value: "fijo", label: "Monto fijo", selected: true }],
+    defaultName: "Arriendo",
+    defaultInterval: 1,
+    defaultAmount: 250000,
+    defaultStart: "2026-12-01",
+    defaultEnd: "2026-12-31",
+    defaultDescription: "",
+    minDate: "2026-12-01",
+    maxDate: "2026-12-31",
+    submitLabel: "Crear programación",
+    isEditing: false
+  });
+
+  assert.match(registrationHtml, /class="expense-schedule-period">Período:/);
+  assert.match(registrationHtml, /expenseRegisterDetailsTitle/);
+  assert.match(registrationHtml, /expense-schedule-section/);
+  assert.match(html, /optgroup label="Mensual"/);
+  assert.match(html, /Arriendo · Trabajo/);
+  assert.match(html, /value="Mensual"\s+selected/);
+  assert.match(html, /value="Ocasional" disabled/);
+  assert.match(html, /class="expense-schedule-period">Período:/);
+  assert.match(html, /expenseScheduleDetailsTitle/);
+  assert.match(html, /expense-schedule-section/);
+  assert.match(html, /id="expenseFormulaExpression"/);
+  assert.match(html, /id="expenseFormulaKeypad"/);
+  assert.match(html, /id="expenseFormulaApply"/);
+  assert.match(html, /id="gastoProgramadoValor"[^>]+step="1"/);
+  assert.match(html, /id="gastoProgramadoVistaPrevia"/);
+  assert.doesNotMatch(html, /Cada movimiento se creará como pendiente/);
+  assert.doesNotMatch(html, /no se agregan a «Movimientos»/);
+  assert.doesNotMatch(html, /gastoProgramadoEstadoPago/);
+});

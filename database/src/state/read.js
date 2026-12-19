@@ -4,8 +4,17 @@ import { mapearCitaEstado } from "./read/appointments.js";
 import { mapearAuditoriaEstado } from "./read/audit.js";
 import { mapearCatalogEstado } from "./read/catalogs.js";
 import { mapearGastoEstado } from "./read/expenses.js";
+import { mapearFuentesIngresosEstado } from "./read/income-sources.js";
 import { mapearPagoEstado } from "./read/payments.js";
 import { mapearAhorrosEstado } from "./read/savings.js";
+
+function esAjustePeriodoPredeterminado(ajuste) {
+  return ajuste.modoPeriodo === "calendario"
+    && ajuste.intervalo === 1
+    && !ajuste.fechaAncla
+    && !ajuste.customStart
+    && !ajuste.customEnd;
+}
 
 /**
  * Lee el estado relacional completo y lo convierte a la forma de dominio.
@@ -30,9 +39,12 @@ export async function leerEstadoInstantanea(cliente) {
     citas,
     citaServicios,
     pagos,
+    fuentesIngresos,
     asignaciones,
     categorias,
     otroGastos,
+    formulasGasto,
+    variablesFormulaGasto,
     gastosRecurrentes,
     ocurrenciasRecurrentes,
     apartados,
@@ -55,9 +67,12 @@ export async function leerEstadoInstantanea(cliente) {
     SELECT * FROM citas ORDER BY sort_order;
     SELECT * FROM cita_servicios ORDER BY cita_id, sort_order;
     SELECT * FROM cobros ORDER BY sort_order;
-    SELECT * FROM asignaciones_cobro ORDER BY cobro_id, sort_order;
+    SELECT * FROM fuentes_ingresos ORDER BY sort_order;
+    SELECT * FROM asignaciones_cobro ORDER BY cobro_id;
     SELECT * FROM categorias_gastos ORDER BY sort_order;
     SELECT og.*, cg.nombre AS categoria_nombre, cg.tipo AS categoria_tipo FROM otros_gastos og JOIN categorias_gastos cg ON cg.id = og.categoria_id ORDER BY og.sort_order;
+    SELECT * FROM formulas_gasto ORDER BY gasto_id;
+    SELECT * FROM variables_formula_gasto ORDER BY gasto_id, nombre;
     SELECT gr.*, cg.nombre AS categoria_nombre FROM gastos_recurrentes gr JOIN categorias_gastos cg ON cg.id = gr.categoria_id ORDER BY gr.sort_order;
     SELECT gasto_recurrente_id, fecha, gasto_id, omitida FROM gastos_recurrentes_ocurrencias ORDER BY gasto_recurrente_id, fecha;
     SELECT * FROM apartados ORDER BY sort_order;
@@ -80,12 +95,9 @@ export async function leerEstadoInstantanea(cliente) {
       opcion: row.opcion,
       estado: row.estado,
       ...(row.es_legal_mixta ? { esLegalMixta: true } : {}),
-      modoPeriodo: row.period_mode || "calendario",
-      intervalo: Number(row.period_interval) || 1,
-      ajustesPorPeriodo: {},
-      ...(row.period_anchor_date ? { fechaAncla: isoFecha(row.period_anchor_date) } : {}),
-      ...(row.period_custom_start ? { customStart: isoFecha(row.period_custom_start) } : {}),
-      ...(row.period_custom_end ? { customEnd: isoFecha(row.period_custom_end) } : {})
+      modoPeriodo: "calendario",
+      intervalo: 1,
+      ajustesPorPeriodo: {}
     }
   ]));
   for (const row of periodicidadPeriodosResultado.rows) {
@@ -100,6 +112,19 @@ export async function leerEstadoInstantanea(cliente) {
       customEnd: row.period_custom_end ? isoFecha(row.period_custom_end) : null
     };
   }
+  for (const periodicidad of Object.values(periodicidades)) {
+    const ajusteActivo = periodicidad.ajustesPorPeriodo[periodicidad.opcion];
+    if (!ajusteActivo) continue;
+    if (esAjustePeriodoPredeterminado(ajusteActivo)) {
+      delete periodicidad.ajustesPorPeriodo[periodicidad.opcion];
+    } else {
+      periodicidad.modoPeriodo = ajusteActivo.modoPeriodo;
+      periodicidad.intervalo = ajusteActivo.intervalo;
+      if (ajusteActivo.fechaAncla) periodicidad.fechaAncla = ajusteActivo.fechaAncla;
+      if (ajusteActivo.customStart) periodicidad.customStart = ajusteActivo.customStart;
+      if (ajusteActivo.customEnd) periodicidad.customEnd = ajusteActivo.customEnd;
+    }
+  }
   const ajustesSelectorPorPeriodo = Object.fromEntries(selectorPeriodosResultado.rows.map((row) => [
     row.period_option,
     {
@@ -110,20 +135,28 @@ export async function leerEstadoInstantanea(cliente) {
       customEnd: row.period_custom_end ? isoFecha(row.period_custom_end) : null
     }
   ]));
+  const selectorOpcion = ajustes?.selector_opcion || "1m";
+  const selectorAjusteActivo = ajustesSelectorPorPeriodo[selectorOpcion] || {
+    modoPeriodo: "calendario",
+    intervalo: 1
+  };
+  if (esAjustePeriodoPredeterminado(selectorAjusteActivo)) {
+    delete ajustesSelectorPorPeriodo[selectorOpcion];
+  }
   const configuracion = {
     tipoEmpresa: ajustes?.tipo_empresa || "PN",
     recordatorios: [],
     periodCustomizationLock: ajustes?.period_customization_lock || null,
     selectorGlobal: {
-      opcion: ajustes?.selector_opcion || "1m",
+      opcion: selectorOpcion,
       fechaReferencia: ajustes?.selector_fecha_referencia
         ? isoFecha(ajustes.selector_fecha_referencia)
         : meta.hoyISO,
-      modoPeriodo: ajustes?.period_mode || "calendario",
-      intervalo: Number(ajustes?.period_interval) || 1,
-      ...(ajustes?.period_anchor_date ? { fechaAncla: isoFecha(ajustes.period_anchor_date) } : {}),
-      ...(ajustes?.period_custom_start ? { customStart: isoFecha(ajustes.period_custom_start) } : {}),
-      ...(ajustes?.period_custom_end ? { customEnd: isoFecha(ajustes.period_custom_end) } : {}),
+      modoPeriodo: selectorAjusteActivo.modoPeriodo,
+      intervalo: selectorAjusteActivo.intervalo,
+      ...(selectorAjusteActivo.fechaAncla ? { fechaAncla: selectorAjusteActivo.fechaAncla } : {}),
+      ...(selectorAjusteActivo.customStart ? { customStart: selectorAjusteActivo.customStart } : {}),
+      ...(selectorAjusteActivo.customEnd ? { customEnd: selectorAjusteActivo.customEnd } : {}),
       ajustesPorPeriodo: ajustesSelectorPorPeriodo
     },
     periodicidades
@@ -151,9 +184,12 @@ export async function leerEstadoInstantanea(cliente) {
     meta,
     config: configuracion,
     ...mapearCitaEstado({ appointmentSeries: citaSeries, weekdaysBySeries: diasSemanaPorSeries, appointments: citas, servicesByAppointment: serviciosPorCita }),
+    ...mapearFuentesIngresosEstado(fuentesIngresos),
     ...mapearPagoEstado({ payments: pagos, allocationsByPayment: asignacionesPorPago }),
     ...mapearGastoEstado({
       otherExpenses: otroGastos,
+      expenseFormulas: formulasGasto,
+      formulaVariables: variablesFormulaGasto,
       recurringExpenses: gastosRecurrentes,
       recurringOccurrences: ocurrenciasRecurrentes
     }),

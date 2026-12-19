@@ -6,6 +6,9 @@ import {
   leerRemotoEstado,
   esperarForRemotoEstado
 } from "./support.js";
+import { resolverPeriodoRango } from "../../../frontend/src/core/periods.js";
+import { formatearCOP } from "../../../frontend/src/core/formatters.js";
+import { generarFechasGastoEnRango } from "../../../shared/expense-scheduling.js";
 
 function shiftFecha(fechaISO, dias) {
   const fecha = new Date(`${fechaISO}T12:00:00Z`);
@@ -136,20 +139,13 @@ prueba("keeps ordinary pending expenses separate from recurring schedules", asyn
     category: "Gasto mensual QA · Trabajo",
     date: hoy,
     amount: 200000,
-    note: "Pago mensual pendiente"
+    note: "Pago mensual pendiente",
+    paymentStatus: "pendiente"
   });
   estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.otrosGastos.some((gasto) => gasto.nota === "Pago mensual pendiente")
   );
   const gasto = estado.otrosGastos.find((elemento) => elemento.nota === "Pago mensual pendiente");
-  await pagina.locator(`[data-edit-otro-gasto="${gasto.id}"]`).click();
-  await pagina.locator("#otroGastoEstadoPago").selectOption("pendiente");
-  await expect(pagina.locator("#otroGastoObligacion")).toHaveCount(0);
-  await pagina.locator("#btnGuardarOtroGasto").click();
-
-  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
-    remoto.otrosGastos.some((elemento) => elemento.id === gasto.id && elemento.estadoPago === "pendiente")
-  );
   expect(estado.otrosGastos.find((elemento) => elemento.id === gasto.id)).toMatchObject({
     valor: 200000,
     estadoPago: "pendiente",
@@ -161,6 +157,91 @@ prueba("keeps ordinary pending expenses separate from recurring schedules", asyn
   await expect(pagina.locator(".money-section")).not.toContainText("Obligaciones proyectadas");
   const metricas = await solicitud.get(`/api/metrics?start=${hoy}&end=${hoy}`);
   expect((await metricas.json()).metrics.totalGastosPendientes).toBe(200000);
+});
+
+prueba("defaults to the remaining period and confirms every daily expense occurrence", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await abrirGastos(pagina);
+  await crearGastoCategoria(pagina, {
+    name: "Compra diaria QA",
+    frequency: "Diario",
+    type: "Personal"
+  });
+  const { state } = await leerRemotoEstado(solicitud);
+  const hoy = state.meta.hoyISO;
+  const rangoPeriodo = resolverPeriodoRango(
+    state.config.selectorGlobal,
+    state.config.selectorGlobal.fechaReferencia || hoy
+  );
+  const fechasEsperadas = generarFechasGastoEnRango({
+    inicio: hoy,
+    fin: rangoPeriodo.end,
+    frecuencia: "Diario"
+  });
+  expect(fechasEsperadas).not.toBeNull();
+
+  await pagina.locator("#btnAddOtroGasto").click();
+  await pagina.locator("#registroGastoCategoria").selectOption({
+    label: "Compra diaria QA · Personal"
+  });
+  await expect(pagina.locator("#registroGastoDesde")).toHaveValue(hoy);
+  await expect(pagina.locator("#registroGastoHasta")).toHaveValue(rangoPeriodo.end);
+  await expect(pagina.locator("#registroGastoEstadoPago")).toHaveValue(
+    rangoPeriodo.end > hoy ? "pendiente" : "pagado"
+  );
+  await pagina.locator("#registroGastoValor").fill("1000");
+  await pagina.locator("#registroGastoFrecuencia").selectOption("Ocasional");
+  await expect(pagina.locator("#registroGastoHasta")).toBeDisabled();
+  await expect(pagina.locator("#registroGastoHasta")).toHaveValue(hoy);
+  await expect(pagina.locator("#registroGastoRango")).toContainText("1 gasto");
+  await pagina.locator("#registroGastoFrecuencia").selectOption("Diario");
+  await expect(pagina.locator("#registroGastoHasta")).toBeEnabled();
+  await expect(pagina.locator("#registroGastoHasta")).toHaveValue(rangoPeriodo.end);
+  await expect(pagina.locator("#registroGastoRango")).toContainText(
+    `${fechasEsperadas.length} ${fechasEsperadas.length === 1 ? "gasto" : "gastos"}`
+  );
+  await expect(pagina.locator("#registroGastoRango")).toContainText(
+    `total ${formatearCOP(1000 * fechasEsperadas.length)}`
+  );
+  await pagina.locator("#registroGastoNota").fill("Serie confirmada QA");
+  await pagina.locator("#btnRegistrarCategoria").click();
+  if (fechasEsperadas.length > 1) {
+    await expect(pagina.locator("#btnConfirmAccept")).toBeVisible();
+    await expect(pagina.locator("#modalBackdrop")).toContainText(
+      `Se crearán ${fechasEsperadas.length} gastos`
+    );
+    await pagina.locator("#btnConfirmAccept").click();
+  }
+
+  const guardado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.otrosGastos.filter((gasto) => gasto.nota === "Serie confirmada QA").length === fechasEsperadas.length
+  );
+  const gastos = guardado.otrosGastos.filter((gasto) => gasto.nota === "Serie confirmada QA");
+  const periodoPersistido = guardado.periodosFinancieros.find(
+    (periodo) => periodo.inicio === rangoPeriodo.start && periodo.fin === rangoPeriodo.end
+  );
+  const estadoPagoEsperado = rangoPeriodo.end > hoy ? "pendiente" : "pagado";
+  expect(periodoPersistido).toBeDefined();
+  expect(gastos.map((gasto) => gasto.fechaOcurrencia).sort()).toEqual(fechasEsperadas);
+  expect(gastos.every((gasto) =>
+    gasto.periodoId === periodoPersistido.id &&
+    gasto.frecuencia === "Diario" &&
+    gasto.valor === 1000 &&
+    gasto.estadoPago === estadoPagoEsperado &&
+    (estadoPagoEsperado === "pendiente" ? !gasto.fechaPago : gasto.fechaPago === hoy)
+  )).toBe(true);
+
+  const respuestaMetricas = await solicitud.get(
+    `/api/metrics?start=${rangoPeriodo.start}&end=${rangoPeriodo.end}&basis=ocurrencia`
+  );
+  expect(respuestaMetricas.ok()).toBeTruthy();
+  const { metrics } = await respuestaMetricas.json();
+  expect(metrics.totalGastos).toBe(estadoPagoEsperado === "pagado" ? 1000 * fechasEsperadas.length : 0);
+  expect(metrics.totalGastosPendientes).toBe(
+    estadoPagoEsperado === "pendiente" ? 1000 * fechasEsperadas.length : 0
+  );
 });
 
 prueba("schedules recurring expenses and creates only the occurrence due today", async ({
@@ -179,12 +260,16 @@ prueba("schedules recurring expenses and creates only the occurrence due today",
   });
   await pagina.locator("#btnProgramarGasto").click();
   await pagina.locator("#gastoProgramadoNombre").fill("Internet del consultorio");
-  await pagina.locator("#gastoProgramadoCategoria").selectOption({ label: nombreCategoria });
+  await pagina.locator("#gastoProgramadoCategoria").selectOption({ label: `${nombreCategoria} · Trabajo` });
   await pagina.locator("#gastoProgramadoFrecuencia").selectOption({ label: "Diario" });
   await pagina.locator("#gastoProgramadoIntervalo").fill("1");
   await pagina.locator("#gastoProgramadoValor").fill("65000");
   await pagina.locator("#gastoProgramadoInicio").fill(hoy);
   await pagina.locator("#gastoProgramadoFin").fill(shiftFecha(hoy, 2));
+  await expect(pagina.locator("#gastoProgramadoVistaPrevia")).toContainText("3 ocurrencia(s)");
+  await expect(pagina.locator("#gastoProgramadoVistaPrevia")).toContainText(
+    `total ${formatearCOP(195000)}`
+  );
   await pagina.locator("#gastoProgramadoDescripcion").fill("Servicio de internet");
   await pagina.locator("#btnGuardarGastoProgramado").click();
 
