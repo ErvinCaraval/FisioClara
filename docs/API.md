@@ -54,6 +54,8 @@ Body: `{ "state": ..., "expectedRevision": number }`.
 
 Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre de un período sin cobros, gastos ni aportes registrados.
 
+Los gastos vinculados a un período deben conservar su fecha de ocurrencia dentro de ese rango y coincidente con `fecha`. Las frecuencias y las ocurrencias de gastos programados se validan con el mismo calendario compartido que usa el frontend.
+
 ### `POST /api/state/reset`
 
 Body vacío. Restaura el estado limpio del usuario.
@@ -82,9 +84,9 @@ Calcula una vista previa validada en el servidor del subtotal y fórmula estruct
 
 ### `GET /api/finance/projections`
 
-Parámetros: `start`, `end`, `horizon`, `period`.
+Parámetros opcionales: `periods` (1 a los disponibles) y `horizon` (1 a 6).
 
-Devuelve proyecciones financieras calculadas en el servidor según los períodos activos y el horizonte solicitado.
+Devuelve la tendencia financiera robusta calculada en el servidor a partir de los períodos cerrados del usuario autenticado. La respuesta incluye rangos de ingresos, gastos y saldo; escenarios prudente, central y favorable con diezmo y apartados estimados; compromisos recurrentes y pagos pendientes; el desglose de gastos; y las citas futuras como pipeline potencial separado del ingreso previsto. Las proyecciones no se persisten.
 
 ### `POST /api/tithe/reconcile`
 
@@ -92,7 +94,7 @@ Reconciliar deducciones de diezmo.
 
 ### `GET | POST /api/cron/recurring-expenses`
 
-Autenticado exclusivamente mediante `Authorization: Bearer <CRON_SECRET>`. Materializa ocurrencias vencidas de gastos recurrentes en todos los usuarios activos desde tareas programadas (por ejemplo, Vercel Cron).
+Autenticado exclusivamente mediante `Authorization: Bearer <CRON_SECRET>`. Materializa ocurrencias vencidas de gastos recurrentes en todos los usuarios activos desde tareas programadas (por ejemplo, Vercel Cron). Las programaciones vinculadas a un período usan su rango y frecuencia guardados, conservan el período en cada gasto generado y no producen ocurrencias fuera del rango ni después del cierre. Las programaciones heredadas sin período mantienen el comportamiento anterior.
 
 ## Administración
 

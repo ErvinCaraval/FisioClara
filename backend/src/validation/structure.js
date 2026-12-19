@@ -120,7 +120,8 @@ verificarSoloKeys(
   payload,
   new Set([
     "categoriasGastos", "meta", "config", "servicios", "pacientes", "citas",
-    "seriesCitas", "cobros", "otrosGastos", "periodosFinancieros", "gastosRecurrentes", "apartados", "auditoria"
+    "seriesCitas", "cobros", "otrosGastos", "periodosFinancieros", "gastosRecurrentes",
+    "apartados", "auditoria", "fuentesIngresos"
   ]),
   "estado"
 );
@@ -143,6 +144,12 @@ for (const clave of requeridoArrays) {
     `Lista inválida en ${clave}.`
   );
 }
+verificar(
+  payload.fuentesIngresos === undefined ||
+    (Array.isArray(payload.fuentesIngresos) &&
+      payload.fuentesIngresos.every((elemento) => elemento && typeof elemento === "object" && !Array.isArray(elemento))),
+  "Lista inválida en fuentesIngresos."
+);
 if (payload.meta !== undefined) {
   verificar(payload.meta && typeof payload.meta === "object" && !Array.isArray(payload.meta), "Metadatos inválidos.");
   verificarSoloKeys(payload.meta, new Set(["hoyISO", "demoDataVersion", "schemaVersion"]), "metadatos");
@@ -291,6 +298,7 @@ for (const [clave, items] of Object.entries({
   citas: payload.citas,
   seriesCitas: payload.seriesCitas || [],
   cobros: payload.cobros,
+  fuentesIngresos: payload.fuentesIngresos || [],
   categoriasGastos: payload.categoriasGastos,
   otrosGastos: payload.otrosGastos,
   periodosFinancieros,
@@ -306,6 +314,15 @@ for (const movimiento of [...payload.cobros, ...payload.otrosGastos]) {
   verificar(
     periodosPorId.has(movimiento.periodoId),
     `El movimiento ${movimiento.id || ""} referencia un período inexistente.`
+  );
+}
+for (const cobro of payload.cobros) {
+  if (!["manual", "cita"].includes(cobro.origen)) continue;
+  if (cobro.periodoId === undefined || cobro.periodoId === null) continue;
+  const periodo = periodosPorId.get(cobro.periodoId);
+  verificar(
+    cobro.fecha >= periodo.inicio && cobro.fecha <= periodo.fin,
+    `La fecha del cobro ${cobro.id || ""} no pertenece al período asignado.`
   );
 }
 for (const apartado of payload.apartados) {

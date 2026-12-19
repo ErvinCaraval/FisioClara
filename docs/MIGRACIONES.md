@@ -32,3 +32,10 @@ Las migraciones se encuentran en `database/migrations/` y son inmutables una vez
 | `20270101_expense_formula_snapshots.sql` | Añade instantáneas estructuradas `calculo_formula` y su restricción CHECK en `otros_gastos`. |
 | `20270102_allow_anchor_in_exact_periods.sql` | Permite anclas válidas en rangos exactos personalizados. |
 | `20270103_prevent_empty_financial_period_closures.sql` | Impide cerrar períodos sin cobros, gastos ni aportes registrados. |
+| `20270104_prevent_appointments_in_closed_periods.sql` | Impide programar citas dentro de períodos cerrados. |
+| `20270105_bound_recurring_expenses_to_periods.sql` | Vincula las programaciones recurrentes nuevas a un período financiero. |
+| `20270106_add_manual_income_sources.sql` | Añade fuentes dinámicas y metadatos de ingresos manuales. |
+| `20270107_normalize_period_configurations.sql` | Elimina la duplicación de la configuración activa de período y la conserva por opción. |
+| `20270108_normalize_recurring_expense_occurrences.sql` | Centraliza en ocurrencias la relación entre gastos y programaciones recurrentes. |
+| `20270109_normalize_payment_relations.sql` | Deriva las devoluciones del importe y elimina datos duplicados de asignaciones de cobro. |
+| `20270110_normalize_expense_formula_storage.sql` | Normaliza las fórmulas de gastos y sus variables en tablas relacionadas. |

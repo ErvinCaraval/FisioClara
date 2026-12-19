@@ -10,6 +10,7 @@ import { enviarJson } from "../http/response.js";
 import { manejarAdminRutas } from "./admin.js";
 import { manejarEliminarPeriodosCerrados } from "./closed-periods.js";
 import { manejarCronRutas } from "./cron.js";
+import { eliminarCitasDePeriodosCerrados } from "../period-appointments.js";
 
 function errorSolicitud(mensaje, statusCode = 400) {
   const error = new Error(mensaje);
@@ -82,6 +83,10 @@ export async function manejarApiSolicitud({
     const candidatoEstado = cuerpo?.state ?? cuerpo;
     const esperadoRevision = cuerpo?.expectedRevision ?? null;
     validarEstadoPayload(candidatoEstado);
+    eliminarCitasDePeriodosCerrados(
+      candidatoEstado,
+      candidatoEstado.periodosFinancieros
+    );
     await dbUsuario.writeState(candidatoEstado, {
       expectedRevision: esperadoRevision,
       protectClosedPeriods: true

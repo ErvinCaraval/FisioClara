@@ -1,7 +1,7 @@
 export const ALMACENAMIENTO_CLAVE = "fisioclara_proto_v10";
 export const TEMA_ALMACENAMIENTO_CLAVE = "fisioclara_theme";
 export const DEMO_DATOS_VERSION = 6;
-export const ESTADO_ESQUEMA_VERSION = 12;
+export const ESTADO_ESQUEMA_VERSION = 13;
 export const TIMEZONE = "America/Bogota";
 
 export const NAV_TABS = Object.freeze({

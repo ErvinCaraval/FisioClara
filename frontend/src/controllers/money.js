@@ -9,6 +9,7 @@ import { confirmarDialog } from "../ui/modal.js";
 import {
   asegurarPeriodoAbierto,
   desbloquearPersonalizacionPeriodo,
+  eliminarCitasDePeriodosCerrados,
   periodoTieneMovimientosFinancieros,
   movimientoPerteneceAlPeriodo
 } from "../core/financial-periods.js";
@@ -30,6 +31,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   let activoSubPestana = "ingresos";
   let periodoOrigen = "global";
   let gastoFrecuencia = "Todos";
+  let ingresoFiltro = "all";
   let cantidadPeriodosProyeccion = null;
   let horizonteProyeccion = 3;
   let solicitudProyeccionId = 0;
@@ -104,6 +106,9 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       });
       const aportes = (estado.apartados || []).flatMap((apartado) => apartado.entregas || [])
         .filter((entrega) => movimientoPerteneceAlPeriodo(entrega, contexto, entrega.fecha));
+      const citasPeriodo = (estado.citas || []).filter(
+        (cita) => cita.fecha >= contexto.inicio && cita.fecha <= contexto.fin
+      );
       const cobrosPosteriores = cobros.filter((pago) => pago.fecha > estado.meta.hoyISO);
       const gastosPosteriores = gastos.filter((gasto) => {
         const fecha = gasto.estadoPago === "pendiente"
@@ -131,6 +136,9 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         title: "Cerrar período financiero",
         message: [
           `Se guardarán ${cobros.length} ingresos, ${gastos.length} gastos y ${aportes.length} aportes en ${contexto.etiqueta}.`,
+          citasPeriodo.length
+            ? `Se eliminarán ${citasPeriodo.length} cita(s) asociada(s) a este período, sin importar su estado.`
+            : "No hay citas asociadas a este período.",
           mensajeRangoFuturo,
           mensajeMovimientosFuturos,
           "Después del cierre, los movimientos no se podrán editar ni eliminar. ¿Continuar?"
@@ -161,12 +169,16 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       }
       periodo.estado = "cerrado";
       periodo.cerradoEn = new Date().toISOString();
+      for (const programacion of estado.gastosRecurrentes || []) {
+        if (programacion.periodoId === periodo.id) programacion.estado = "finalizada";
+      }
+      const citasEliminadas = eliminarCitasDePeriodosCerrados(estado, [periodo]);
       desbloquearPersonalizacionPeriodo(estado, periodo.id);
       almacen.addAudit(
         "Período financiero cerrado",
         contexto.etiqueta,
         "Abierto",
-        `${cobros.length} ingresos · ${gastos.length} gastos · ${aportes.length} aportes`
+        `${cobros.length} ingresos · ${gastos.length} gastos · ${aportes.length} aportes · ${citasEliminadas.length} citas eliminadas`
       );
       moverPeriodoConfigurado(
         periodoConfiguracion || estado.config.selectorGlobal,
@@ -188,10 +200,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       }
       mostrarToast(
         diezmoActualizado
-          ? `${contexto.etiqueta} archivado; cálculo del diezmo actualizado.`
+          ? `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s); cálculo del diezmo actualizado.`
           : falloConciliacion
-            ? `${contexto.etiqueta} archivado, pero no se pudo calcular el diezmo. Revisa la sincronización.`
-            : `${contexto.etiqueta} archivado; el diezmo se actualizará al sincronizar.`,
+            ? `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s), pero no se pudo calcular el diezmo. Revisa la sincronización.`
+            : `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s); el diezmo se actualizará al sincronizar.`,
         { duration: 5000, variant: "period" }
       );
       alRepresentar();
@@ -199,6 +211,16 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   }
 
   function vincularIngresoActions(container, modelo) {
+    container.querySelector("#btnAddManualIncome")?.addEventListener("click", () =>
+      modals.openManualIncomeModal(null, modelo.periodContext)
+    );
+    container.querySelector("#btnManageIncomeSources")?.addEventListener("click", () =>
+      modals.openIncomeSourcesModal()
+    );
+    container.querySelector("#incomeOriginFilter")?.addEventListener("change", (evento) => {
+      ingresoFiltro = evento.currentTarget.value;
+      alRepresentar();
+    });
     container.querySelectorAll("[data-cobrar-cita]").forEach((boton) => {
       boton.addEventListener("click", () =>
         modals.openIngresoModal(boton.getAttribute("data-cobrar-cita"), null, modelo.periodContext)
@@ -207,9 +229,15 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     vincularTecladoActivation(container, "[data-open-cita]", (row) =>
       modals.openCitaModal(row.getAttribute("data-open-cita"))
     );
-    vincularTecladoActivation(container, "[data-edit-ingreso]", (row) =>
-      modals.openIngresoModal(null, row.getAttribute("data-edit-ingreso"), modelo.periodContext)
-    );
+    vincularTecladoActivation(container, "[data-edit-ingreso]", (row) => {
+      const cobroId = row.getAttribute("data-edit-ingreso");
+      const cobro = almacen.getState().cobros.find((elemento) => elemento.id === cobroId);
+      if (cobro && !cobro.esDevolucion && (!cobro.citaId || cobro.origen === "manual" || cobro.fuenteIngresoId)) {
+        modals.openManualIncomeModal(cobroId, modelo.periodContext);
+        return;
+      }
+      modals.openIngresoModal(null, cobroId, modelo.periodContext);
+    });
   }
 
   function vincularGastoActions(container, estado, modelo) {
@@ -224,14 +252,17 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       modals.openRegistrarGastoModal(modelo.periodContext);
     });
     container.querySelector("#btnProgramarGasto")?.addEventListener("click", () => {
-      modals.openGastoRecurrenteModal(null);
+      modals.openGastoRecurrenteModal(null, modelo.periodContext);
     });
     container.querySelector("#btnGestionarCategorias")?.addEventListener("click", () => {
       modals.openCategoriasGastosModal();
     });
     container.querySelectorAll("[data-edit-gasto-programado]").forEach((boton) => {
       boton.addEventListener("click", () => {
-        modals.openGastoRecurrenteModal(boton.getAttribute("data-edit-gasto-programado"));
+        modals.openGastoRecurrenteModal(
+          boton.getAttribute("data-edit-gasto-programado"),
+          modelo.periodContext
+        );
       });
     });
     container.querySelectorAll("[data-toggle-gasto-programado]").forEach((boton) => {
@@ -252,9 +283,20 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         mostrarToast(programacion.estado === "activa" ? "Programación reanudada" : "Programación suspendida");
       });
     });
-    vincularTecladoActivation(container, "[data-edit-otro-gasto]", (row) =>
-      modals.openOtroGastoModal(row.getAttribute("data-edit-otro-gasto"), modelo.periodContext)
-    );
+    container.querySelectorAll("[data-edit-otro-gasto]").forEach((boton) => {
+      boton.addEventListener("click", () =>
+        modals.openOtroGastoModal(boton.getAttribute("data-edit-otro-gasto"), modelo.periodContext)
+      );
+    });
+    container.querySelectorAll("[data-mark-otro-gasto-paid]").forEach((boton) => {
+      boton.addEventListener("click", () =>
+        modals.openOtroGastoModal(
+          boton.getAttribute("data-mark-otro-gasto-paid"),
+          modelo.periodContext,
+          { initialPaymentStatus: "pagado" }
+        )
+      );
+    });
     container.querySelectorAll("[data-otro-gasto-frecuencia]").forEach((boton) => {
       boton.addEventListener("click", () => {
         gastoFrecuencia = boton.getAttribute("data-otro-gasto-frecuencia");
@@ -432,6 +474,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       tab: activoSubPestana,
       periodSource: periodoOrigen,
       expenseFrequency: gastoFrecuencia,
+      incomeFilter: ingresoFiltro,
       serverMetrics: servidorMetricas,
       previousMetrics: anteriorMetricas
     });

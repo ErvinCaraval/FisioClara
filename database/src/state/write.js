@@ -7,8 +7,23 @@ import {
   escribirGastosRecurrentes,
   escribirOcurrenciasGastosRecurrentes
 } from "./write/expenses.js";
+import { escribirFuentesIngresos } from "./write/income-sources.js";
 import { escribirPagos } from "./write/payments.js";
 import { escribirAhorros } from "./write/savings.js";
+
+function ajustesPeriodoPersistibles(periodo) {
+  const opcionActiva = periodo.opcion || "1m";
+  return {
+    ...(periodo.ajustesPorPeriodo || {}),
+    [opcionActiva]: {
+      modoPeriodo: periodo.modoPeriodo || "calendario",
+      intervalo: periodo.intervalo || 1,
+      fechaAncla: periodo.fechaAncla || null,
+      customStart: periodo.customStart || null,
+      customEnd: periodo.customEnd || null
+    }
+  };
+}
 
 /**
  * Reemplaza de forma transaccional el estado relacional completo del tenant activo.
@@ -25,7 +40,7 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
     "configuraciones_apartado", "deducciones_apartado",
     "entregas_apartado", "gastos_recurrentes_ocurrencias", "otros_gastos",
     "gastos_recurrentes", "cobros", "citas",
-    "series_citas", "pacientes", "servicios", "categorias_gastos", "apartados",
+    "series_citas", "pacientes", "servicios", "categorias_gastos", "fuentes_ingresos", "apartados",
     "auditoria", "periodicidad_period_configurations", "selector_period_configurations",
     "periodicidades"
   ];
@@ -46,32 +61,21 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
   const selector = configuracion.selectorGlobal || {};
   await cliente.query(
     `INSERT INTO application_settings
-       (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_mode, period_interval,
-          period_anchor_date, period_custom_start, period_custom_end, period_customization_lock)
-       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9)
+       (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_customization_lock)
+       VALUES (1, $1, $2, $3, $4)
      ON CONFLICT (id) DO UPDATE SET
        tipo_empresa = EXCLUDED.tipo_empresa,
        selector_opcion = EXCLUDED.selector_opcion,
        selector_fecha_referencia = EXCLUDED.selector_fecha_referencia,
-       period_mode = EXCLUDED.period_mode,
-       period_interval = EXCLUDED.period_interval,
-       period_anchor_date = EXCLUDED.period_anchor_date,
-       period_custom_start = EXCLUDED.period_custom_start,
-       period_custom_end = EXCLUDED.period_custom_end,
        period_customization_lock = EXCLUDED.period_customization_lock`,
     [
       configuracion.tipoEmpresa || "PN",
       selector.opcion || "1m",
       selector.fechaReferencia || estado.meta?.hoyISO || obtenerHoyISO(),
-      selector.modoPeriodo || "calendario",
-      selector.intervalo || 1,
-      selector.fechaAncla || null,
-      selector.customStart || null,
-      selector.customEnd || null,
       configuracion.periodCustomizationLock || null
     ]
   );
-  for (const [opcion, ajuste] of Object.entries(selector.ajustesPorPeriodo || {})) {
+  for (const [opcion, ajuste] of Object.entries(ajustesPeriodoPersistibles(selector))) {
     await cliente.query(
       `INSERT INTO selector_period_configurations
          (period_option, period_mode, period_interval, period_anchor_date, period_custom_start, period_custom_end)
@@ -85,17 +89,14 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
   for (const [clave, periodicidad] of Object.entries(configuracion.periodicidades || {})) {
     await cliente.query(
       `INSERT INTO periodicidades
-         (module_key, nombre, opcion, estado, es_legal_mixta, period_mode, period_interval,
-          period_anchor_date, period_custom_start, period_custom_end)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         (module_key, nombre, opcion, estado, es_legal_mixta)
+       VALUES ($1, $2, $3, $4, $5)`,
       [
         clave, periodicidad.nombre || clave, periodicidad.opcion || "1m", periodicidad.estado || "activa",
-        Boolean(periodicidad.esLegalMixta), periodicidad.modoPeriodo || "calendario",
-        periodicidad.intervalo || 1, periodicidad.fechaAncla || null,
-        periodicidad.customStart || null, periodicidad.customEnd || null
+        Boolean(periodicidad.esLegalMixta)
       ]
     );
-    for (const [opcion, ajuste] of Object.entries(periodicidad.ajustesPorPeriodo || {})) {
+    for (const [opcion, ajuste] of Object.entries(ajustesPeriodoPersistibles(periodicidad))) {
       await cliente.query(
         `INSERT INTO periodicidad_period_configurations
            (module_key, period_option, period_mode, period_interval, period_anchor_date, period_custom_start, period_custom_end)
@@ -133,6 +134,7 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
       ]
     );
   }
+  await escribirFuentesIngresos(cliente, estado);
   await escribirPagos(cliente, estado, citaIds);
   await escribirGastosRecurrentes(cliente, estado, categoriaIdentificadorFor);
   await escribirGastos(cliente, estado, categoriaIdentificadorFor);

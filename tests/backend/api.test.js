@@ -8,6 +8,7 @@ import {
 } from "../../frontend/src/core/migrations.js";
 import { inicioServidor } from "../../backend/src/server.js";
 import { manejarApiSolicitud } from "../../backend/src/routes/api.js";
+import { materializarGastosRecurrentes } from "../../backend/src/finance/recurring-expenses.js";
 import { validarEstadoPayload } from "../../backend/src/validation.js";
 
 function pruebaServidorOpciones(overrides = {}) {
@@ -135,7 +136,24 @@ test("expense formula preview and financial projections use the authenticated ba
     path: "/api/finance/projections?periods=1&horizon=1"
   });
   assert.equal(projection.statusCode, 200);
-  assert.equal(JSON.parse(projection.body).historical[0].income, 100000);
+  const projectionData = JSON.parse(projection.body);
+  assert.equal(projectionData.model, "tendencia_financiera_robusta_v2");
+  assert.equal(projectionData.historical[0].income, 100000);
+  assert.equal(projectionData.validationPeriodCount, 0);
+  assert.equal(
+    projectionData.forecasts[0].ranges.balance.minimo,
+    projectionData.forecasts[0].ranges.ingresos.minimo -
+      projectionData.forecasts[0].ranges.gastos.maximo
+  );
+  assert.deepEqual(
+    Object.keys(projectionData.forecasts[0].escenarios),
+    ["prudente", "base", "favorable"]
+  );
+  assert.equal(
+    projectionData.forecasts[0].escenarios.base.operatingBalance,
+    projectionData.forecasts[0].balance
+  );
+  assert.equal(projectionData.forecasts[0].pipelineCitas.count, 0);
   assert.deepEqual(tenantIds, [42, 42, 42]);
 });
 
@@ -166,6 +184,40 @@ test("closed-period API deletion persists only appointments still awaiting care"
     { id: "cit_pending", pacienteId: "pac_period_delete", fecha: "2026-10-15", inicio: "09:00", valor: 50000, estado: "programada" },
     { id: "cit_completed", pacienteId: "pac_period_delete", fecha: "2026-10-16", inicio: "09:00", valor: 50000, estado: "realizada" }
   );
+  estado.categoriasGastos.push({
+    id: "cat_period_delete",
+    nombre: "Renta programada",
+    frecuencia: "Mensual",
+    tipo: "Trabajo"
+  });
+  estado.gastosRecurrentes.push({
+    id: "rec_period_delete",
+    nombre: "Renta",
+    descripcion: "",
+    categoria: "Renta programada",
+    frecuencia: "Mensual",
+    intervalo: 1,
+    valor: 100000,
+    tipoImporte: "fijo",
+    fechaInicio: "2026-10-05",
+    fechaFin: null,
+    estado: "activa",
+    ocurrencias: [{ fecha: "2026-10-05", gastoId: "gasto_rec_period_delete", omitida: false }]
+  });
+  estado.otrosGastos.push({
+    id: "gasto_rec_period_delete",
+    fecha: "2026-10-05",
+    fechaOcurrencia: "2026-10-05",
+    estadoPago: "pendiente",
+    valor: 100000,
+    categoria: "Renta programada",
+    frecuencia: "Mensual",
+    tipo: "Trabajo",
+    nota: "Programado: Renta",
+    recurrenteId: "rec_period_delete",
+    fechaProgramada: "2026-10-05",
+    periodoId: periodo.id
+  });
   const instantanea = { revision: 1, state: estado };
   let persistido = null;
   const res = {
@@ -198,17 +250,99 @@ test("closed-period API deletion persists only appointments still awaiting care"
         return { revision: 2, state: siguienteEstado, updatedAt: "2026-12-01T00:00:00.000Z" };
       }
     },
-    config: { authRequired: false, maxBodyBytes: 1024 },
+    config: { authRequired: false, maxBodyBytes: 16384 },
     auth: { handleRequest: async () => false }
   });
 
   const resultado = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
   assert.equal(resultado.deletedAppointmentCount, 1);
+  assert.equal(resultado.deletedExpenseCount, 1);
   assert.deepEqual(resultado.deletedAppointmentIds, ["cit_pending"]);
   assert.deepEqual(resultado.state.citas.map((cita) => cita.id), ["cit_completed"]);
   assert.deepEqual(persistido.state.citas.map((cita) => cita.id), ["cit_completed"]);
+  assert.deepEqual(resultado.state.otrosGastos, []);
+  assert.deepEqual(resultado.state.gastosRecurrentes[0].ocurrencias, [
+    { fecha: "2026-10-05", gastoId: null, omitida: true }
+  ]);
+  assert.deepEqual(
+    materializarGastosRecurrentes(resultado.state, "2026-10-05"),
+    { changed: false, createdCount: 0 }
+  );
   assert.deepEqual(persistido.options.allowClosedPeriodDeletion, [periodo.id]);
+});
+
+test("state API closure removes all appointments in the closed period", async () => {
+  const estado = construirLimpioEstado("2026-12-01");
+  const periodo = {
+    id: "period_2026-10-01_2026-10-31",
+    opcion: "1m",
+    etiqueta: "Octubre 2026",
+    inicio: "2026-10-01",
+    fin: "2026-10-31",
+    estado: "cerrado",
+    cerradoEn: "2026-11-01T00:00:00.000Z"
+  };
+  estado.periodosFinancieros.push(periodo);
+  estado.pacientes.push({
+    id: "pac_period_close",
+    nombre: "Paciente de prueba",
+    iniciales: "PC",
+    telefono: "3001234567",
+    pagador: "El mismo paciente",
+    servicioIds: [],
+    direccion: "",
+    nota: "",
+    activo: true
+  });
+  estado.citas.push(
+    { id: "cit_pending", pacienteId: "pac_period_close", fecha: "2026-10-10", inicio: "09:00", valor: 50000, estado: "programada" },
+    { id: "cit_confirmed", pacienteId: "pac_period_close", fecha: "2026-10-11", inicio: "09:00", valor: 50000, estado: "confirmada" },
+    { id: "cit_completed", pacienteId: "pac_period_close", fecha: "2026-10-12", inicio: "09:00", valor: 50000, estado: "realizada" },
+    { id: "cit_cancelled", pacienteId: "pac_period_close", fecha: "2026-10-13", inicio: "09:00", valor: 50000, estado: "cancelada" },
+    { id: "cit_no_show", pacienteId: "pac_period_close", fecha: "2026-10-14", inicio: "09:00", valor: 50000, estado: "no_asistio" },
+    { id: "cit_other_period", pacienteId: "pac_period_close", fecha: "2026-11-10", inicio: "09:00", valor: 50000, estado: "programada" }
+  );
+
+  let persistido = null;
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+
+  await manejarApiSolicitud({
+    req: {
+      method: "PUT",
+      headers: {},
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(JSON.stringify({ state: estado, expectedRevision: 1 }));
+      }
+    },
+    res,
+    url: new URL("https://app.example/api/state"),
+    db: {
+      writeState: async (siguienteEstado) => {
+        persistido = structuredClone(siguienteEstado);
+        return { revision: 2, state: siguienteEstado, updatedAt: "2026-12-01T00:00:00.000Z" };
+      },
+      readState: async () => ({
+        revision: 2,
+        state: persistido,
+        updatedAt: "2026-12-01T00:00:00.000Z"
+      })
+    },
+    config: { authRequired: false, maxBodyBytes: 16384 },
+    auth: { handleRequest: async () => false }
+  });
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(persistido.citas.map((cita) => cita.id), ["cit_other_period"]);
+  assert.deepEqual(JSON.parse(res.body).state.citas.map((cita) => cita.id), ["cit_other_period"]);
 });
 
 test("admin users endpoints enforce the administrator role and CSRF before changing access", async () => {
@@ -1233,18 +1367,29 @@ test("PostgreSQL persists a recurring schedule and materializes its due expense 
     const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
     const estado = structuredClone(inicial.state);
     const hoy = estado.meta.hoyISO;
+    const periodo = {
+      id: `period_${hoy}_${hoy}`,
+      opcion: "1d",
+      etiqueta: "Hoy",
+      inicio: hoy,
+      fin: hoy,
+      estado: "abierto",
+      cerradoEn: null
+    };
+    estado.periodosFinancieros.push(periodo);
     estado.categoriasGastos.push({
       id: "category_recurring_test",
       nombre: "Arriendo programado",
-      frecuencia: "Mensual",
+      frecuencia: "Diario",
       tipo: "Trabajo"
     });
     estado.gastosRecurrentes.push({
       id: "recurring_rent_test",
+      periodoId: periodo.id,
       nombre: "Arriendo",
       descripcion: "Consultorio",
       categoria: "Arriendo programado",
-      frecuencia: "Mensual",
+      frecuencia: "Diario",
       intervalo: 1,
       valor: 250000,
       tipoImporte: "fijo",
@@ -1262,10 +1407,12 @@ test("PostgreSQL persists a recurring schedule and materializes its due expense 
     assert.equal(respuesta.status, 200);
     const guardado = await respuesta.json();
     assert.equal(guardado.state.gastosRecurrentes[0].ocurrencias.length, 1);
+    assert.equal(guardado.state.gastosRecurrentes[0].periodoId, periodo.id);
     assert.equal(guardado.state.otrosGastos.length, 1);
     assert.deepEqual(guardado.state.otrosGastos[0], {
       id: guardado.state.gastosRecurrentes[0].ocurrencias[0].gastoId,
-      frecuencia: "Mensual",
+      periodoId: periodo.id,
+      frecuencia: "Diario",
       categoria: "Arriendo programado",
       tipo: "Trabajo",
       fecha: hoy,
@@ -1656,6 +1803,21 @@ test("closed periods can be deleted individually or in bulk without touching ope
       frecuencia: "Ocasional",
       tipo: "Trabajo"
     });
+    estado.gastosRecurrentes.push({
+      id: "programacion_periodo_eliminado",
+      periodoId: periodos[0].id,
+      nombre: "Servicio del período eliminado",
+      descripcion: "",
+      categoria: "Prueba de eliminación",
+      frecuencia: "Mensual",
+      intervalo: 1,
+      valor: 10000,
+      tipoImporte: "fijo",
+      fechaInicio: periodos[0].inicio,
+      fechaFin: periodos[0].fin,
+      estado: "finalizada",
+      ocurrencias: []
+    });
     for (const [indice, periodo] of periodos.entries()) {
       estado.cobros.push({
         id: `cob_delete_${indice}`,
@@ -1695,6 +1857,10 @@ test("closed periods can be deleted individually or in bulk without touching ope
     });
     assert.equal(guardar.status, 200);
     const guardado = await guardar.json();
+    assert.deepEqual(
+      guardado.state.citas.map((cita) => cita.id),
+      ["cit_dec_pending"]
+    );
 
     const eliminar = (ids, expectedRevision) =>
       fetch(`${aplicacion.url}/api/periods/closed/delete`, {
@@ -1709,11 +1875,11 @@ test("closed periods can be deleted individually or in bulk without touching ope
     assert.equal(individualResultado.deletedPaymentCount, 1);
     assert.equal(individualResultado.deletedExpenseCount, 1);
     assert.equal(individualResultado.deletedTitheDeductionCount, 1);
-    assert.equal(individualResultado.deletedAppointmentCount, 2);
-    assert.deepEqual(individualResultado.deletedAppointmentIds, ["cit_oct_pending", "cit_oct_confirmed"]);
+    assert.equal(individualResultado.deletedAppointmentCount, 0);
+    assert.deepEqual(individualResultado.deletedAppointmentIds, []);
     assert.deepEqual(
       individualResultado.state.citas.map((cita) => cita.id).sort(),
-      ["cit_dec_pending", "cit_nov_pending", "cit_oct_completed"]
+      ["cit_dec_pending"]
     );
     assert.deepEqual(
       individualResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),
@@ -1727,6 +1893,8 @@ test("closed periods can be deleted individually or in bulk without touching ope
       individualResultado.state.otrosGastos.map((gasto) => gasto.periodoId).sort(),
       [periodos[1].id, periodos[2].id]
     );
+    assert.equal(individualResultado.state.gastosRecurrentes[0].periodoId, undefined);
+    assert.equal(individualResultado.state.gastosRecurrentes[0].estado, "finalizada");
     assert.deepEqual(
       individualResultado.state.apartados[0].deducciones.map((deduccion) => deduccion.id),
       ["ded_noviembre"]
@@ -1759,11 +1927,11 @@ test("closed periods can be deleted individually or in bulk without touching ope
     const todos = await eliminar([periodos[1].id], individualResultado.revision);
     assert.equal(todos.status, 200);
     const todosResultado = await todos.json();
-    assert.equal(todosResultado.deletedAppointmentCount, 1);
-    assert.deepEqual(todosResultado.deletedAppointmentIds, ["cit_nov_pending"]);
+    assert.equal(todosResultado.deletedAppointmentCount, 0);
+    assert.deepEqual(todosResultado.deletedAppointmentIds, []);
     assert.deepEqual(
       todosResultado.state.citas.map((cita) => cita.id).sort(),
-      ["cit_dec_pending", "cit_oct_completed"]
+      ["cit_dec_pending"]
     );
     assert.deepEqual(
       todosResultado.state.periodosFinancieros.map((periodo) => periodo.id).sort(),

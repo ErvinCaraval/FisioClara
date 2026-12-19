@@ -92,6 +92,193 @@
   line-height: 1.25;
 }
 
+.income-source-select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.income-source-select-row .field-group {
+  min-width: 0;
+}
+
+.income-source-select-row > .btn-sm {
+  min-height: 42px;
+}
+
+.income-source-list {
+  display: grid;
+  gap: 8px;
+}
+
+.income-source-card {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--bg-card);
+}
+
+.income-source-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.income-source-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.income-source-details strong {
+  overflow-wrap: anywhere;
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.income-source-details > span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.income-source-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 7px;
+}
+
+.income-source-actions .btn-sm {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.income-source-empty {
+  margin: 0;
+}
+
+.income-source-back {
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+.income-source-color-control {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+}
+
+.income-source-color-preview {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--income-source-color, #14b8a6);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+.income-source-color-value {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.income-source-color-value > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.income-source-color-value > strong {
+  color: var(--text-main);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.income-source-color-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-pill);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.income-source-color-action:hover {
+  background: var(--primary-soft);
+}
+
+.income-source-color-action:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.income-source-color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.expense-schedule-section-heading.income-source-editor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .income-source-color-control {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .income-source-color-action {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .income-source-card {
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+
+  .income-source-actions {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .income-source-actions .btn-sm {
+    min-width: 0;
+    padding: 0 8px;
+    white-space: normal;
+  }
+}
+
 .modal-close {
   width: 48px;
   height: 48px;
@@ -141,6 +328,83 @@
 
 .modal-preview-total {
   font-size: 16px;
+}
+
+.expense-schedule-period {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: 11px;
+  background: var(--primary-tint);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.expense-schedule-period strong {
+  color: var(--text-main);
+  font-size: 12px;
+}
+
+.expense-schedule-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+
+.expense-schedule-section-heading {
+  display: grid;
+  gap: 0;
+}
+
+.expense-schedule-section-heading h4 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.expense-schedule-preview {
+  padding: 9px 10px;
+  border: 1px solid var(--primary-border);
+  border-radius: 11px;
+  background: var(--primary-tint);
+  color: var(--text-main);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.expense-schedule-preview:empty {
+  display: none;
+}
+
+.expense-register-summary {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--primary-border);
+  border-radius: 10px;
+  background: var(--primary-tint);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.expense-register-summary:empty {
+  display: none;
+}
+
+.expense-schedule-section .form-grid-2 {
+  align-items: start;
+}
+
+.expense-schedule-section .field-group {
+  min-width: 0;
 }
 
 .modal-payment-box {

@@ -8,6 +8,10 @@ import {
   crearProcesadorGastosRecurrentes,
   materializarGastosRecurrentes
 } from "../../backend/src/finance/recurring-expenses.js";
+import {
+  frecuenciaGastoPermitida,
+  generarFechasGastoEnRango
+} from "../../shared/expense-scheduling.js";
 import { validarEstadoPayload } from "../../backend/src/validation.js";
 import { construirLimpioEstado } from "../../database/src/postgres.js";
 
@@ -21,6 +25,231 @@ function estadoConDefaults(overrides = {}) {
     ...overrides
   };
 }
+
+test("expense schedules generate cadence dates only inside their inclusive main period", () => {
+  const casos = [
+    ["Diario", "2024-02-28", "2024-03-01", ["2024-02-28", "2024-02-29", "2024-03-01"]],
+    ["Semanal", "2026-01-30", "2026-02-20", ["2026-01-30", "2026-02-06", "2026-02-13", "2026-02-20"]],
+    ["Quincenal", "2026-01-01", "2026-02-15", ["2026-01-01", "2026-01-16", "2026-02-01"]],
+    ["Mensual", "2024-01-31", "2024-05-30", ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30"]],
+    ["Trimestral", "2026-01-31", "2026-10-30", ["2026-01-31", "2026-04-30", "2026-07-31"]],
+    ["Semestral", "2026-01-31", "2026-07-31", ["2026-01-31", "2026-07-31"]],
+    ["Anual", "2024-01-01", "2025-12-31", ["2024-01-01", "2025-01-01"]]
+  ];
+
+  for (const [frecuencia, inicio, fin, expected] of casos) {
+    assert.deepEqual(
+      generarFechasGastoEnRango({ inicio, fin, frecuencia }),
+      expected,
+      frecuencia
+    );
+  }
+  assert.equal(frecuenciaGastoPermitida("Mensual", "1m"), true);
+  assert.equal(frecuenciaGastoPermitida("Trimestral", "1m"), false);
+  assert.equal(frecuenciaGastoPermitida("Trimestral", "3m"), true);
+  assert.equal(generarFechasGastoEnRango({
+    inicio: "2024-01-01",
+    fin: "2024-12-31",
+    frecuencia: "Diario",
+    maxOcurrencias: 365
+  }), null);
+});
+
+test("every compatible cadence resolves within each financial period, including leap-year annual periods", () => {
+  const periodos = [
+    { opcion: "1d", inicio: "2024-02-29", fin: "2024-02-29", diario: 1 },
+    { opcion: "7d", inicio: "2024-02-26", fin: "2024-03-03", diario: 7 },
+    { opcion: "15d", inicio: "2024-02-16", fin: "2024-03-01", diario: 15 },
+    { opcion: "1m", inicio: "2024-01-01", fin: "2024-01-31", diario: 31 },
+    { opcion: "3m", inicio: "2024-01-01", fin: "2024-03-31", diario: 91 },
+    { opcion: "6m", inicio: "2024-01-01", fin: "2024-06-30", diario: 182 },
+    { opcion: "1y", inicio: "2024-01-01", fin: "2024-12-31", diario: 366 }
+  ];
+  const frecuencias = [
+    "Diario", "Semanal", "Quincenal", "Mensual",
+    "Trimestral", "Semestral", "Anual"
+  ];
+
+  for (const periodo of periodos) {
+    const frecuenciasCompatibles = frecuencias.filter((frecuencia) =>
+      frecuenciaGastoPermitida(frecuencia, periodo.opcion)
+    );
+    assert.equal(frecuenciasCompatibles.length, frecuencias.indexOf(frecuenciasCompatibles.at(-1)) + 1);
+    for (const frecuencia of frecuenciasCompatibles) {
+      const fechas = generarFechasGastoEnRango({
+        inicio: periodo.inicio,
+        fin: periodo.fin,
+        frecuencia
+      });
+      assert.ok(fechas, `${periodo.opcion} / ${frecuencia}`);
+      assert.equal(fechas[0], periodo.inicio);
+      assert.ok(fechas.every((fecha) => fecha >= periodo.inicio && fecha <= periodo.fin));
+    }
+    assert.equal(
+      generarFechasGastoEnRango({
+        inicio: periodo.inicio,
+        fin: periodo.fin,
+        frecuencia: "Diario"
+      }).length,
+      periodo.diario,
+      `${periodo.opcion} daily occurrence count`
+    );
+  }
+});
+
+test("period-bound expense schedules materialize only valid dates and keep the period assignment", () => {
+  const estado = {
+    categoriasGastos: [{ nombre: "Servicios", frecuencia: "Mensual", tipo: "Trabajo" }],
+    otrosGastos: [],
+    periodosFinancieros: [{
+      id: "periodo_enero",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      opcion: "1m",
+      estado: "abierto"
+    }],
+    gastosRecurrentes: [{
+      id: "programacion_semanal",
+      periodoId: "periodo_enero",
+      nombre: "Insumos",
+      descripcion: "",
+      categoria: "Servicios",
+      frecuencia: "Semanal",
+      intervalo: 1,
+      valor: 25000,
+      tipoImporte: "fijo",
+      fechaInicio: "2026-01-05",
+      fechaFin: "2026-01-20",
+      estado: "activa",
+      ocurrencias: []
+    }]
+  };
+
+  const resultado = materializarGastosRecurrentes(estado, "2026-01-20");
+  assert.deepEqual(resultado, { changed: true, createdCount: 3 });
+  assert.deepEqual(
+    estado.otrosGastos.map((gasto) => gasto.fechaProgramada),
+    ["2026-01-05", "2026-01-12", "2026-01-19"]
+  );
+  assert.ok(estado.otrosGastos.every((gasto) =>
+    gasto.periodoId === "periodo_enero" && gasto.frecuencia === "Semanal"
+  ));
+});
+
+test("manual income sources validate references and stay in the financial period total", () => {
+  const estado = construirLimpioEstado("2026-01-15");
+  const periodo = {
+    id: "period_2026-01-01_2026-01-31",
+    opcion: "1m",
+    etiqueta: "Enero 2026",
+    inicio: "2026-01-01",
+    fin: "2026-01-31",
+    estado: "abierto",
+    cerradoEn: null
+  };
+  estado.periodosFinancieros = [periodo];
+  estado.fuentesIngresos = [{
+    id: "source_freelance",
+    nombre: "Trabajo independiente",
+    descripcion: "Servicios por fuera de las citas",
+    color: "#14b8a6",
+    activa: true,
+    creadoEn: "2026-01-02T10:00:00.000Z"
+  }];
+  estado.cobros = [{
+    id: "manual_1",
+    citaId: null,
+    origen: "manual",
+    fuenteIngresoId: "source_freelance",
+    concepto: "Asesoría",
+    periodoId: periodo.id,
+    fecha: "2026-01-15",
+    monto: 75000,
+    medio: "Transferencia",
+    pagador: "Cliente independiente",
+    nota: "",
+    esDevolucion: false
+  }];
+
+  assert.doesNotThrow(() => validarEstadoPayload(estado));
+  assert.equal(
+    calcularServidorMetricas(estado, "2026-01-01", "2026-01-31", "1m").ingresos,
+    75000
+  );
+
+  estado.cobros[0].fecha = "2026-02-01";
+  assert.throws(() => validarEstadoPayload(estado), /no pertenece al período asignado/);
+  estado.cobros[0].fecha = "2026-01-15";
+  estado.cobros[0].fuenteIngresoId = "missing_source";
+  assert.throws(() => validarEstadoPayload(estado), /fuente de ingresos inexistente/);
+});
+
+test("older states without the dynamic income-source collection remain valid", () => {
+  const estado = construirLimpioEstado("2026-01-15");
+  delete estado.fuentesIngresos;
+  assert.doesNotThrow(() => validarEstadoPayload(estado));
+});
+
+test("backend validation rejects incompatible or out-of-period expenses", () => {
+  const estado = construirLimpioEstado("2026-01-15");
+  const periodo = {
+    id: "period_2026-01-01_2026-01-31",
+    opcion: "1m",
+    etiqueta: "Enero 2026",
+    inicio: "2026-01-01",
+    fin: "2026-01-31",
+    estado: "abierto",
+    cerradoEn: null
+  };
+  estado.periodosFinancieros = [periodo];
+  estado.categoriasGastos = [{
+    id: "categoria_servicios",
+    nombre: "Servicios",
+    frecuencia: "Mensual",
+    tipo: "Trabajo"
+  }];
+  estado.gastosRecurrentes = [{
+    id: "programacion",
+    periodoId: periodo.id,
+    nombre: "Servicios",
+    descripcion: "",
+    categoria: "Servicios",
+    frecuencia: "Mensual",
+    intervalo: 1,
+    valor: 25000,
+    tipoImporte: "fijo",
+    fechaInicio: "2026-01-01",
+    fechaFin: "2026-01-31",
+    estado: "activa",
+    ocurrencias: []
+  }];
+
+  assert.doesNotThrow(() => validarEstadoPayload(estado));
+  estado.gastosRecurrentes[0].frecuencia = "Anual";
+  assert.throws(() => validarEstadoPayload(estado), /excede la duración del período/);
+
+  estado.gastosRecurrentes = [];
+  estado.otrosGastos = [{
+    id: "gasto_fuera",
+    periodoId: periodo.id,
+    frecuencia: "Ocasional",
+    categoria: "Servicios",
+    tipo: "Trabajo",
+    fecha: "2026-02-01",
+    valor: 1000,
+    estadoPago: "pagado",
+    fechaPago: "2026-02-01",
+    nota: ""
+  }];
+  assert.throws(() => validarEstadoPayload(estado), /dentro de su período financiero/);
+
+  estado.otrosGastos[0].fecha = "2026-01-31";
+  estado.otrosGastos[0].fechaOcurrencia = "2026-02-01";
+  assert.throws(() => validarEstadoPayload(estado), /debe coincidir con su fecha de ocurrencia/);
+
+  estado.otrosGastos[0].fecha = "2026-02-01";
+  assert.throws(() => validarEstadoPayload(estado), /dentro de su período financiero/);
+});
 
 test("backend calculates the net income and configured tithe after ordinary expenses", () => {
   const estado = estadoConDefaults({
@@ -630,6 +859,11 @@ test("provisional tithe only includes dates through the configured end date", ()
 
 test("metrics use payment dates while only recorded unpaid expenses remain pending", () => {
   const estado = estadoConDefaults({
+    periodosFinancieros: [{
+      id: "period_2025-01-01_2025-01-31",
+      inicio: "2025-01-01",
+      fin: "2025-01-31"
+    }],
     otrosGastos: [
       {
         id: "paid-next-month",
@@ -642,6 +876,7 @@ test("metrics use payment dates while only recorded unpaid expenses remain pendi
       },
       {
         id: "pending-occasional",
+        periodoId: "period_2025-01-01_2025-01-31",
         fecha: "2025-01-20",
         fechaOcurrencia: "2025-01-20",
         estadoPago: "pendiente",
@@ -698,6 +933,42 @@ test("period assignment overrides movement dates only for the exact period range
   assert.equal(febrero.totalGastos, 25000);
   assert.equal(eneroParcial.ingresos, 0);
   assert.equal(eneroParcial.totalGastos, 0);
+});
+
+test("savings contributions are attributed to their assigned closed period", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2025-01-15" },
+    periodosFinancieros: [
+      {
+        id: "period_2025-01-01_2025-01-15",
+        inicio: "2025-01-01",
+        fin: "2025-01-15",
+        estado: "cerrado"
+      },
+      {
+        id: "period_2025-01-10_2025-01-20",
+        inicio: "2025-01-10",
+        fin: "2025-01-20",
+        estado: "cerrado"
+      }
+    ],
+    apartados: [{
+      id: "apa_equipo",
+      nombre: "Equipo",
+      tipo: "fijo",
+      valor: 0,
+      entregas: [
+        { id: "delivery_first", fecha: "2025-01-12", monto: 10000, periodoId: "period_2025-01-01_2025-01-15" },
+        { id: "delivery_second", fecha: "2025-01-12", monto: 20000, periodoId: "period_2025-01-10_2025-01-20" }
+      ]
+    }]
+  });
+
+  const primerPeriodo = calcularServidorMetricas(estado, "2025-01-01", "2025-01-15");
+  const segundoPeriodo = calcularServidorMetricas(estado, "2025-01-10", "2025-01-20");
+
+  assert.equal(primerPeriodo.apartadosDetalle[0].entregado, 10000);
+  assert.equal(segundoPeriodo.apartadosDetalle[0].entregado, 20000);
 });
 
 test("backend validation bounds historical tithe percentages and rejects duplicate deductions", () => {

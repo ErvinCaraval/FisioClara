@@ -168,22 +168,6 @@
   overflow-wrap: anywhere;
 }
 
-.expense-pending-notice {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--rose);
-  border-radius: 12px;
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.expense-pending-notice strong {
-  color: var(--text-main);
-}
-
 .apartments-calculation-note {
   margin: 0;
   color: var(--text-muted);
@@ -235,9 +219,165 @@
   color: var(--primary);
 }
 
+.expense-actions.income-management-actions {
+  display: grid;
+  width: min(100%, 340px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-left: auto;
+  justify-content: stretch;
+  flex-wrap: nowrap;
+}
+
+.income-management-actions .btn-sm {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding-right: 10px;
+  padding-left: 10px;
+  font-size: 12.5px;
+}
+
+.income-filter-row {
+  display: grid;
+  width: min(100%, 380px);
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--primary-tint), var(--bg-card));
+  box-shadow: var(--shadow-card);
+}
+
+.income-filter-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.income-filter-title .field-label {
+  color: var(--text-main);
+}
+
+.income-filter-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.income-filter-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.income-filter-control {
+  position: relative;
+  min-width: 0;
+}
+
+.income-filter-control::after {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.income-filter-select.input-box {
+  min-height: 44px;
+  padding: 9px 38px 9px 12px;
+  appearance: none;
+  border-color: var(--primary-border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+
+.income-filter-select.input-box:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.income-filter-select.input-box:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.income-source-breakdown {
+  display: grid;
+  gap: 8px;
+}
+
+.income-source-breakdown-row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.income-source-breakdown-row:last-child {
+  border-bottom: 0;
+}
+
+.income-source-color {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+  background: var(--income-source-color, #94a3b8);
+}
+
+.income-source-badge {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
 .income-method-count {
   font-size: 11px;
   color: var(--text-light);
+}
+
+@media (max-width: 600px) {
+  .expense-actions.income-management-actions {
+    width: 100%;
+    margin-left: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .expense-actions.income-management-actions .btn-sm:first-child {
+    grid-column: auto;
+  }
+
+  .income-filter-row {
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 9px;
+    padding: 11px;
+  }
+
+  .income-filter-select.input-box {
+    min-height: 46px;
+  }
 }
 
 .rule-card-progressbar {
@@ -263,6 +403,52 @@
   font-size: clamp(26px, 2.5vw, 34px);
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+
+.expense-forecast-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rose-border);
+}
+
+.expense-forecast-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.expense-forecast-item span {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.expense-forecast-item strong {
+  color: var(--text-main);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.expense-forecast-total {
+  border-color: var(--rose-border);
+}
+
+.expense-forecast-total strong {
+  color: var(--rose);
+}
+
+.expense-forecast-summary .expense-forecast-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .expense-breakdown {
@@ -329,6 +515,13 @@
   min-width: 0;
   padding-right: 10px;
   padding-left: 10px;
+}
+
+.expense-action-notice {
+  margin: -8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .expense-actions .btn-sm {
@@ -407,10 +600,10 @@
 
 .expense-movement-row {
   align-items: flex-start;
+  gap: 8px;
   margin: 0 -10px;
   padding: 13px 10px;
   border-radius: 12px;
-  cursor: pointer;
   transition: background 0.15s ease;
 }
 
@@ -418,7 +611,23 @@
   background: var(--bg-subtle);
 }
 
+.expense-movement-main {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .expense-movement-info {
+  display: block;
   flex: 1;
   min-width: 0;
 }
@@ -431,8 +640,15 @@
 }
 
 .expense-movement-info .tx-sub {
+  display: block;
   overflow-wrap: anywhere;
   line-height: 1.45;
+}
+
+.expense-mark-paid {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
 }
 
 .expense-empty {
@@ -467,14 +683,19 @@
 }
 
 .apartments-summary-title::after {
-  content: "⌄";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  content: "";
   color: var(--primary);
-  font-size: 20px;
+  transform: translateY(-2px) rotate(45deg);
   transition: transform 0.16s ease;
 }
 
 .apartments-calculation[open] .apartments-summary-title::after {
-  transform: rotate(180deg);
+  transform: translateY(2px) rotate(225deg);
 }
 
 .apartments-summary-card {
@@ -841,14 +1062,18 @@
 }
 
 .analysis-details-toggle::after {
-  content: "⌄";
-  flex: 0 0 auto;
-  font-size: 18px;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
   transition: transform 0.16s ease;
 }
 
 .analysis-details[open] .analysis-details-toggle::after {
-  transform: rotate(180deg);
+  transform: translateY(2px) rotate(225deg);
 }
 
 .analysis-details .ind-grid {

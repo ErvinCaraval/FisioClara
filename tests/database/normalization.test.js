@@ -152,6 +152,198 @@ test("exact periods persist cadence anchors in all period configuration tables",
   }
 });
 
+test("period configuration normalization keeps active values in per-option rows", async () => {
+  const migrationVersion = "20270107_normalize_period_configurations";
+  const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(migrationVersion);
+  const migration = await readFile(
+    path.join(__dirname, `../../database/migrations/${migrationVersion}.sql`),
+    "utf8"
+  );
+  try {
+    await grupoConexiones.query(`
+      INSERT INTO application_settings
+        (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_mode,
+         period_interval, period_custom_start, period_custom_end)
+      VALUES (1, 'PN', '3m', '2027-03-15', 'rango', 1, '2027-02-01', '2027-04-30');
+      INSERT INTO selector_period_configurations
+        (period_option, period_mode, period_interval, period_custom_start, period_custom_end)
+      VALUES ('3m', 'rango', 1, '2027-02-01', '2027-04-30');
+      INSERT INTO periodicidades
+        (module_key, nombre, opcion, estado, period_mode, period_interval,
+         period_custom_start, period_custom_end)
+      VALUES ('ingresos', 'Ingresos', '3m', 'activa', 'rango', 1, '2027-02-01', '2027-04-30');
+      INSERT INTO periodicidad_period_configurations
+        (module_key, period_option, period_mode, period_interval, period_custom_start, period_custom_end)
+      VALUES ('ingresos', '3m', 'rango', 1, '2027-02-01', '2027-04-30');
+    `);
+    await grupoConexiones.query(migration);
+
+    const obsoleteColumns = await grupoConexiones.query(`
+      SELECT table_name, column_name
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name IN ('application_settings', 'periodicidades')
+        AND column_name IN (
+          'period_mode', 'period_interval', 'period_anchor_date',
+          'period_custom_start', 'period_custom_end'
+        )
+    `);
+    assert.deepEqual(obsoleteColumns.rows, []);
+    const activeSettings = await grupoConexiones.query(
+      `SELECT period_mode, period_custom_start::TEXT AS start, period_custom_end::TEXT AS end
+       FROM selector_period_configurations WHERE period_option = '3m'`
+    );
+    assert.deepEqual(activeSettings.rows[0], {
+      period_mode: "rango",
+      start: "2027-02-01",
+      end: "2027-04-30"
+    });
+    const activeModule = await grupoConexiones.query(
+      `SELECT period_mode FROM periodicidad_period_configurations
+       WHERE module_key = 'ingresos' AND period_option = '3m'`
+    );
+    assert.equal(activeModule.rows[0].period_mode, "rango");
+  } finally {
+    await cerrar();
+  }
+});
+
+test("recurring expense occurrence normalization preserves existing links", async () => {
+  const migrationVersion = "20270108_normalize_recurring_expense_occurrences";
+  const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(migrationVersion);
+  const migration = await readFile(
+    path.join(__dirname, `../../database/migrations/${migrationVersion}.sql`),
+    "utf8"
+  );
+  try {
+    await grupoConexiones.query(`
+      INSERT INTO periodos_financieros
+        (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado)
+      VALUES ('period_occurrence', '1m', 'Marzo', '2027-03-01', '2027-03-31', 'abierto');
+      INSERT INTO categorias_gastos (id, sort_order, nombre, frecuencia, tipo)
+      VALUES ('category_occurrence', 0, 'Servicios', 'Mensual', 'Personal');
+      INSERT INTO gastos_recurrentes
+        (id, sort_order, nombre, categoria_id, periodo_id, frecuencia, valor_establecido,
+         tipo_importe, fecha_inicio, estado)
+      VALUES ('recurrence_test', 0, 'Internet', 'category_occurrence', 'period_occurrence',
+              'Mensual', 1000, 'fijo', '2027-03-01', 'activa');
+      INSERT INTO otros_gastos
+        (id, sort_order, categoria_id, frecuencia, fecha_ocurrencia, fecha_pago, estado_pago,
+         valor, gasto_recurrente_id, fecha_programada, nota)
+      VALUES ('expense_occurrence', 0, 'category_occurrence', 'Mensual', '2027-03-04',
+              '2027-03-04', 'pagado', 1000, 'recurrence_test', '2027-03-04', '');
+      INSERT INTO gastos_recurrentes_ocurrencias
+        (gasto_recurrente_id, fecha, gasto_id, omitida)
+      VALUES ('recurrence_test', '2027-03-04', NULL, TRUE);
+    `);
+    await grupoConexiones.query(migration);
+    const linkedOccurrence = await grupoConexiones.query(
+      `SELECT gasto_id, omitida FROM gastos_recurrentes_ocurrencias
+       WHERE gasto_recurrente_id = 'recurrence_test' AND fecha = '2027-03-04'`
+    );
+    assert.deepEqual(linkedOccurrence.rows[0], {
+      gasto_id: "expense_occurrence",
+      omitida: false
+    });
+    const removedColumns = await grupoConexiones.query(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'otros_gastos'
+        AND column_name IN ('gasto_recurrente_id', 'fecha_programada')
+    `);
+    assert.deepEqual(removedColumns.rows, []);
+  } finally {
+    await cerrar();
+  }
+});
+
+test("payment normalization preserves refunds and removes duplicated allocation amounts", async () => {
+  const migrationVersion = "20270109_normalize_payment_relations";
+  const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(migrationVersion);
+  const migration = await readFile(
+    path.join(__dirname, `../../database/migrations/${migrationVersion}.sql`),
+    "utf8"
+  );
+  try {
+    await grupoConexiones.query(`
+      INSERT INTO cobros (id, sort_order, fecha, monto, medio, pagador, nota, es_devolucion)
+      VALUES ('payment_source', 0, '2027-03-10', 10000, 'Efectivo', 'Cliente', '', FALSE);
+      INSERT INTO asignaciones_cobro
+        (cobro_id, cita_id_snapshot, sort_order, monto)
+      VALUES ('payment_source', 'appointment_snapshot', 0, 10000);
+    `);
+    await grupoConexiones.query(
+      `INSERT INTO cobros
+         (id, sort_order, cobro_origen_id, fecha, monto, medio, pagador, nota, es_devolucion)
+       VALUES ('payment_refund', 1, 'payment_source', '2027-03-11', -2000, 'Efectivo', 'Cliente', '', TRUE)`
+    );
+    await grupoConexiones.query(migration);
+
+    const payments = await grupoConexiones.query(
+      "SELECT id, monto, cobro_origen_id FROM cobros ORDER BY id"
+    );
+    assert.deepEqual(payments.rows, [
+      { id: "payment_refund", monto: "-2000", cobro_origen_id: "payment_source" },
+      { id: "payment_source", monto: "10000", cobro_origen_id: null }
+    ]);
+    const allocation = await grupoConexiones.query(
+      "SELECT cobro_id, cita_id_snapshot FROM asignaciones_cobro"
+    );
+    assert.deepEqual(allocation.rows, [{
+      cobro_id: "payment_source",
+      cita_id_snapshot: "appointment_snapshot"
+    }]);
+  } finally {
+    await cerrar();
+  }
+});
+
+test("formula normalization migrates JSON snapshots into formula and variable relations", async () => {
+  const migrationVersion = "20270110_normalize_expense_formula_storage";
+  const { pool: grupoConexiones, close: cerrar } = await crearEsquemaHastaMigracion(migrationVersion);
+  const migration = await readFile(
+    path.join(__dirname, `../../database/migrations/${migrationVersion}.sql`),
+    "utf8"
+  );
+  try {
+    await grupoConexiones.query(`
+      INSERT INTO categorias_gastos (id, sort_order, nombre, frecuencia, tipo)
+      VALUES ('category_formula', 0, 'Insumos', 'Ocasional', 'Trabajo');
+      INSERT INTO otros_gastos
+        (id, sort_order, categoria_id, frecuencia, fecha_ocurrencia, fecha_pago,
+         estado_pago, valor, calculo_formula, nota)
+      VALUES ('expense_formula', 0, 'category_formula', 'Ocasional', '2027-03-10',
+              '2027-03-10', 'pagado', 6000,
+              '{"version":1,"expression":"cantidad * precio","variables":{"cantidad":2,"precio":3000}}',
+              '');
+    `);
+    await grupoConexiones.query(migration);
+
+    const formula = await grupoConexiones.query(
+      "SELECT gasto_id, version, expresion FROM formulas_gasto"
+    );
+    assert.deepEqual(formula.rows[0], {
+      gasto_id: "expense_formula",
+      version: 1,
+      expresion: "cantidad * precio"
+    });
+    const variables = await grupoConexiones.query(
+      "SELECT nombre, valor::TEXT AS valor FROM variables_formula_gasto ORDER BY nombre"
+    );
+    assert.deepEqual(variables.rows, [
+      { nombre: "cantidad", valor: "2" },
+      { nombre: "precio", valor: "3000" }
+    ]);
+    const formulaColumn = await grupoConexiones.query(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'otros_gastos'
+        AND column_name = 'calculo_formula'
+    `);
+    assert.deepEqual(formulaColumn.rows, []);
+  } finally {
+    await cerrar();
+  }
+});
+
 test("savings delivery migration backfills unique periods and leaves ambiguous dates unlinked", async () => {
   const { pool: grupoConexiones, close: cerrar } = await crearEsquemaObjetivoSinMigraciones();
 
@@ -555,17 +747,17 @@ test("Google identities map to independent PostgreSQL schemas without claiming u
   }
 });
 
-test("payment migration removes grouped payments and enforces a single appointment link", async () => {
+test("final payment schema stores one optional appointment link and derives refunds from amount", async () => {
   const { pool: grupoConexiones, close: cerrar } = await crearEsquemaObjetivoSinMigraciones();
   try {
     await ejecutarMigrations(grupoConexiones);
-    const columna = await grupoConexiones.query(
+    const columnas = await grupoConexiones.query(
       `SELECT column_name FROM information_schema.columns
        WHERE table_schema = current_schema()
-         AND table_name = 'cobros'
-         AND column_name = 'es_grupal'`
+         AND ((table_name = 'cobros' AND column_name = 'es_devolucion')
+           OR (table_name = 'asignaciones_cobro' AND column_name IN ('sort_order', 'monto')))`
     );
-    assert.deepEqual(columna.rows, []);
+    assert.deepEqual(columnas.rows, []);
 
     const triggers = await grupoConexiones.query(
       `SELECT tgname FROM pg_trigger
@@ -573,32 +765,42 @@ test("payment migration removes grouped payments and enforces a single appointme
          AND tgname = 'trg_cobros_allocation_integrity'
          AND NOT tgisinternal`
     );
-    assert.equal(triggers.rowCount, 1);
+    assert.equal(triggers.rowCount, 0);
 
     const cliente = await grupoConexiones.connect();
+    let transaccionAbierta = false;
     try {
       await cliente.query("BEGIN");
+      transaccionAbierta = true;
       await cliente.query(
         `INSERT INTO cobros
-           (id, sort_order, fecha, monto, medio, pagador, nota, es_devolucion)
-         VALUES ('cobro_individual', 0, '2026-12-10', 1000, 'Efectivo', 'Cliente', '', FALSE)`
+           (id, sort_order, fecha, monto, medio, pagador, nota)
+         VALUES ('cobro_individual', 0, '2026-12-10', 1000, 'Efectivo', 'Cliente', '')`
       );
       await cliente.query(
         `INSERT INTO asignaciones_cobro
-           (cobro_id, cita_id_snapshot, sort_order, monto)
-         VALUES ('cobro_individual', 'cita_1', 0, 500)`
+           (cobro_id, cita_id_snapshot)
+         VALUES ('cobro_individual', 'cita_1')`
       );
-      await cliente.query(
-        `INSERT INTO asignaciones_cobro
-           (cobro_id, cita_id_snapshot, sort_order, monto)
-         VALUES ('cobro_individual', 'cita_2', 1, 500)`
+      await cliente.query("COMMIT");
+      transaccionAbierta = false;
+      await assert.rejects(
+        cliente.query(
+          `INSERT INTO asignaciones_cobro (cobro_id, cita_id_snapshot)
+           VALUES ('cobro_individual', 'cita_2')`
+        ),
+        (error) => error.code === "23505"
       );
       await assert.rejects(
-        cliente.query("SET CONSTRAINTS ALL IMMEDIATE"),
+        cliente.query(
+          `INSERT INTO cobros
+             (id, sort_order, fecha, monto, medio, pagador, nota)
+           VALUES ('refund_without_origin', 1, '2026-12-10', -100, 'Efectivo', 'Cliente', '')`
+        ),
         (error) => error.code === "23514"
       );
     } finally {
-      await cliente.query("ROLLBACK");
+      if (transaccionAbierta) await cliente.query("ROLLBACK");
       cliente.release();
     }
   } finally {
@@ -606,7 +808,7 @@ test("payment migration removes grouped payments and enforces a single appointme
   }
 });
 
-test("recurring-expense migration restores schedules without projected obligation fields", async () => {
+test("final recurring-expense schema stores occurrence links in one relation", async () => {
   const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
   try {
     const scheduledTable = await grupoConexiones.query(
@@ -620,8 +822,12 @@ test("recurring-expense migration restores schedules without projected obligatio
        WHERE table_schema = current_schema() AND table_name = 'otros_gastos'`
     );
     const columnasGasto = new Set(gastos.rows.map((row) => row.column_name));
-    assert.ok(columnasGasto.has("gasto_recurrente_id"));
-    assert.ok(columnasGasto.has("fecha_programada"));
+    assert.equal(columnasGasto.has("gasto_recurrente_id"), false);
+    assert.equal(columnasGasto.has("fecha_programada"), false);
+    const ocurrencias = await grupoConexiones.query(
+      "SELECT to_regclass('gastos_recurrentes_ocurrencias') AS table_name"
+    );
+    assert.ok(ocurrencias.rows[0].table_name);
     assert.equal(columnasGasto.has("obligacion_fecha"), false);
 
     const historial = await grupoConexiones.query(
@@ -815,7 +1021,7 @@ test("standalone schema.sql boots the final schema without rerunning migrations"
       dropSchemaOnClose: true
     });
     const instantanea = await baseDatos.readState();
-    assert.equal(instantanea.state.meta.schemaVersion, 12);
+    assert.equal(instantanea.state.meta.schemaVersion, 13);
     assert.equal(instantanea.state.pacientes.length, 0);
     assert.equal(instantanea.state.servicios.length, 1);
     assert.equal(instantanea.state.apartados.length, 1);
@@ -839,31 +1045,37 @@ test("period settings constraints reject incomplete and invalid custom configura
   try {
     await ejecutarMigrations(grupoConexiones);
     await grupoConexiones.query(
-      `INSERT INTO application_settings
-         (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_mode,
-          period_interval, period_anchor_date, period_custom_start, period_custom_end)
-       VALUES (1, 'PN', '1m', '2026-12-25', 'anclado', 1, '2026-12-10', NULL, NULL)`
+      `INSERT INTO selector_period_configurations
+         (period_option, period_mode, period_interval, period_anchor_date)
+       VALUES ('1m', 'anclado', 1, '2026-12-10')`
     );
     await assert.rejects(
       grupoConexiones.query(
-        "UPDATE application_settings SET period_anchor_date = NULL WHERE id = 1"
+        "UPDATE selector_period_configurations SET period_anchor_date = NULL WHERE period_option = '1m'"
       ),
       (error) => error.code === "23514"
     );
     await assert.rejects(
       grupoConexiones.query(
-        "UPDATE application_settings SET period_interval = 0 WHERE id = 1"
+        "UPDATE selector_period_configurations SET period_interval = 0 WHERE period_option = '1m'"
       ),
       (error) => error.code === "23514"
     );
     await assert.rejects(
       grupoConexiones.query(
-        `UPDATE application_settings
-         SET period_mode = 'rango', period_anchor_date = NULL,
-             period_custom_start = '2027-01-10', period_custom_end = '2026-12-10'
-         WHERE id = 1`
+        `INSERT INTO selector_period_configurations
+           (period_option, period_mode, period_interval, period_custom_start, period_custom_end)
+         VALUES ('7d', 'rango', 1, '2026-12-10', '2026-12-09')`
       ),
       (error) => error.code === "23514"
+    );
+    await assert.rejects(
+      grupoConexiones.query(
+        `INSERT INTO application_settings
+           (id, tipo_empresa, selector_opcion, selector_fecha_referencia)
+         VALUES (1, 'PN', '7d', '2026-12-25')`
+      ),
+      (error) => error.code === "23503"
     );
     await grupoConexiones.query(
       `INSERT INTO selector_period_configurations
@@ -954,7 +1166,7 @@ test("new relational schemas default to the current application state version", 
          AND table_name = 'app_state_meta'
          AND column_name = 'state_schema_version'`
     );
-    assert.equal(columna.rows[0].column_default, "11");
+    assert.equal(columna.rows[0].column_default, "13");
 
     await grupoConexiones.query(
       "UPDATE app_state_meta SET state_schema_version = 6 WHERE id = 1"
@@ -1051,8 +1263,8 @@ test("database constraints reject invalid domains, malformed phones, and unsafe 
     );
     await assert.rejects(
       grupoConexiones.query(
-        `INSERT INTO cobros (id, sort_order, fecha, monto, medio, pagador, nota, es_devolucion)
-         VALUES ('dev_invalid', 0, '2026-12-10', -500, 'Efectivo', 'Cliente', 'Devolución', TRUE)`
+        `INSERT INTO cobros (id, sort_order, fecha, monto, medio, pagador, nota)
+         VALUES ('dev_invalid', 0, '2026-12-10', -500, 'Efectivo', 'Cliente', 'Devolución')`
       ),
       fallaCheck
     );
@@ -1098,15 +1310,22 @@ test("database constraints reject invalid domains, malformed phones, and unsafe 
       await cliente.query("BEGIN");
       await cliente.query(
         `INSERT INTO cobros
-           (id, sort_order, fecha, monto, medio, pagador, nota, es_devolucion)
-         VALUES ('cobro_asignacion_invalida', 1, '2026-12-10', 1000, 'Efectivo', 'Cliente', '', FALSE)`
+           (id, sort_order, fecha, monto, medio, pagador, nota)
+         VALUES ('cobro_asignacion_invalida', 1, '2026-12-10', 1000, 'Efectivo', 'Cliente', '')`
       );
       await cliente.query(
         `INSERT INTO asignaciones_cobro
-           (cobro_id, cita_id, cita_id_snapshot, sort_order, monto)
-         VALUES ('cobro_asignacion_invalida', 'cit_valid', 'cit_valid', 0, 900)`
+           (cobro_id, cita_id, cita_id_snapshot)
+         VALUES ('cobro_asignacion_invalida', 'cit_valid', 'cit_valid')`
       );
-      await assert.rejects(cliente.query("SET CONSTRAINTS ALL IMMEDIATE"), fallaCheck);
+      await assert.rejects(
+        cliente.query(
+          `INSERT INTO asignaciones_cobro
+             (cobro_id, cita_id_snapshot)
+           VALUES ('cobro_asignacion_invalida', 'cit_valid_2')`
+        ),
+        (error) => error.code === "23505"
+      );
     } finally {
       await cliente.query("ROLLBACK");
       cliente.release();
@@ -1195,6 +1414,15 @@ test("the database rejects empty period closures and keeps valid closures on sta
       [periodos[1].id]
     );
     await cliente.query(
+      `INSERT INTO otros_gastos
+         (id, sort_order, periodo_id, categoria_id, frecuencia, fecha_ocurrencia,
+          fecha_pago, estado_pago, valor, nota)
+       VALUES
+         ('gasto_pendiente_periodo_valido', 1, $1, 'categoria_periodo_test', 'Ocasional',
+          '2026-01-20', NULL, 'pendiente', 1000, '')`,
+      [periodo.id]
+    );
+    await cliente.query(
       `INSERT INTO entregas_apartado
          (id, apartado_id, sort_order, fecha, monto, periodo_id, nombre_regla_snapshot)
        VALUES ('aporte_periodo_valido', 'apa_diezmo', 0, '2026-03-15', 1000, $1, 'Diezmo')`,
@@ -1202,9 +1430,35 @@ test("the database rejects empty period closures and keeps valid closures on sta
     );
     await cliente.query("COMMIT");
 
+    await cliente.query(
+      `INSERT INTO pacientes
+         (id, sort_order, nombre, iniciales, telefono, pagador, direccion, nota, activo)
+       VALUES ('pac_citas_cerradas', 1, 'Paciente', 'P', '', 'Paciente', '', '', TRUE)`
+    );
+    await assert.rejects(
+      cliente.query(
+        `INSERT INTO citas
+           (id, sort_order, paciente_id, fecha, inicio, lugar, valor, estado, nota)
+         VALUES ('cita_periodo_cerrado', 1, 'pac_citas_cerradas', '2026-01-15',
+                 '09:00', 'Consultorio', 50000, 'programada', '')`
+      ),
+      (error) =>
+        error.code === "23514" &&
+        error.constraint === "ck_citas_closed_period"
+    );
+    await cliente.query(
+      `INSERT INTO citas
+         (id, sort_order, paciente_id, fecha, inicio, lugar, valor, estado, nota)
+       VALUES ('cita_fuera_periodo_cerrado', 2, 'pac_citas_cerradas', '2026-04-15',
+               '09:00', 'Consultorio', 50000, 'programada', '')`
+    );
+
     const instantanea = await baseDatos.readState();
     const estadoSiguiente = structuredClone(instantanea.state);
     estadoSiguiente.meta.hoyISO = "2026-01-02";
+    estadoSiguiente.otrosGastos.find(
+      (gasto) => gasto.id === "gasto_pendiente_periodo_valido"
+    ).fechaPago = null;
     await baseDatos.writeState(estadoSiguiente, {
       expectedRevision: instantanea.revision
     });

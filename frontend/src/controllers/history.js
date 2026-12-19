@@ -34,9 +34,20 @@ export function crearHistorialControlador({
     );
     const periodosCerrados = (estado.periodosFinancieros || [])
       .filter((periodo) => periodo.estado === "cerrado");
+    const nombresFuentesIngresos = new Map(
+      (estado.fuentesIngresos || []).map((fuente) => [fuente.id, fuente.nombre])
+    );
     const periodos = periodosCerrados
       .sort((primero, segundo) => segundo.inicio.localeCompare(primero.inicio))
       .map((periodo) => {
+        const entregaPerteneceAlPeriodo = (entrega) => {
+          if (entrega.periodoId) return entrega.periodoId === periodo.id;
+          const coincidencias = periodosCerrados.filter(
+            (periodoCerrado) =>
+              entrega.fecha >= periodoCerrado.inicio && entrega.fecha <= periodoCerrado.fin
+          );
+          return coincidencias.length === 1 && coincidencias[0].id === periodo.id;
+        };
         const cobros = (estado.cobros || [])
           .filter((pago) => pago.periodoId === periodo.id)
           .sort((primero, segundo) => segundo.fecha.localeCompare(primero.fecha));
@@ -62,20 +73,13 @@ export function crearHistorialControlador({
           .filter((deduccion) => deduccion.inicio >= periodo.inicio && deduccion.fin <= periodo.fin)
           .reduce((suma, deduccion) => suma + Number(deduccion.monto || 0), 0);
         const diezmoEntregado = (diezmo?.entregas || [])
-          .filter((entrega) => entrega.fecha >= periodo.inicio && entrega.fecha <= periodo.fin)
+          .filter(entregaPerteneceAlPeriodo)
           .reduce((suma, entrega) => suma + Number(entrega.monto || 0), 0);
         const diezmoPendiente = Math.max(0, diezmoCalculado - diezmoEntregado);
         const aportesReglas = (estado.apartados || [])
           .filter((apartado) => apartado.id !== diezmo?.id)
           .flatMap((apartado) => (apartado.entregas || [])
-            .filter((entrega) => {
-              if (entrega.periodoId) return entrega.periodoId === periodo.id;
-              const coincidencias = periodosCerrados.filter(
-                (periodoCerrado) =>
-                  entrega.fecha >= periodoCerrado.inicio && entrega.fecha <= periodoCerrado.fin
-              );
-              return coincidencias.length === 1 && coincidencias[0].id === periodo.id;
-            })
+            .filter(entregaPerteneceAlPeriodo)
             .map((entrega) => ({
               id: entrega.id,
               dateISO: entrega.fecha,
@@ -125,8 +129,15 @@ export function crearHistorialControlador({
             sortDate: pago.fecha,
             dateISO: pago.fecha,
             date: formatearFechaCorto(pago.fecha),
-            title: pago.esDevolucion ? "Devolución" : "Ingreso",
-            detail: [pago.pagador, pago.medio, pago.nota].filter(Boolean).join(" · "),
+            title: pago.esDevolucion
+              ? "Devolución"
+              : pago.origen === "manual" ? "Ingreso manual" : "Ingreso",
+            detail: [
+              pago.origen === "manual" ? pago.concepto : pago.pagador,
+              nombresFuentesIngresos.get(pago.fuenteIngresoId),
+              pago.medio,
+              pago.nota
+            ].filter(Boolean).join(" · "),
             amount: formatearCOP(pago.monto),
             amountNumber: Number(pago.monto || 0),
             type: "Ingreso",

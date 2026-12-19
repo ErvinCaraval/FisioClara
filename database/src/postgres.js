@@ -9,6 +9,26 @@ import { isoFecha } from "./state/mapping.js";
 import { leerEstadoInstantanea } from "./state/read.js";
 import { escribirEstadoInternal } from "./state/write.js";
 
+function normalizarValorInmutable(valor) {
+  if (valor === null || valor === undefined) return undefined;
+  if (Array.isArray(valor)) return valor.map(normalizarValorInmutable);
+  if (typeof valor === "object") {
+    return Object.fromEntries(
+      Object.entries(valor)
+        .filter(([, contenido]) => contenido !== null && contenido !== undefined)
+        .map(([clave, contenido]) => [clave, normalizarValorInmutable(contenido)])
+    );
+  }
+  return valor;
+}
+
+function sonValoresInmutablesIguales(anterior, siguiente) {
+  return isDeepStrictEqual(
+    normalizarValorInmutable(anterior),
+    normalizarValorInmutable(siguiente)
+  );
+}
+
 export { construirLimpioEstado, construirLimpioEstado as buildCleanState, obtenerHoyISO, obtenerHoyISO as getTodayISO } from "./state/defaults.js";
 
 const { Pool } = pg;
@@ -79,7 +99,7 @@ function verificarCierresPeriodosInmutables(
       const periodoValido = permitirDesvincular
         ? !entregaSiguiente?.periodoId
         : entregaSiguiente?.periodoId === periodoId;
-      if (!entregaSiguiente || !periodoValido || !isDeepStrictEqual(datosAnteriores, datosSiguientes)) {
+      if (!entregaSiguiente || !periodoValido || !sonValoresInmutablesIguales(datosAnteriores, datosSiguientes)) {
         const error = new Error(
           permitirDesvincular
             ? "Al eliminar un período, sus aportes asociados deben conservarse y desvincularse."
@@ -96,7 +116,7 @@ function verificarCierresPeriodosInmutables(
       if (
         !entregaAnterior ||
         entregaAnterior.periodoId !== periodoId ||
-        !isDeepStrictEqual(entregaAnterior, entrega)
+        !sonValoresInmutablesIguales(entregaAnterior, entrega)
       ) {
         const error = new Error("No se pueden agregar ni reasignar aportes a un período cerrado.");
         error.statusCode = 409;
@@ -118,7 +138,7 @@ function verificarCierresPeriodosInmutables(
       verificarEntregasPeriodo(periodoId, true);
       continue;
     }
-    if (!isDeepStrictEqual(periodo, periodoSiguiente)) {
+    if (!sonValoresInmutablesIguales(periodo, periodoSiguiente)) {
       const error = new Error("Un período cerrado no se puede modificar ni eliminar.");
       error.statusCode = 409;
       throw error;
@@ -132,7 +152,7 @@ function verificarCierresPeriodosInmutables(
       if (periodosEliminables.has(periodoId) && !periodosSiguientes.has(periodoId)) continue;
       for (const movimiento of estadoAnterior[clave] || []) {
         if (movimiento.periodoId !== periodoId) continue;
-        if (!isDeepStrictEqual(movimiento, siguientes.get(movimiento.id))) {
+        if (!sonValoresInmutablesIguales(movimiento, siguientes.get(movimiento.id))) {
           const error = new Error("Un movimiento perteneciente a un período cerrado no se puede modificar ni eliminar.");
           error.statusCode = 409;
           throw error;
@@ -140,7 +160,7 @@ function verificarCierresPeriodosInmutables(
       }
       for (const movimiento of estadoSiguiente[clave] || []) {
         if (movimiento.periodoId !== periodoId) continue;
-        if (!isDeepStrictEqual(movimiento, anteriores.get(movimiento.id))) {
+        if (!sonValoresInmutablesIguales(movimiento, anteriores.get(movimiento.id))) {
           const error = new Error("No se pueden agregar ni reasignar movimientos a un período cerrado.");
           error.statusCode = 409;
           throw error;
@@ -392,7 +412,7 @@ export async function crearBaseDatos(baseDatosUrl, {
 
       if (idsPeriodos.length) {
         const cobros = await cliente.query(
-          `SELECT id, periodo_id, fecha, monto, medio, pagador, nota, es_devolucion
+          `SELECT id, periodo_id, fecha, monto, medio, pagador, nota
            FROM cobros
            WHERE periodo_id = ANY($1::text[])
            ORDER BY sort_order`,
@@ -493,7 +513,7 @@ export async function crearBaseDatos(baseDatosUrl, {
           medio: pago.medio,
           pagador: pago.pagador,
           nota: pago.nota,
-          esDevolucion: pago.es_devolucion
+          esDevolucion: Number(pago.monto) < 0
         }));
         estado.otrosGastos = gastos.rows.map((gasto) => ({
           id: gasto.id,

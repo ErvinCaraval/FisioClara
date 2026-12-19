@@ -173,6 +173,38 @@ test("financial history renders closed periods with assigned movements", () => {
   assert.match(container.innerHTML, /5 mar 2027/);
 });
 
+test("financial history identifies manual incomes by concept and dynamic source", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador({ readOnly: true });
+  history.render(container, {
+    periodosFinancieros: [{
+      id: "period_2026-01-01_2026-01-31",
+      opcion: "1m",
+      etiqueta: "Enero 2026",
+      inicio: "2026-01-01",
+      fin: "2026-01-31",
+      estado: "cerrado"
+    }],
+    fuentesIngresos: [{
+      id: "source_freelance",
+      nombre: "Trabajo independiente"
+    }],
+    cobros: [{
+      id: "manual_1",
+      origen: "manual",
+      fuenteIngresoId: "source_freelance",
+      concepto: "Consultoría",
+      periodoId: "period_2026-01-01_2026-01-31",
+      fecha: "2026-01-15",
+      monto: 45000
+    }],
+    otrosGastos: []
+  });
+
+  assert.match(container.innerHTML, /Ingreso manual/);
+  assert.match(container.innerHTML, /Consultoría · Trabajo independiente/);
+});
+
 test("admin financial history reuses the period view without mutable controls", () => {
   const container = { innerHTML: "" };
   const history = crearHistorialControlador({ store: {}, readOnly: true });
@@ -262,6 +294,45 @@ test("financial history attributes automatic-rule contributions to their closed 
   assert.match(container.innerHTML, /Saldo después del diezmo \$135\.000/);
   assert.match(container.innerHTML, /Disponible después del diezmo y ahorro aportado \$108\.000/);
   assert.match(container.innerHTML, /Ver 2 movimientos/);
+});
+
+test("financial history attributes tithe deliveries to their assigned closed period", () => {
+  const container = { innerHTML: "" };
+  const history = crearHistorialControlador();
+  history.render(container, {
+    periodosFinancieros: [{
+      id: "period_first",
+      opcion: "1m",
+      etiqueta: "Primer período",
+      inicio: "2025-01-01",
+      fin: "2025-01-15",
+      estado: "cerrado",
+      cerradoEn: "2025-01-16T00:00:00.000Z"
+    }, {
+      id: "period_second",
+      opcion: "1m",
+      etiqueta: "Segundo período",
+      inicio: "2025-01-10",
+      fin: "2025-01-20",
+      estado: "cerrado",
+      cerradoEn: "2025-01-21T00:00:00.000Z"
+    }],
+    cobros: [],
+    otrosGastos: [],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      deducciones: [],
+      entregas: [
+        { id: "tithe_first", fecha: "2025-01-12", monto: 10000, periodoId: "period_first" },
+        { id: "tithe_second", fecha: "2025-01-12", monto: 20000, periodoId: "period_second" }
+      ]
+    }]
+  });
+
+  assert.match(container.innerHTML, /entregado: <strong class="num">\$10\.000<\/strong>/);
+  assert.match(container.innerHTML, /entregado: <strong class="num">\$20\.000<\/strong>/);
+  assert.doesNotMatch(container.innerHTML, /entregado: <strong class="num">\$30\.000<\/strong>/);
 });
 
 test("financial history confirms and delegates selected-period deletion to the store", async () => {
@@ -615,6 +686,120 @@ test("money presenter shows ordinary expense entries without the removed transpo
   assert.match(html, /Alimentación/);
 });
 
+test("money view separates real expenses from a frequency-filtered pending forecast", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-05" },
+    config: {
+      selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-05" },
+      periodicidades: {}
+    },
+    citas: [],
+    cobros: [],
+    otrosGastos: [
+      {
+        id: "paid-daily",
+        frecuencia: "Diario",
+        categoria: "Alimentación",
+        fecha: "2026-12-04",
+        fechaOcurrencia: "2026-12-04",
+        fechaPago: "2026-12-04",
+        estadoPago: "pagado",
+        valor: 10000
+      },
+      {
+        id: "pending-daily",
+        frecuencia: "Diario",
+        categoria: "Alimentación",
+        fecha: "2026-12-20",
+        fechaOcurrencia: "2026-12-20",
+        estadoPago: "pendiente",
+        valor: 232500
+      },
+      {
+        id: "pending-monthly",
+        frecuencia: "Mensual",
+        categoria: "Internet",
+        fecha: "2026-12-10",
+        fechaOcurrencia: "2026-12-10",
+        estadoPago: "pendiente",
+        valor: 20000
+      }
+    ],
+    categoriasGastos: [
+      { id: "food", nombre: "Alimentación", frecuencia: "Diario", tipo: "Personal" },
+      { id: "internet", nombre: "Internet", frecuencia: "Mensual", tipo: "Trabajo" }
+    ],
+    apartados: []
+  };
+  const modelo = crearMoneyModelo(estado, {
+    tab: "gastos",
+    periodSource: "global",
+    expenseFrequency: "Diario",
+    serverMetrics: {
+      totalGastos: 10000,
+      totalGastosPendientes: 252500,
+      totalGastosTrabajo: 0,
+      totalGastosPersonales: 10000,
+      totalGastosSinClasificar: 0,
+      gastosPorFrecuencia: { Diario: 10000 },
+      gastosPorCategoria: { Alimentación: 10000 },
+      gastosPorCategoriaYFrecuencia: { Diario: { Alimentación: 10000 } },
+      gastosPorTipoYFrecuencia: {
+        Diario: { Trabajo: 0, Personal: 10000, "Sin clasificar": 0 }
+      }
+    }
+  });
+  const html = representarMoneyVista(modelo);
+
+  assert.equal(modelo.total, 10000);
+  assert.equal(modelo.pendingExpenses, "$232.500");
+  assert.equal(modelo.projectedExpenseTotal, "$242.500");
+  assert.match(html, /Subtotal por frecuencia · Diario/);
+  assert.match(html, /Pendiente de pago/);
+  assert.match(html, /Total previsto \(real \+ pendiente\)/);
+  assert.match(html, /\$242\.500/);
+  assert.doesNotMatch(html, /\$262\.500/);
+  assert.match(html, /ni marca esos gastos como pagados/);
+  assert.match(html, /data-mark-otro-gasto-paid="pending-daily"[^>]*>Marcar pagado/);
+  assert.doesNotMatch(html, /data-mark-otro-gasto-paid="pending-monthly"/);
+  assert.match(html, /badge badge-green">Pagado/);
+});
+
+test("expense actions explain when no category exists or the selected period is closed", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+  const renderExpenses = () => representarMoneyVista(crearMoneyModelo(estado, {
+    tab: "gastos",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  }));
+
+  let html = renderExpenses();
+  assert.match(html, /id="btnAddOtroGasto" disabled/);
+  assert.match(html, /Primero crea una categoría en «Categorías»/);
+
+  estado.categoriasGastos.push({
+    id: "food",
+    nombre: "Alimentación",
+    frecuencia: "Diario",
+    tipo: "Personal"
+  });
+  html = renderExpenses();
+  assert.match(html, /id="btnAddOtroGasto" >\+ Registrar gasto/);
+
+  const modelo = crearMoneyModelo(estado, {
+    tab: "gastos",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  });
+  estado.periodosFinancieros.push({
+    id: modelo.periodContext.id,
+    estado: "cerrado"
+  });
+  html = renderExpenses();
+  assert.match(html, /id="btnAddOtroGasto" disabled/);
+  assert.match(html, /El período está cerrado\. Selecciona un período abierto/);
+});
+
 test("money projections let users choose training history and disclose model confidence", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-05");
   estado.periodosFinancieros = [
@@ -629,12 +814,15 @@ test("money projections let users choose training history and disclose model con
     projectionPeriodCount: 2,
     projectionHorizon: 1,
     projectionData: {
-      model: "regresion_lineal_v1",
+      model: "tendencia_financiera_robusta_v2",
+      modelDescription: "Tendencia robusta amortiguada",
+      confidenceExplanation: "Validación histórica orientativa.",
       availablePeriodCount: 3,
       trainingPeriodCount: 2,
       horizon: 1,
       targetPeriodDays: 30,
       confidence: "Baja",
+      attendance: { attendanceRate: 0.8, collectionRate: 0.9, sampleSize: 10 },
       historical: [{
         id: "period-1",
         start: "2026-10-01",
@@ -650,9 +838,71 @@ test("money projections let users choose training history and disclose model con
         ingresos: 120000,
         gastos: 50000,
         balance: 70000,
+        escenarios: {
+          prudente: {
+            grossIncome: 100000,
+            refunds: 0,
+            income: 100000,
+            expenses: 60000,
+            operatingBalance: 40000,
+            tithe: 4000,
+            savings: 5000,
+            disposableBalance: 31000,
+            expensesByCategory: []
+          },
+          base: {
+            grossIncome: 125000,
+            refunds: 5000,
+            income: 120000,
+            expenses: 50000,
+            operatingBalance: 70000,
+            tithe: 7000,
+            savings: 6300,
+            disposableBalance: 56700,
+            savingsAllocations: [{
+              name: "Reserva",
+              destination: "Cuenta",
+              frequency: "Mensual",
+              amount: 6300
+            }],
+            expensesByCategory: [{
+              category: "<script>",
+              amount: 50000,
+              type: "Trabajo",
+              frequency: "Ocasional"
+            }]
+          },
+          favorable: {
+            grossIncome: 140000,
+            refunds: 0,
+            income: 140000,
+            expenses: 40000,
+            operatingBalance: 100000,
+            tithe: 10000,
+            savings: 9000,
+            disposableBalance: 81000,
+            expensesByCategory: []
+          }
+        },
+        compromisos: {
+          recurrentes: [{ name: "Renta", date: "2026-12-10", amount: 20000 }],
+          pendientes: [],
+          citas: [{
+            id: "appointment-1",
+            date: "2026-12-15",
+            start: "09:30",
+            personName: "Ana Pérez",
+            serviceSummary: "Terapia",
+            status: "confirmada",
+            expectedCollection: 50000,
+            outstanding: 60000
+          }]
+        },
+        pipelineCitas: { count: 1, expectedCollection: 60000 },
         ranges: {
           ingresos: { minimo: 100000, maximo: 140000 },
-          gastos: { minimo: 40000, maximo: 60000 }
+          gastos: { minimo: 40000, maximo: 60000 },
+          balance: { minimo: 40000, maximo: 100000 }
         }
       }],
       recommendations: [{
@@ -666,10 +916,24 @@ test("money projections let users choose training history and disclose model con
 
   assert.match(html, /data-din-tab="proyecciones"/);
   assert.match(html, /id="moneyProjectionPeriods" type="range" min="1" max="3" value="2"/);
-  assert.match(html, /Confianza Baja/);
-  assert.match(html, /Regresión lineal supervisada/);
+  assert.match(html, /Confiabilidad Baja/);
+  assert.match(html, /Pronóstico financiero robusto/);
+  assert.match(html, /Tendencia robusta amortiguada/);
+  assert.match(html, /Validación histórica orientativa/);
   assert.match(html, /\$120\.000/);
   assert.match(html, /La muestra es pequeña/);
+  assert.match(html, /Escenarios de saldo operativo/);
+  assert.match(html, /Saldo libre tras diezmo y apartados/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /Saldo operativo histórico y tres escenarios futuros/);
+  assert.match(html, /cobro potencial estimado/);
+  assert.match(html, /Renta/);
+  assert.match(html, /Reserva.*Cuenta/);
+  assert.match(html, /80% de asistencia y 90% de cobro/);
+  assert.match(html, /Citas incluidas en este período/);
+  assert.match(html, /Ana Pérez · Terapia/);
+  assert.match(html, /Potencial de cobro · saldo \$60\.000/);
   assert.match(html, /no se envían a servicios externos/);
   assert.match(html, /class="money-period-controls period-controls-panel projection-period-controls"/);
   assert.equal([...html.matchAll(/data-close-financial-period/g)].length, 1);
@@ -1063,6 +1327,122 @@ test("income view shows individual appointment payments without the removed grou
   assert.match(html, /Cita cobrada/);
 });
 
+test("income view filters by origin and keeps the source breakdown", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-05" },
+    config: {
+      selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-05" },
+      periodicidades: {}
+    },
+    fuentesIngresos: [{
+      id: "source_independent",
+      nombre: "Trabajo independiente",
+      descripcion: "",
+      color: "#14b8a6",
+      activa: true,
+      creadoEn: "2026-12-01T10:00:00.000Z"
+    }],
+    citas: [],
+    cobros: [
+      {
+        id: "appointment-payment",
+        citaId: "appointment-1",
+        fecha: "2026-12-03",
+        monto: 50000,
+        medio: "Efectivo",
+        pagador: "Laura",
+        nota: "Sesión"
+      },
+      {
+        id: "manual-payment",
+        citaId: null,
+        origen: "manual",
+        fuenteIngresoId: "source_independent",
+        concepto: "Asesoría",
+        periodoId: "period_2026-12-01_2026-12-31",
+        fecha: "2026-12-04",
+        monto: 30000,
+        medio: "Transferencia",
+        pagador: "Cliente externo",
+        nota: ""
+      }
+    ],
+    otrosGastos: [],
+    categoriasGastos: [],
+    apartados: []
+  };
+  const serverMetrics = {
+    ingresos: 80000,
+    ingresosPorMedio: [
+      { method: "Efectivo", total: 50000, count: 1 },
+      { method: "Transferencia", total: 30000, count: 1 }
+    ],
+    pendienteCobro: 0,
+    citasPendientesCobro: [],
+    cobrosCount: 2
+  };
+  const modeloCompleto = crearMoneyModelo(estado, {
+    tab: "ingresos",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    serverMetrics
+  });
+  const htmlCompleto = representarMoneyVista(modeloCompleto);
+  assert.equal(modeloCompleto.incomeTotal, 80000);
+  assert.deepEqual(modeloCompleto.incomeFilterOptions.map((opcion) => opcion.id), [
+    "all",
+    "manual",
+    "appointments"
+  ]);
+  assert.match(htmlCompleto, /Registrar ingreso/);
+  assert.match(htmlCompleto, /Trabajo independiente/);
+  assert.match(htmlCompleto, /Asesoría/);
+  assert.match(htmlCompleto, /Manual/);
+
+  const modeloLegado = crearMoneyModelo(estado, {
+    tab: "ingresos",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    incomeFilter: "source:source_independent",
+    serverMetrics
+  });
+  assert.equal(modeloLegado.incomeFilter, "all");
+  assert.equal(modeloLegado.incomeTotal, 80000);
+  assert.deepEqual(modeloLegado.cobros.map((pago) => pago.id), [
+    "manual-payment",
+    "appointment-payment"
+  ]);
+
+  const modeloManuales = crearMoneyModelo(estado, {
+    tab: "ingresos",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    incomeFilter: "manual",
+    serverMetrics
+  });
+  assert.equal(modeloManuales.incomeTotal, 30000);
+  assert.deepEqual(modeloManuales.incomeOrigins, [
+    { label: "Citas", total: 0 },
+    { label: "Manuales", total: 30000 }
+  ]);
+  assert.deepEqual(modeloManuales.incomeSourceBreakdown, [{
+    id: "source_independent",
+    label: "Trabajo independiente",
+    color: "#14b8a6",
+    total: 30000
+  }]);
+
+  const modeloCitas = crearMoneyModelo(estado, {
+    tab: "ingresos",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    incomeFilter: "appointments",
+    serverMetrics
+  });
+  assert.equal(modeloCitas.incomeTotal, 50000);
+  assert.deepEqual(modeloCitas.cobros.map((pago) => pago.id), ["appointment-payment"]);
+});
+
 test("empty money summary explains how its comparison will populate", () => {
   const estado = {
     meta: { hoyISO: "2026-12-05" },
@@ -1162,13 +1542,21 @@ test("all external modal templates parse cleanly without unresolved tags", async
 
 test("expense calculator template includes scientific keys and formula variables", () => {
   const html = representarPlantilla("modal-expense-register-category", {
-    frequency: "Ocasional",
-    defaultDate: "2026-12-17",
+    frequencies: [{ name: "Ocasional", selected: true }],
+    defaultStart: "2026-12-17",
+    defaultEnd: "2026-12-17",
+    defaultPaymentDate: "2026-12-17",
+    minDate: "2026-12-01",
+    maxDate: "2026-12-31",
     periodLabel: "Diciembre",
-    isDaily: false,
-    maxDays: 31
   });
 
+  assert.match(html, /id="registroGastoDesde"/);
+  assert.match(html, /id="registroGastoHasta"/);
+  assert.match(html, /id="registroGastoEstadoPago"/);
+  assert.match(html, /id="registroGastoFechaPago"/);
+  assert.match(html, /Monto por gasto/);
+  assert.doesNotMatch(html, /<details class="expense-formula-editor" open>/);
   assert.match(html, /id="expenseFormulaKeypad"/);
   assert.match(html, /data-formula-insert="raiz\(\)"/);
   assert.match(html, /data-formula-insert="\^"/);
@@ -1280,13 +1668,15 @@ test("agenda updates filtered appointments and period summary when switching Dia
   };
 
   const diarioHtml = representarAgendaVista(crearAgendaModelo(estado, { tab: "citas", viewMode: "1d", selectedDate: "2026-12-05" }));
-  assert.match(diarioHtml, /1 cita · Diario \(5 dic 2026\)/);
+  assert.match(diarioHtml, /1 cita en este período · Diario \(5 dic 2026\)/);
+  assert.match(diarioHtml, /class="agenda-tab-count">3<\/span>/);
+  assert.match(diarioHtml, /La pestaña «Citas» muestra el total de citas de todos los períodos; esta lista solo incluye el período seleccionado\./);
 
   const semanalHtml = representarAgendaVista(crearAgendaModelo(estado, { tab: "citas", viewMode: "7d", selectedDate: "2026-12-05" }));
-  assert.match(semanalHtml, /2 citas · Semanal \(30 nov al 6 dic 2026\)/);
+  assert.match(semanalHtml, /2 citas en este período · Semanal \(30 nov al 6 dic 2026\)/);
 
   const mensualHtml = representarAgendaVista(crearAgendaModelo(estado, { tab: "citas", viewMode: "1m", selectedDate: "2026-12-05" }));
-  assert.match(mensualHtml, /3 citas · Mensual \(1 al 31 dic 2026\)/);
+  assert.match(mensualHtml, /3 citas en este período · Mensual \(1 al 31 dic 2026\)/);
 });
 
 test("agenda status filter buttons render the selected appointment subset", () => {
@@ -1298,13 +1688,17 @@ test("agenda status filter buttons render the selected appointment subset", () =
       { id: "pac_ana", nombre: "Ana Belén", servicioIds: ["srv_1"] },
       { id: "pac_bruno", nombre: "Bruno Rojas", servicioIds: ["srv_1"] },
       { id: "pac_carla", nombre: "Carla Méndez", servicioIds: ["srv_1"] },
-      { id: "pac_diego", nombre: "Diego Paredes", servicioIds: ["srv_1"] }
+      { id: "pac_diego", nombre: "Diego Paredes", servicioIds: ["srv_1"] },
+      { id: "pac_elena", nombre: "Elena Suárez", servicioIds: ["srv_1"] },
+      { id: "pac_fabian", nombre: "Fabián Torres", servicioIds: ["srv_1"] }
     ],
     citas: [
       { id: "c_ana", pacienteId: "pac_ana", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "09:00", fin: "10:00", valor: 80000, estado: "programada" },
       { id: "c_bruno", pacienteId: "pac_bruno", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "10:00", fin: "11:00", valor: 80000, estado: "confirmada" },
       { id: "c_carla", pacienteId: "pac_carla", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "11:00", fin: "12:00", valor: 80000, estado: "realizada" },
-      { id: "c_diego", pacienteId: "pac_diego", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "12:00", fin: "13:00", valor: 80000, estado: "realizada" }
+      { id: "c_diego", pacienteId: "pac_diego", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "12:00", fin: "13:00", valor: 80000, estado: "realizada" },
+      { id: "c_elena", pacienteId: "pac_elena", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "13:00", fin: "14:00", valor: 80000, estado: "cancelada" },
+      { id: "c_fabian", pacienteId: "pac_fabian", servicioIds: ["srv_1"], fecha: "2026-12-10", inicio: "14:00", fin: "15:00", valor: 80000, estado: "no_asistio" }
     ],
     cobros: [{ id: "p_diego", citaId: "c_diego", fecha: "2026-12-10", monto: 80000 }]
   };
@@ -1336,6 +1730,8 @@ test("agenda status filter buttons render the selected appointment subset", () =
   });
   controlador.render(container, estado);
   assert.doesNotMatch(container.html, /btnAgendaCobroAgrupado|Cobrar varias citas/);
+  assert.match(container.html, />Todos</);
+  assert.match(container.html, />Realizados</);
 
   const comprobarFiltro = (id, incluidos, excluidos) => {
     container.buttons.find((button) => button.getAttribute("data-agenda-status-filter") === id).click();
@@ -1344,10 +1740,10 @@ test("agenda status filter buttons render the selected appointment subset", () =
     assert.match(container.html, new RegExp(`aria-selected="true" class="pill-tab active" data-agenda-status-filter="${id}"`));
   };
 
-  comprobarFiltro("pendientes", ["Ana Belén", "Bruno Rojas"], ["Carla Méndez", "Diego Paredes"]);
-  comprobarFiltro("realizadas", ["Carla Méndez", "Diego Paredes"], ["Ana Belén", "Bruno Rojas"]);
-  comprobarFiltro("por_cobrar", ["Carla Méndez"], ["Ana Belén", "Bruno Rojas", "Diego Paredes"]);
-  comprobarFiltro("todas", ["Ana Belén", "Bruno Rojas", "Carla Méndez", "Diego Paredes"], []);
+  comprobarFiltro("pendientes", ["Ana Belén", "Bruno Rojas"], ["Carla Méndez", "Diego Paredes", "Elena Suárez", "Fabián Torres"]);
+  comprobarFiltro("realizadas", ["Carla Méndez", "Diego Paredes"], ["Ana Belén", "Bruno Rojas", "Elena Suárez", "Fabián Torres"]);
+  comprobarFiltro("por_cobrar", ["Carla Méndez"], ["Ana Belén", "Bruno Rojas", "Diego Paredes", "Elena Suárez", "Fabián Torres"]);
+  comprobarFiltro("todas", ["Ana Belén", "Bruno Rojas", "Carla Méndez", "Diego Paredes", "Elena Suárez", "Fabián Torres"], []);
 
   const estadoSinPendientes = structuredClone(estado);
   estadoSinPendientes.cobros.push({ id: "p_carla", citaId: "c_carla", fecha: "2026-12-10", monto: 80000 });

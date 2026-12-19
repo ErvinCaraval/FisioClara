@@ -47,12 +47,33 @@ function crearRangoResolver(estado, periodoOrigen) {
   };
 }
 
-function crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas) {
+function crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas, filtroIngreso = "all") {
+  const filtroIngresoActual = ["all", "manual", "appointments"].includes(filtroIngreso)
+    ? filtroIngreso
+    : "all";
   const informacion = obtenerActivoRango("ingresos");
   const contextoPeriodo = crearContextoPeriodo(informacion.config, informacion.range);
-  const cobros = (estado.cobros || [])
+  const fuentes = estado.fuentesIngresos || [];
+  const fuentesPorId = new Map(fuentes.map((fuente) => [fuente.id, fuente]));
+  const todosCobros = (estado.cobros || [])
     .filter((pago) => movimientoPerteneceAlPeriodo(pago, contextoPeriodo, pago.fecha))
+    .map((pago) => {
+      const fuente = fuentesPorId.get(pago.fuenteIngresoId);
+      return {
+        ...pago,
+        sourceName: fuente?.nombre || "",
+        sourceColor: fuente?.color || "",
+        sourceInactive: Boolean(fuente && !fuente.activa),
+        isAppointmentPayment: Boolean(pago.citaId || pago.origen === "cita"),
+        isManualPayment: !pago.citaId && pago.origen !== "cita"
+      };
+    })
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const cobros = todosCobros.filter((pago) => {
+    if (filtroIngresoActual === "appointments") return pago.isAppointmentPayment;
+    if (filtroIngresoActual === "manual") return pago.isManualPayment;
+    return true;
+  });
 
   const metricas = servidorMetricas || {
     ingresos: 0,
@@ -62,6 +83,45 @@ function crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas) {
     cobrosCount: 0,
     activeFrequency: null
   };
+  const totalCobrosFiltrado = cobros.reduce((suma, pago) => suma + Number(pago.monto || 0), 0);
+  const metodosFiltrados = filtroIngresoActual === "all" && servidorMetricas
+    ? metricas.ingresosPorMedio
+    : [...cobros.reduce((grupos, pago) => {
+        const metodo = pago.medio || "Sin medio";
+        const grupo = grupos.get(metodo) || { method: metodo, total: 0, count: 0 };
+        grupo.total += Number(pago.monto || 0);
+        grupo.count += 1;
+        grupos.set(metodo, grupo);
+        return grupos;
+      }, new Map()).values()];
+  const resumenOrigenes = [
+    {
+      label: "Citas",
+      total: cobros.filter((pago) => pago.isAppointmentPayment).reduce((suma, pago) => suma + Number(pago.monto || 0), 0)
+    },
+    {
+      label: "Manuales",
+      total: cobros.filter((pago) => pago.isManualPayment).reduce((suma, pago) => suma + Number(pago.monto || 0), 0)
+    }
+  ];
+  const desgloseFuentes = [...cobros.reduce((grupos, pago) => {
+    const fuenteId = pago.fuenteIngresoId || "__sin_fuente__";
+    if (fuenteId === "__sin_fuente__" && !pago.isManualPayment) return grupos;
+    const grupo = grupos.get(fuenteId) || {
+      id: pago.fuenteIngresoId,
+      label: pago.sourceName || "Sin fuente",
+      color: pago.sourceColor || "#94a3b8",
+      total: 0
+    };
+    grupo.total += Number(pago.monto || 0);
+    grupos.set(fuenteId, grupo);
+    return grupos;
+  }, new Map()).values()];
+  const opcionesFiltroIngreso = [
+    { id: "all", label: "Todos los ingresos" },
+    { id: "manual", label: "Ingresos manuales" },
+    { id: "appointments", label: "Citas" }
+  ];
   const citasPendientes = [...metricas.citasPendientesCobro]
     .sort((a, b) => (a.fecha + a.inicio).localeCompare(b.fecha + b.inicio))
     .map((cita) => {
@@ -84,6 +144,14 @@ function crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas) {
     info: informacion,
     periodContext: contextoPeriodo,
     cobros,
+    incomeFilter: filtroIngresoActual,
+    incomeFilterOptions: opcionesFiltroIngreso,
+    incomeTotal: servidorMetricas
+      ? filtroIngresoActual === "all" ? metricas.ingresos : totalCobrosFiltrado
+      : 0,
+    incomeMethods: metodosFiltrados,
+    incomeOrigins: resumenOrigenes,
+    incomeSourceBreakdown: desgloseFuentes,
     metrics: metricas,
     citasPendientes
   };
@@ -125,6 +193,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
     Anual: "año(s)"
   };
   const programaciones = (estado.gastosRecurrentes || [])
+    .filter((programacion) => !programacion.periodoId || programacion.periodoId === contextoPeriodo.id)
     .map((programacion) => ({
       id: programacion.id,
       name: programacion.nombre,
@@ -147,6 +216,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   const periodoFrecuencia = PERIODO_FRECUENCIA_POR_OPCION[configuracion.opcion] || null;
+  const tieneCategoriasGasto = (estado.categoriasGastos || []).length > 0;
   const periodoMatchedMetricas = servidorMetricas || {
     totalGastos: 0,
     gastosPorFrecuencia: {},
@@ -154,7 +224,11 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
     gastosPorTipoYFrecuencia: {},
     totalGastosPendientes: 0
   };
-  const gastosPendientes = periodoMatchedMetricas.totalGastosPendientes || 0;
+  const gastosPendientes = servidorMetricas
+    ? otroGastos
+      .filter((gasto) => gasto.estadoPago === "pendiente")
+      .reduce((suma, gasto) => suma + Math.round(Number(gasto.valor) || 0), 0)
+    : 0;
   const frecuenciaTotals = periodoMatchedMetricas.gastosPorFrecuencia || {};
   const categoriaTotals = periodoMatchedMetricas.gastosPorCategoriaYFrecuencia || {};
   const tipoTotals = frecuencia === "Todos"
@@ -166,6 +240,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
   const total = frecuencia === "Todos"
     ? periodoMatchedMetricas.totalGastos || 0
     : frecuenciaTotals[frecuencia] || 0;
+  const totalPrevisto = total + gastosPendientes;
   return {
     tab: "gastos",
     config: configuracion,
@@ -175,6 +250,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
     scope: configuracion.opcion,
     periodFrequency: periodoFrecuencia,
     periodMatchedTotal: periodoMatchedMetricas.totalGastos,
+    hasExpenseCategories: tieneCategoriasGasto,
     frequency: frecuencia,
     frequencyOptions: ["Todos", ...GASTO_FREQUENCIES],
     total,
@@ -191,7 +267,8 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
         ? `No hay gastos registrados en ${rango.label}.`
         : `No hay gastos de frecuencia ${frecuencia.toLowerCase()} en ${rango.label}.`,
     hasPendingExpenses: gastosPendientes > 0,
-    pendingExpenses: formatearCOP(gastosPendientes)
+    pendingExpenses: formatearCOP(gastosPendientes),
+    projectedExpenseTotal: formatearCOP(totalPrevisto)
   };
 }
 
@@ -361,7 +438,8 @@ export function crearMoneyModelo(estado, {
   projectionPeriodCount: cantidadPeriodos = 0,
   projectionHorizon: horizonte = 3,
   projectionLoading: proyeccionCargando = false,
-  projectionError: proyeccionError = null
+  projectionError: proyeccionError = null,
+  incomeFilter: filtroIngreso = "all"
 }) {
   if (pestana === "proyecciones") {
     return crearProyeccionesModelo(estado, {
@@ -375,7 +453,7 @@ export function crearMoneyModelo(estado, {
   const obtenerActivoRango = crearRangoResolver(estado, periodoOrigen);
   const modelo =
     pestana === "ingresos"
-      ? crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas)
+      ? crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas, filtroIngreso)
       : pestana === "gastos"
         ? crearGastoModelo(estado, gastoFrecuencia, servidorMetricas)
         : pestana === "apartados"

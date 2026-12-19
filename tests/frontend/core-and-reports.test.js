@@ -8,7 +8,10 @@ import {
   obtenerRangoCalendarioPersonalizado,
   seleccionarOpcionPeriodo
 } from "../../frontend/src/core/period-config.js";
-import { avanzarPeriodoCerradoSeleccionado } from "../../frontend/src/core/financial-periods.js";
+import {
+  avanzarPeriodoCerradoSeleccionado,
+  eliminarCitasDePeriodosCerrados
+} from "../../frontend/src/core/financial-periods.js";
 import { construirFinanceCSV } from "../../frontend/src/domain/reports.js";
 
 test("resolvePeriodRange computes calendar bounds for all periodicities", () => {
@@ -50,6 +53,34 @@ test("resolvePeriodRange computes calendar bounds for all periodicities", () => 
   const quincena = resolverPeriodoRango({ opcion: "15d" }, "2026-01-10");
   assert.equal(quincena.nextStart, "2026-01-16");
   assert.equal(quincena.nextEnd, "2026-01-31");
+});
+
+test("period close cleanup removes every appointment state only inside the closed range", () => {
+  const estado = {
+    periodosFinancieros: [{
+      id: "period_closed",
+      inicio: "2026-10-01",
+      fin: "2026-10-31",
+      estado: "cerrado"
+    }],
+    citas: [
+      { id: "pending", fecha: "2026-10-10", estado: "programada" },
+      { id: "confirmed", fecha: "2026-10-11", estado: "confirmada" },
+      { id: "completed", fecha: "2026-10-12", estado: "realizada" },
+      { id: "cancelled", fecha: "2026-10-13", estado: "cancelada" },
+      { id: "no_show", fecha: "2026-10-14", estado: "no_asistio" },
+      { id: "outside", fecha: "2026-11-10", estado: "programada" }
+    ],
+    seriesCitas: []
+  };
+
+  const eliminados = eliminarCitasDePeriodosCerrados(
+    estado,
+    estado.periodosFinancieros
+  );
+
+  assert.deepEqual(eliminados, ["pending", "confirmed", "completed", "cancelled", "no_show"]);
+  assert.deepEqual(estado.citas.map((cita) => cita.id), ["outside"]);
 });
 
 test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", () => {
@@ -384,8 +415,8 @@ test("buildFinanceCsv outputs UTF-8 BOM, summary metrics, and dated movements", 
   assert.match(csv, /"Base del diezmo provisional","30000"/);
   assert.match(csv, /"Intervalo del diezmo provisional","2026-12-10 a 2026-12-31"/);
   assert.match(csv, /"Saldo estimado después del diezmo","78000"/);
-  assert.match(csv, /"2026-12-03","Ingreso","Pago de cita","","","Nequi","100000"/);
-  assert.match(csv, /"2026-12-05","Gasto","Alimentación","Diario","Personal","","-10000"/);
+  assert.match(csv, /"2026-12-03","Ingreso de cita","Pago de cita","Cita","","","","","Nequi","100000"/);
+  assert.match(csv, /"2026-12-05","Gasto","Alimentación","Gasto","","","Diario","Personal","","-10000"/);
   assert.doesNotMatch(csv, /Transporte/);
 
   const mensualCSV = construirFinanceCSV(estado, { start: "2026-12-01", end: "2026-12-31" }, "1m", servidorMetricas);
@@ -416,6 +447,6 @@ test("csvCell and construirFinanceCSV handle leading-whitespace formulas, non-fi
     diezmoMonto: 0,
     saldoDisponible: 90000
   });
-  assert.match(csv, /"2026-12-03","Ingreso","María López · Abono","","","Efectivo","120000"/);
-  assert.match(csv, /"2026-12-04","Devolución","María López · Devolución parcial","","","Efectivo","-30000"/);
+  assert.match(csv, /"2026-12-03","Ingreso manual","María López · Abono","Manual","","","","","Efectivo","120000"/);
+  assert.match(csv, /"2026-12-04","Devolución","María López · Devolución parcial","Manual","","","","","Efectivo","-30000"/);
 });

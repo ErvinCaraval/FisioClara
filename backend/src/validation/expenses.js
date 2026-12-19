@@ -6,6 +6,10 @@ import {
   esValidoISOFecha
 } from "./primitives.js";
 import { evaluarFormulaGasto } from "../finance/expense-formula.js";
+import {
+  frecuenciaGastoPermitida,
+  generarFechasGastoEnRango
+} from "../../../shared/expense-scheduling.js";
 
 const FRECUENCIAS_GASTO = new Set([
   "Diario", "Semanal", "Quincenal", "Mensual", "Trimestral",
@@ -40,7 +44,7 @@ export function validarGastos(payload) {
       gasto,
       new Set([
         "id", "nombre", "descripcion", "categoria", "frecuencia", "intervalo", "valor",
-        "tipoImporte", "fechaInicio", "fechaFin", "estado", "ocurrencias"
+        "tipoImporte", "fechaInicio", "fechaFin", "periodoId", "estado", "ocurrencias"
       ]),
       "gastos programados"
     );
@@ -76,6 +80,37 @@ export function validarGastos(payload) {
       `La fecha final del gasto programado ${gasto.id} no puede ser anterior a la inicial.`
     );
     verificar(["activa", "suspendida", "finalizada"].includes(gasto.estado), `Estado inválido en gasto programado ${gasto.id}.`);
+    let fechasProgramadas = null;
+    if (gasto.periodoId !== undefined && gasto.periodoId !== null) {
+      verificarTexto(gasto.periodoId, `El período del gasto programado ${gasto.id}`, { requerido: true });
+      const periodo = (payload.periodosFinancieros || []).find((elemento) => elemento.id === gasto.periodoId);
+      verificar(periodo, `El gasto programado ${gasto.id} referencia un período inexistente.`);
+      verificar(
+        periodo.estado === "abierto" || gasto.estado === "finalizada",
+        `El gasto programado ${gasto.id} no puede permanecer activo en un período cerrado.`
+      );
+      verificar(
+        gasto.fechaFin !== null,
+        `El gasto programado ${gasto.id} debe tener una fecha final dentro de su período.`
+      );
+      verificar(
+        gasto.fechaInicio >= periodo.inicio && gasto.fechaFin <= periodo.fin,
+        `Las fechas del gasto programado ${gasto.id} deben estar dentro de su período principal.`
+      );
+      verificar(
+        frecuenciaGastoPermitida(gasto.frecuencia, periodo.opcion),
+        `La frecuencia del gasto programado ${gasto.id} excede la duración del período principal.`
+      );
+      const fechas = generarFechasGastoEnRango({
+        inicio: gasto.fechaInicio,
+        fin: gasto.fechaFin,
+        frecuencia: gasto.frecuencia,
+        intervalo: gasto.intervalo,
+        maxOcurrencias: 366
+      });
+      verificar(fechas, `El rango del gasto programado ${gasto.id} no es válido.`);
+      fechasProgramadas = new Set(fechas || []);
+    }
     verificar(Array.isArray(gasto.ocurrencias), `Las ocurrencias de ${gasto.id} deben ser una lista.`);
     const fechasOcurrencia = new Set();
     for (const ocurrencia of gasto.ocurrencias) {
@@ -89,6 +124,12 @@ export function validarGastos(payload) {
           (!ocurrencia.omitida && typeof ocurrencia.gastoId === "string" && ocurrencia.gastoId.trim().length > 0),
         `La ocurrencia ${ocurrencia.fecha} de ${gasto.id} debe estar vinculada a un gasto o marcada como omitida.`
       );
+      if (fechasProgramadas) {
+        verificar(
+          fechasProgramadas.has(ocurrencia.fecha),
+          `La ocurrencia ${ocurrencia.fecha} no corresponde a la frecuencia del gasto programado ${gasto.id}.`
+        );
+      }
     }
     gastosRecurrentesPorId.set(gasto.id, gasto);
   }
@@ -114,6 +155,30 @@ export function validarGastos(payload) {
     }
     if (gasto.tipo !== undefined) verificar(TIPOS_GASTO.has(gasto.tipo), `Tipo inválido en gasto ${gasto.id || ""}.`);
     verificar(esValidoISOFecha(gasto.fecha), "Fecha inválida en gasto registrado.");
+    if (gasto.fechaOcurrencia !== undefined) {
+      verificar(esValidoISOFecha(gasto.fechaOcurrencia), "Fecha de ocurrencia inválida en gasto registrado.");
+      verificar(
+        gasto.fechaOcurrencia === gasto.fecha,
+        `La fecha del gasto ${gasto.id || ""} debe coincidir con su fecha de ocurrencia.`
+      );
+    }
+    if (gasto.periodoId !== undefined && gasto.periodoId !== null) {
+      const periodo = (payload.periodosFinancieros || []).find(
+        (elemento) => elemento.id === gasto.periodoId
+      );
+      verificar(periodo, `El gasto ${gasto.id || ""} referencia un período inexistente.`);
+      verificar(
+        (gasto.fechaOcurrencia || gasto.fecha) >= periodo.inicio &&
+          (gasto.fechaOcurrencia || gasto.fecha) <= periodo.fin,
+        `La fecha del gasto ${gasto.id || ""} debe estar dentro de su período financiero.`
+      );
+      if (gasto.frecuencia && gasto.frecuencia !== "Ocasional" && periodo) {
+        verificar(
+          frecuenciaGastoPermitida(gasto.frecuencia, periodo.opcion),
+          `La frecuencia del gasto ${gasto.id || ""} excede la duración del período principal.`
+        );
+      }
+    }
     verificarImporte(gasto.valor, "El valor del gasto", { minimo: 1 });
     if (gasto.calculoFormula !== undefined) {
       verificarSoloKeys(
@@ -148,15 +213,23 @@ export function validarGastos(payload) {
       );
       const recurrente = gastosRecurrentesPorId.get(gasto.recurrenteId);
       verificar(recurrente, `El gasto ${gasto.id || ""} referencia una programación inexistente.`);
+      if (recurrente?.periodoId) {
+        verificar(
+          gasto.periodoId === recurrente.periodoId,
+          `El gasto ${gasto.id || ""} debe conservar el período de su programación.`
+        );
+        verificar(
+          gasto.fechaProgramada >= recurrente.fechaInicio &&
+            gasto.fechaProgramada <= recurrente.fechaFin,
+          `La ocurrencia del gasto ${gasto.id || ""} está fuera del período de su programación.`
+        );
+      }
       verificar(
         recurrente.ocurrencias.some((ocurrencia) =>
           ocurrencia.fecha === gasto.fechaProgramada && ocurrencia.gastoId === gasto.id && !ocurrencia.omitida
         ),
         `El gasto ${gasto.id || ""} no coincide con una ocurrencia registrada de su programación.`
       );
-    }
-    if (gasto.fechaOcurrencia !== undefined) {
-      verificar(esValidoISOFecha(gasto.fechaOcurrencia), "Fecha de ocurrencia inválida en gasto registrado.");
     }
     if (gasto.fechaPago !== undefined && gasto.fechaPago !== null && gasto.fechaPago !== "") {
       verificar(esValidoISOFecha(gasto.fechaPago), "Fecha de pago inválida en gasto registrado.");

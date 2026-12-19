@@ -1,4 +1,4 @@
-import { enRango } from "../calendar.js";
+import { movimientoPerteneceAlRango } from "./common.js";
 
 /**
  * Calcula metas esperadas, entregas reales y saldo restante por regla de ahorro (excluyendo diezmo).
@@ -8,6 +8,7 @@ import { enRango } from "../calendar.js";
  * @param {number} saldoEstimado Ganancia neta estimada después del diezmo.
  * @param {number} gananciaAntesDiezmo Ganancia antes de aplicar diezmo.
  * @param {number} ingresos Ingresos netos del período.
+ * @param {string|null} [periodoId] ID del período consultado si existe.
  * @returns {{apartadosDetalle: Array<Object>, apartadosTotal: number, apartadosPendientes: number, saldoTrasApartados: number}}
  */
 export function calcularAhorrosMetricas(
@@ -16,7 +17,8 @@ export function calcularAhorrosMetricas(
   finISO,
   saldoEstimado,
   gananciaAntesDiezmo,
-  ingresos
+  ingresos,
+  periodoId = null
 ) {
   const apartadosDetalle = (estado.apartados || [])
     .filter((elemento) => elemento.id !== "apa_diezmo" && (elemento.nombre || "").trim().toLocaleLowerCase() !== "diezmo")
@@ -30,7 +32,9 @@ export function calcularAhorrosMetricas(
         ? Math.round((baseMonto * Number(elemento.valor || 0)) / 100)
         : Math.round(Number(elemento.valor || 0));
       const entregado = (elemento.entregas || [])
-        .filter((entrega) => enRango(entrega.fecha, inicioISO, finISO))
+        .filter((entrega) =>
+          movimientoPerteneceAlRango(entrega, entrega.fecha, inicioISO, finISO, periodoId)
+        )
         .reduce((suma, entrega) => suma + Math.round(Number(entrega.monto) || 0), 0);
       return {
         id: elemento.id,

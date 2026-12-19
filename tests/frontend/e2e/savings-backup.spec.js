@@ -66,51 +66,63 @@ prueba("calculates the master prompt benchmark in PostgreSQL, API metrics and th
   page: pagina,
   request: solicitud
 }) => {
-  let { state: estado, revision } = await leerRemotoEstado(solicitud);
-  const rango = anteriorMes(estado.meta.hoyISO);
-  estado.cobros.push({
-    id: "e2e-income-benchmark",
-    citaId: null,
-    fecha: rango.movement,
-    monto: 5000000,
-    medio: "Nequi",
-    pagador: "Cliente QA",
-    nota: "Ingreso para prueba matemática",
-    esDevolucion: false
-  });
-  for (const [identificador, categoria, frecuencia, monto] of [
-    ["e2e-food", "Alimentación", "Diario", 450000],
-    ["e2e-weekly", "Otro", "Semanal", 200000],
-    ["e2e-fortnightly", "Compra personal", "Quincenal", 200000],
-    ["e2e-monthly", "Arriendo", "Mensual", 200000]
-  ]) {
-    estado.otrosGastos.push({
-      id: identificador,
-      frecuencia: frecuencia,
-      categoria: categoria,
+  const inicial = await leerRemotoEstado(solicitud);
+  const rango = anteriorMes(inicial.state.meta.hoyISO);
+  let guardar;
+  let detalleFallo = "";
+  for (let intento = 0; intento < 3; intento += 1) {
+    const instantanea = await leerRemotoEstado(solicitud);
+    const estado = structuredClone(instantanea.state);
+    estado.cobros.push({
+      id: "e2e-income-benchmark",
+      citaId: null,
       fecha: rango.movement,
-      fechaOcurrencia: rango.movement,
-      fechaPago: rango.movement,
-      estadoPago: "pagado",
-      valor: monto,
-      nota: "Benchmark financiero"
+      monto: 5000000,
+      medio: "Nequi",
+      pagador: "Cliente QA",
+      nota: "Ingreso para prueba matemática",
+      esDevolucion: false
     });
-  }
-  const diezmo = estado.apartados.find((elemento) => elemento.id === "apa_diezmo");
-  Object.assign(diezmo, {
-    valor: 10,
-    frecuencia: "Mensual",
-    fechaInicio: rango.start,
-    primeraAplicacion: rango.start,
-    fechaFin: null,
-    estado: "activa",
-    configuraciones: [],
-    deducciones: []
-  });
+    for (const [identificador, categoria, frecuencia, monto] of [
+      ["e2e-food", "Alimentación", "Diario", 450000],
+      ["e2e-weekly", "Otro", "Semanal", 200000],
+      ["e2e-fortnightly", "Compra personal", "Quincenal", 200000],
+      ["e2e-monthly", "Arriendo", "Mensual", 200000]
+    ]) {
+      estado.otrosGastos.push({
+        id: identificador,
+        frecuencia,
+        categoria,
+        fecha: rango.movement,
+        fechaOcurrencia: rango.movement,
+        fechaPago: rango.movement,
+        estadoPago: "pagado",
+        valor: monto,
+        nota: "Benchmark financiero"
+      });
+    }
+    const diezmo = estado.apartados.find((elemento) => elemento.id === "apa_diezmo");
+    Object.assign(diezmo, {
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: rango.start,
+      primeraAplicacion: rango.start,
+      fechaFin: null,
+      estado: "activa",
+      configuraciones: [],
+      deducciones: []
+    });
 
-  revision = (await leerRemotoEstado(solicitud)).revision;
-  const guardar = await solicitud.put("/api/state", { data: { state: estado, expectedRevision: revision } });
-  expect(guardar.ok(), `State save failed: ${await guardar.text()}`).toBeTruthy();
+    guardar = await solicitud.put("/api/state", {
+      data: { state: estado, expectedRevision: instantanea.revision }
+    });
+    if (guardar.ok()) break;
+    detalleFallo = await guardar.text();
+    if (guardar.status() !== 409) {
+      throw new Error(`State save failed: ${detalleFallo}`);
+    }
+  }
+  expect(guardar?.ok(), `State save failed after optimistic retries: ${detalleFallo}`).toBeTruthy();
   const reconciliation = await solicitud.post("/api/tithe/reconcile", { data: {} });
   expect(reconciliation.ok()).toBeTruthy();
   const reconciled = await reconciliation.json();

@@ -1,3 +1,18 @@
+CREATE TABLE IF NOT EXISTS fuentes_ingresos (
+  id TEXT PRIMARY KEY,
+  sort_order INTEGER NOT NULL UNIQUE,
+  nombre TEXT NOT NULL,
+  descripcion TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL CHECK (color ~ '^#[0-9A-Fa-f]{6}$'),
+  activa BOOLEAN NOT NULL DEFAULT TRUE,
+  creado_en TIMESTAMPTZ NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fuentes_ingresos_nombre_normalizado
+  ON fuentes_ingresos (
+    lower(regexp_replace(normalize(nombre, NFKC), '^[[:space:]]+|[[:space:]]+$', '', 'g'))
+  );
+
 CREATE TABLE IF NOT EXISTS cobros (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL UNIQUE,
@@ -8,14 +23,24 @@ CREATE TABLE IF NOT EXISTS cobros (
   medio TEXT NOT NULL,
   pagador TEXT NOT NULL,
   nota TEXT NOT NULL,
+  origen TEXT,
+  fuente_ingreso_id TEXT,
+  concepto TEXT NOT NULL DEFAULT '',
   es_devolucion BOOLEAN NOT NULL DEFAULT FALSE,
   es_grupal BOOLEAN NOT NULL DEFAULT FALSE,
+  CONSTRAINT fk_cobros_fuente_ingreso
+    FOREIGN KEY (fuente_ingreso_id) REFERENCES fuentes_ingresos(id) ON DELETE RESTRICT,
+  CONSTRAINT ck_cobros_origen
+    CHECK (origen IS NULL OR origen IN ('cita', 'manual')),
+  CONSTRAINT ck_cobros_manual_fuente
+    CHECK (origen <> 'manual' OR fuente_ingreso_id IS NOT NULL),
   CHECK ((es_devolucion AND monto < 0) OR (NOT es_devolucion AND monto > 0))
 );
 
 CREATE INDEX IF NOT EXISTS idx_cobros_fecha ON cobros(fecha);
 CREATE INDEX IF NOT EXISTS idx_cobros_origen ON cobros(cobro_origen_id);
 CREATE INDEX IF NOT EXISTS idx_cobros_periodo ON cobros(periodo_id);
+CREATE INDEX IF NOT EXISTS idx_cobros_fuente_ingreso ON cobros(fuente_ingreso_id);
 
 CREATE TABLE IF NOT EXISTS asignaciones_cobro (
   cobro_id TEXT NOT NULL REFERENCES cobros(id) ON DELETE CASCADE,
@@ -53,6 +78,7 @@ CREATE TABLE IF NOT EXISTS gastos_recurrentes (
   nombre TEXT NOT NULL,
   descripcion TEXT NOT NULL DEFAULT '',
   categoria_id TEXT NOT NULL REFERENCES categorias_gastos(id) ON DELETE RESTRICT,
+  periodo_id TEXT REFERENCES periodos_financieros(id) ON DELETE SET NULL,
   frecuencia TEXT NOT NULL,
   valor_establecido BIGINT NOT NULL CHECK (valor_establecido > 0),
   tipo_importe TEXT NOT NULL CHECK (tipo_importe IN ('fijo', 'variable')),

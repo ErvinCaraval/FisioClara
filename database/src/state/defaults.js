@@ -1,5 +1,5 @@
 const TIMEZONE = "America/Bogota";
-export const ESTADO_ESQUEMA_VERSION = 12;
+export const ESTADO_ESQUEMA_VERSION = 13;
 
 /**
  * Obtiene la fecha calendario actual en zona horaria America/Bogota.
@@ -60,6 +60,7 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
     pacientes: [],
     citas: [],
     seriesCitas: [],
+    fuentesIngresos: [],
     cobros: [],
     otrosGastos: [],
     periodosFinancieros: [],

@@ -108,6 +108,18 @@ export async function manejarEliminarPeriodosCerrados({ req, res, dbUsuario, con
   const gastosAEliminar = siguienteEstado.otrosGastos.filter(
     (gasto) => idsSolicitados.has(gasto.periodoId)
   );
+  const gastoIdsAEliminar = new Set(gastosAEliminar.map((gasto) => gasto.id));
+  for (const programacion of siguienteEstado.gastosRecurrentes || []) {
+    if (idsSolicitados.has(programacion.periodoId)) {
+      programacion.periodoId = null;
+      programacion.estado = "finalizada";
+    }
+    for (const ocurrencia of programacion.ocurrencias || []) {
+      if (!gastoIdsAEliminar.has(ocurrencia.gastoId)) continue;
+      ocurrencia.gastoId = null;
+      ocurrencia.omitida = true;
+    }
+  }
   siguienteEstado.periodosFinancieros = siguienteEstado.periodosFinancieros.filter(
     (periodo) => !idsSolicitados.has(periodo.id)
   );

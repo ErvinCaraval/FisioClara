@@ -132,7 +132,7 @@
     </div>
     {{#hasStatusFilters}}
     <div class="agenda-toolbar-footer">
-      <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado">
+      <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
         {{#statusFilters}}
         <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
         {{/statusFilters}}
@@ -141,6 +141,7 @@
         <span class="agenda-period-summary">{{filteredCountLabel}} · {{periodLabel}} ({{rangeLabel}})</span>
       </div>
     </div>
+    <p class="agenda-period-help">La pestaña «Citas» muestra el total de citas de todos los períodos; esta lista solo incluye el período seleccionado.</p>
     {{/hasStatusFilters}}
     {{#hasAppointments}}
     <div class="appointment-groups">

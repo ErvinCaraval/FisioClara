@@ -1088,6 +1088,14 @@
     flex-direction: column;
   }
 
+  .expense-movement-main {
+    flex-basis: 100%;
+  }
+
+  .expense-mark-paid {
+    width: 100%;
+  }
+
   .expense-schedule-actions {
     width: 100%;
     display: grid;
@@ -1202,7 +1210,8 @@
   }
 
   .expense-breakdown,
-  .expense-type-breakdown {
+  .expense-type-breakdown,
+  .expense-forecast-summary {
     grid-template-columns: minmax(0, 1fr);
   }
 

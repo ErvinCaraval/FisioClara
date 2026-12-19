@@ -1,3 +1,7 @@
+import { eliminarCitasDePeriodosCerrados } from "../../shared/financial-periods.js";
+
+export { eliminarCitasDePeriodosCerrados };
+
 const ESTADOS_PENDIENTES = new Set(["programada", "confirmada"]);
 
 /**

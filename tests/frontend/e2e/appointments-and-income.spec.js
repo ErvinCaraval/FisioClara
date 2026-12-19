@@ -174,9 +174,9 @@ prueba("closes the selected financial period and exposes its assigned movements 
   const periodoCerrado = estado.periodosFinancieros.find((periodo) => periodo.estado === "cerrado");
   expect(estado.cobros[0].periodoId).toBe(periodoCerrado.id);
   await pagina.reload();
-  await expect(pagina.locator(".income-payments")).toContainText("Aún no hay cobros");
+  await expect(pagina.locator(".income-payments")).toContainText("Aún no hay ingresos");
   await expect(pagina.locator(".period-navigation-label").first()).not.toHaveText(rangoCerrado);
-  await expect(pagina.locator(".income-payments")).toContainText("Aún no hay cobros");
+  await expect(pagina.locator(".income-payments")).toContainText("Aún no hay ingresos");
   await expect(pagina.locator(".income-payments")).not.toContainText("Historial Ejemplo");
   const rangoSiguiente = await pagina.locator(".period-navigation-label").first().textContent();
 
@@ -238,6 +238,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
       window.dispatchEvent(new Event("afterprint"));
     };
   });
+
   await pagina.locator('[data-history-print="all"]').click();
   const estadoImpresionCompleta = await pagina.evaluate(() => window.__historyPrintSnapshot);
   expect(estadoImpresionCompleta).toEqual({ single: false, selected: 0, expandedDetails: 1 });
@@ -255,4 +256,126 @@ prueba("closes the selected financial period and exposes its assigned movements 
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth
   );
   expect(tieneDesbordamientoHorizontal).toBe(false);
+});
+
+prueba("creates, edits, filters, deactivates, and deletes a manual income", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "dinero");
+  const medirBotonesIngresos = () =>
+    pagina.locator(".income-management-actions .btn-sm").evaluateAll((botones) =>
+      botones.map((boton) => {
+        const { x, y, width, height } = boton.getBoundingClientRect();
+        return { x, y, width, height };
+      })
+    );
+  const comprobarSimetriaBotones = (dimensiones) => {
+    expect(dimensiones).toHaveLength(2);
+    expect(Math.abs(dimensiones[0].width - dimensiones[1].width)).toBeLessThan(1);
+    expect(Math.abs(dimensiones[0].y - dimensiones[1].y)).toBeLessThan(1);
+  };
+  const viewportEscritorio = pagina.viewportSize() || { width: 1280, height: 720 };
+  comprobarSimetriaBotones(await medirBotonesIngresos());
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  comprobarSimetriaBotones(await medirBotonesIngresos());
+  expect(
+    await pagina.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  ).toBe(true);
+  await pagina.setViewportSize(viewportEscritorio);
+
+  await pagina.locator("#btnAddManualIncome").click();
+  await pagina.locator("#btnManageIncomeSources").last().click();
+  await expect(pagina.locator(".expense-schedule-period")).toContainText("Sin fuentes configuradas");
+  await expect(pagina.locator(".expense-schedule-section")).toContainText("Tus fuentes");
+  await expect(pagina.locator(".income-source-empty")).toBeVisible();
+  await pagina.locator("#btnAddIncomeSource").click();
+  await expect(pagina.locator(".income-source-editor")).toBeVisible();
+  await expect(pagina.locator("#modalSheet .modal-head h3")).toHaveText("Nueva fuente");
+  await expect(pagina.locator(".income-source-editor .expense-schedule-section")).toHaveCount(2);
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await pagina.locator("#modalSheet").evaluate((modal) => modal.scrollWidth <= modal.clientWidth)
+  ).toBe(true);
+  expect(
+    await pagina
+      .locator(".income-source-color-control")
+      .evaluate((picker) => picker.scrollWidth <= picker.clientWidth)
+  ).toBe(true);
+  await pagina.setViewportSize(viewportEscritorio);
+  await expect(pagina.locator(".income-source-empty")).toHaveCount(0);
+  await expect(pagina.locator("#btnAddIncomeSource")).toHaveCount(0);
+  await pagina.locator("#incomeSourceName").fill("Trabajo independiente E2E");
+  await pagina.locator("#incomeSourceDescription").fill("Servicios por fuera de las citas");
+  await pagina.locator("#incomeSourceColor").fill("#2563eb");
+  await expect(pagina.locator("#incomeSourceColorPreview")).toHaveCSS("background-color", "rgb(37, 99, 235)");
+  await expect(pagina.locator("#incomeSourceColorValue")).toHaveText("#2563EB");
+  await pagina.locator("#btnSaveIncomeSource").click();
+
+  let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.fuentesIngresos?.some((fuente) => fuente.nombre === "Trabajo independiente E2E")
+  );
+  const fuente = estado.fuentesIngresos.find((elemento) => elemento.nombre === "Trabajo independiente E2E");
+  await expect(pagina.locator(".income-source-card")).toContainText(fuente.nombre);
+  await pagina.locator(`[data-edit-income-source="${fuente.id}"]`).click();
+  await expect(pagina.locator(".income-source-editor")).toBeVisible();
+  await expect(pagina.locator(".income-source-list")).toHaveCount(0);
+  await expect(pagina.locator("#incomeSourceName")).toHaveValue(fuente.nombre);
+  await pagina.locator("#btnCancelIncomeSource").click();
+  await expect(pagina.locator(".income-source-list")).toHaveCount(1);
+  await pagina.locator("#modalSheet [data-close-modal]").click();
+  await pagina.locator("#manualIncomeSource").selectOption(fuente.id);
+  await pagina.locator("#manualIncomeConcept").fill("Asesoría inicial");
+  await pagina.locator("#manualIncomeDate").fill(estado.meta.hoyISO);
+  await pagina.locator("#manualIncomeAmount").fill("85000");
+  await pagina.locator("#manualIncomePayer").fill("Cliente externo");
+  await pagina.locator("#btnSaveManualIncome").click();
+
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.cobros.some((pago) => pago.concepto === "Asesoría inicial")
+  );
+  let ingreso = estado.cobros.find((pago) => pago.concepto === "Asesoría inicial");
+  expect(ingreso.origen).toBe("manual");
+  expect(ingreso.fuenteIngresoId).toBe(fuente.id);
+  expect(ingreso.periodoId).toBeTruthy();
+
+  await expect(pagina.locator("#incomeOriginFilter option")).toHaveText([
+    "Todos los ingresos",
+    "Ingresos manuales",
+    "Citas"
+  ]);
+  await pagina.locator("#incomeOriginFilter").selectOption("manual");
+  await expect(pagina.locator(".income-origins-grid")).toContainText("Manuales");
+  await expect(pagina.locator(".income-origins-grid")).toContainText("$85.000");
+  await expect(pagina.locator('[aria-label="Ingresos por fuente"]')).toContainText(
+    "Trabajo independiente E2E"
+  );
+  await pagina.locator("#incomeOriginFilter").selectOption("appointments");
+  await expect(pagina.locator(".income-payments")).not.toContainText("Asesoría inicial");
+  await pagina.locator("#incomeOriginFilter").selectOption("manual");
+  await expect(pagina.locator(".income-payments")).toContainText("Asesoría inicial");
+  await pagina.locator(`[data-edit-ingreso="${ingreso.id}"]`).click();
+  await pagina.locator("#manualIncomeConcept").fill("Asesoría editada");
+  await pagina.locator("#manualIncomeAmount").fill("95000");
+  await pagina.locator("#btnSaveManualIncome").click();
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.cobros.some((pago) => pago.id === ingreso.id && pago.concepto === "Asesoría editada" && pago.monto === 95000)
+  );
+  ingreso = estado.cobros.find((pago) => pago.id === ingreso.id);
+
+  await pagina.locator("#btnManageIncomeSources").click();
+  await pagina.locator(`[data-toggle-income-source="${fuente.id}"]`).click();
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.fuentesIngresos.some((elemento) => elemento.id === fuente.id && !elemento.activa)
+  );
+  expect(estado.cobros.some((pago) => pago.id === ingreso.id && pago.fuenteIngresoId === fuente.id)).toBe(true);
+  await pagina.locator("#modalSheet [data-close-modal]").click();
+
+  await pagina.locator(`[data-edit-ingreso="${ingreso.id}"]`).click();
+  await pagina.locator("#btnDeleteManualIncome").click();
+  await pagina.locator("#btnDeleteManualIncome").click();
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    !remoto.cobros.some((pago) => pago.id === ingreso.id)
+  );
+  expect(estado.fuentesIngresos.some((elemento) => elemento.id === fuente.id && !elemento.activa)).toBe(true);
 });
