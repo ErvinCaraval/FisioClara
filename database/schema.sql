@@ -117,19 +117,11 @@ BEGIN
            END
          ) BETWEEN NEW.fecha_inicio AND NEW.fecha_fin
        )
-  ) OR EXISTS (
-    SELECT 1
-    FROM entregas_apartado
-    WHERE periodo_id = NEW.id
-       OR (
-         periodo_id IS NULL
-         AND fecha BETWEEN NEW.fecha_inicio AND NEW.fecha_fin
-       )
   ) THEN
     RETURN NULL;
   END IF;
 
-  RAISE EXCEPTION 'No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero.'
+  RAISE EXCEPTION 'No se puede cerrar un período sin ingresos ni gastos. Registra al menos un ingreso o un gasto.'
     USING ERRCODE = '23514',
           CONSTRAINT = 'ck_periodos_financieros_nonempty_close';
 END;
@@ -1740,7 +1732,8 @@ VALUES
   ('20270107_normalize_period_configurations'),
   ('20270108_normalize_recurring_expense_occurrences'),
   ('20270109_normalize_payment_relations'),
-  ('20270110_normalize_expense_formula_storage')
+  ('20270110_normalize_expense_formula_storage'),
+  ('20270111_require_income_or_expense_for_period_closure')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

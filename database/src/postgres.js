@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
-import { periodoTieneMovimientosFinancieros } from "../../shared/financial-periods.js";
+import { periodoTieneIngresosOGastos } from "../../shared/financial-periods.js";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
 import { construirLimpioEstado } from "./state/defaults.js";
@@ -186,10 +186,10 @@ async function verificarNuevosCierresPeriodosNoVacios(cliente, estado) {
     if (
       periodo.estado === "cerrado" &&
       estadoPorPeriodo.get(periodo.id) !== "cerrado" &&
-      !periodoTieneMovimientosFinancieros(estado, periodo)
+      !periodoTieneIngresosOGastos(estado, periodo)
     ) {
       const error = new Error(
-        "No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero."
+        "No se puede cerrar un período sin ingresos ni gastos. Registra al menos un ingreso o un gasto."
       );
       error.statusCode = 409;
       error.code = "EMPTY_FINANCIAL_PERIOD";

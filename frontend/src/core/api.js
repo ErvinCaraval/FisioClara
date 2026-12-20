@@ -169,15 +169,27 @@ export function previsualizarFormulaGastoRemota(expression, variables) {
 
 /**
  * Obtiene proyecciones financieras calculadas en el servidor sobre períodos cerrados.
- * @param {number|string} periodos Cantidad de períodos recientes a analizar.
+ * @param {number|string} periodos Cantidad de períodos compatibles para analizar.
  * @param {number} [horizonte] Número de períodos futuros a proyectar.
+ * @param {object|null} [referencia] Rango y periodicidad actualmente seleccionados.
  * @returns {Promise<object>} Proyecciones estimadas y nivel de confianza.
  */
-export function obtenerRemotoProyecciones(periodos, horizonte = 3) {
+export function obtenerRemotoProyecciones(periodos, horizonte = 3, referencia = null) {
   const params = new URLSearchParams({
     periods: String(periodos),
     horizon: String(horizonte)
   });
+  if (referencia) {
+    params.set("referenceStart", referencia.start);
+    params.set("referenceEnd", referencia.end);
+    params.set("referenceOption", referencia.option);
+    params.set("referenceMode", referencia.mode);
+    params.set("referenceInterval", String(referencia.interval));
+    params.set("referenceAnchor", referencia.anchor || referencia.start);
+    if (Number.isInteger(referencia.weekStartDay)) {
+      params.set("weekStartDay", String(referencia.weekStartDay));
+    }
+  }
   return solicitudJson(`./api/finance/projections?${params.toString()}`, { method: "GET" });
 }
 

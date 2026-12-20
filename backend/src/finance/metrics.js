@@ -41,7 +41,8 @@ export function calcularServidorMetricas(estado, inicioISO, finISO, periodoOpcio
     fechaCriterio,
     ingresoMetricas.ingresos,
     gastoMetricas.totalGastos,
-    periodoId
+    periodoId,
+    activoFrecuencia
   );
   const citaMetricas = calcularCitaMetricas(estado, inicioISO, finISO);
   const ingresosProyectados = ingresoMetricas.ingresos + citaMetricas.pendienteCobro;

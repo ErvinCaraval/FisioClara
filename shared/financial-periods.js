@@ -4,12 +4,12 @@ function movimientoPerteneceAlPeriodo(movimiento, periodo, fecha) {
 }
 
 /**
- * Determina si ell período contiene al menos un cobro, gasto o aporte asociado.
+ * Determina si el período contiene al menos un ingreso o gasto asociado.
  * @param {object} estado Estado financiero normalizado de la aplicación.
  * @param {{id: string, inicio: string, fin: string}} periodo Rango inclusivo evaluado.
- * @returns {boolean} `true` si hay un movimiento asociado al período.
+ * @returns {boolean} `true` si hay ingresos o gastos asociados.
  */
-export function periodoTieneMovimientosFinancieros(estado, periodo) {
+export function periodoTieneIngresosOGastos(estado, periodo) {
   const tieneCobros = (estado.cobros || []).some((cobro) =>
     movimientoPerteneceAlPeriodo(cobro, periodo, cobro.fecha)
   );
@@ -19,12 +19,22 @@ export function periodoTieneMovimientosFinancieros(estado, periodo) {
       : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
     return movimientoPerteneceAlPeriodo(gasto, periodo, fecha);
   });
+  return tieneCobros || tieneGastos;
+}
+
+/**
+ * Determina si el período contiene al menos un cobro, gasto o aporte asociado.
+ * @param {object} estado Estado financiero normalizado de la aplicación.
+ * @param {{id: string, inicio: string, fin: string}} periodo Rango inclusivo evaluado.
+ * @returns {boolean} `true` si hay un movimiento asociado al período.
+ */
+export function periodoTieneMovimientosFinancieros(estado, periodo) {
   const tieneAportes = (estado.apartados || []).some((apartado) =>
     (apartado.entregas || []).some((entrega) =>
       movimientoPerteneceAlPeriodo(entrega, periodo, entrega.fecha)
     )
   );
-  return tieneCobros || tieneGastos || tieneAportes;
+  return periodoTieneIngresosOGastos(estado, periodo) || tieneAportes;
 }
 
 /**

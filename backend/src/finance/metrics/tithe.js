@@ -1,6 +1,5 @@
 import { calcularMontoDiezmo, primeroDiezmoIntervalo, obtenerDiezmoConfiguracion } from "../tithe-config.js";
-import { obtenerGastoFecha } from "./common.js";
-import { enRango } from "../calendar.js";
+import { movimientoPerteneceAlRango, obtenerGastoFecha } from "./common.js";
 
 /**
  * Calcula el diezmo definitivo (deducciones cerradas) y provisional (intervalo abierto en curso) del rango.
@@ -11,9 +10,19 @@ import { enRango } from "../calendar.js";
  * @param {number} ingresos Ingresos totales del rango.
  * @param {number} totalGastos Gastos pagados totales del rango.
  * @param {string|null} [periodoId] ID del período consultado si existe.
+ * @param {string|null} [frecuenciaPeriodo] Frecuencia del período financiero seleccionado.
  * @returns {Object} Métricas definitivas y provisionales de diezmo junto con saldos disponibles.
  */
-export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio, ingresos, totalGastos, periodoId = null) {
+export function calcularDiezmoMetricas(
+  estado,
+  inicioISO,
+  finISO,
+  fechaCriterio,
+  ingresos,
+  totalGastos,
+  periodoId = null,
+  frecuenciaPeriodo = null
+) {
   const gananciaAntesDiezmo = ingresos - totalGastos;
   const diezmoObj = (estado.apartados || []).find(
     (elemento) => elemento.id === "apa_diezmo" || (elemento.nombre || "").trim().toLocaleLowerCase() === "diezmo"
@@ -22,7 +31,8 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
   const hoyISO = estado.meta?.hoyISO || finISO;
   const comoDeISO = finISO < hoyISO ? finISO : hoyISO;
   const activoDiezmoConfiguracion = diezmoObj ? obtenerDiezmoConfiguracion(diezmoObj, comoDeISO) : null;
-  const diezmoFrecuencia = activoDiezmoConfiguracion?.frecuencia || diezmoObj?.frecuencia || null;
+  const frecuenciaRegla = activoDiezmoConfiguracion?.frecuencia || diezmoObj?.frecuencia || null;
+  const diezmoFrecuencia = frecuenciaPeriodo || frecuenciaRegla;
   const fechaFinRegla = activoDiezmoConfiguracion?.fechaFin || diezmoObj?.fechaFin;
   const diezmoActiva = !diezmoObj ||
     (activoDiezmoConfiguracion?.estado === undefined || activoDiezmoConfiguracion.estado === "activa") &&
@@ -39,14 +49,24 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
     (suma, deduccion) => suma + Math.round(Number(deduccion.monto) || 0),
     0
   );
+  const periodoCerrado = Boolean(
+    periodoId &&
+      (estado.periodosFinancieros || []).some(
+        (periodo) => periodo.id === periodoId && periodo.estado === "cerrado"
+      )
+  );
   let diezmoProvisional = 0;
   let diezmoProvisionalBaseMonto = null;
   let diezmoProvisionalInicio = null;
   let diezmoProvisionalFin = null;
-  if (diezmoObj && diezmoActiva && comoDeISO >= inicioISO) {
-    const intervalo = primeroDiezmoIntervalo(diezmoFrecuencia || "Mensual", comoDeISO);
+  if (!periodoCerrado && diezmoObj && diezmoActiva && comoDeISO >= inicioISO) {
+    const intervalo = frecuenciaPeriodo
+      ? { start: inicioISO, end: finISO }
+      : primeroDiezmoIntervalo(diezmoFrecuencia || "Mensual", comoDeISO);
     const intervaloEsAbrir = intervalo.end >= hoyISO;
-    const configuradoInicio = activoDiezmoConfiguracion?.fechaInicio || diezmoObj.fechaInicio;
+    const configuradoInicio = frecuenciaPeriodo
+      ? null
+      : activoDiezmoConfiguracion?.fechaInicio || diezmoObj.fechaInicio;
     const intervaloInicio = [intervalo.start, configuradoInicio || intervalo.start, inicioISO].sort().at(-1);
     const finIntervalo = fechaFinRegla && fechaFinRegla < intervalo.end
       ? fechaFinRegla
@@ -54,16 +74,33 @@ export function calcularDiezmoMetricas(estado, inicioISO, finISO, fechaCriterio,
     const estimarFin = [finISO, finIntervalo].sort()[0];
     const coveredPorConsulta = intervaloInicio <= estimarFin;
     const yaCerrado = deduccionesSolapadas.some(
-      (deduccion) => deduccion.inicio === intervaloInicio && deduccion.fin === finIntervalo
+      (deduccion) => frecuenciaPeriodo
+        ? deduccion.inicio <= finIntervalo && deduccion.fin >= intervaloInicio
+        : deduccion.inicio === intervaloInicio && deduccion.fin === finIntervalo
     );
     if (intervaloEsAbrir && coveredPorConsulta && !yaCerrado && intervaloInicio <= estimarFin) {
+      const periodoActivoId = frecuenciaPeriodo ? periodoId : null;
       const intervaloIngreso = (estado.cobros || [])
-        .filter((pago) => pago.fecha && enRango(pago.fecha, intervaloInicio, estimarFin))
+        .filter((pago) =>
+          movimientoPerteneceAlRango(
+            pago,
+            pago.fecha,
+            intervaloInicio,
+            estimarFin,
+            periodoActivoId
+          )
+        )
         .reduce((suma, pago) => suma + Math.round(Number(pago.monto) || 0), 0);
       const intervaloGastos = (estado.otrosGastos || [])
         .filter((gasto) => {
           const fecha = obtenerGastoFecha(gasto, fechaCriterio);
-          return fecha && enRango(fecha, intervaloInicio, estimarFin);
+          return movimientoPerteneceAlRango(
+            gasto,
+            fecha,
+            intervaloInicio,
+            estimarFin,
+            periodoActivoId
+          );
         })
         .reduce((suma, gasto) => suma + Math.round(Number(gasto.valor) || 0), 0);
       const intervaloNeto = intervaloIngreso - intervaloGastos;

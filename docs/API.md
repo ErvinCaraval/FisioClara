@@ -52,7 +52,7 @@ Devuelve la instantánea PostgreSQL del usuario.
 
 Body: `{ "state": ..., "expectedRevision": number }`.
 
-Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre de un período sin cobros, gastos ni aportes registrados.
+Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre de un período que no tenga al menos un ingreso o un gasto registrado; los aportes por sí solos no habilitan el cierre.
 
 Los gastos vinculados a un período deben conservar su fecha de ocurrencia dentro de ese rango y coincidente con `fecha`. Las frecuencias y las ocurrencias de gastos programados se validan con el mismo calendario compartido que usa el frontend.
 
@@ -84,9 +84,11 @@ Calcula una vista previa validada en el servidor del subtotal y fórmula estruct
 
 ### `GET /api/finance/projections`
 
-Parámetros opcionales: `periods` (1 a los disponibles) y `horizon` (1 a 6).
+Parámetros opcionales: `periods` (1 al historial compatible disponible) y `horizon` (1 a 6). La interfaz envía además `referenceStart`, `referenceEnd`, `referenceOption`, `referenceMode`, `referenceInterval`, `referenceAnchor` y, si está configurado, `weekStartDay`.
 
-Devuelve la tendencia financiera robusta calculada en el servidor a partir de los períodos cerrados del usuario autenticado. La respuesta incluye rangos de ingresos, gastos y saldo; escenarios prudente, central y favorable con diezmo y apartados estimados; compromisos recurrentes y pagos pendientes; el desglose de gastos; y las citas futuras como pipeline potencial separado del ingreso previsto. Las proyecciones no se persisten.
+Usa el rango y la frecuencia seleccionados como referencia: entrena con períodos cerrados compatibles anteriores al rango (e incluye el rango activo si ya está cerrado) y proyecta los siguientes ciclos con sus límites de calendario, ancla o rango exacto. Los días de distinta duración se normalizan por día y se vuelven a escalar para cada ciclo futuro. La respuesta incluye métricas y error retrospectivo, rangos de ingresos, gastos y resultado operativo; escenarios con diezmo y apartados; desglose por fuente de ingreso y categoría de gasto; y compromisos recurrentes, pagos pendientes y citas potenciales separados de los ingresos previstos.
+
+El modelo es una tendencia estadística robusta con validación retrospectiva; no pretende ser una red neuronal ni una probabilidad garantizada. Las cifras se recalculan con el estado financiero actual y no se persisten ni se envían a servicios externos. El resultado representa el flujo neto del período, no efectivo disponible, porque el estado de la aplicación no incluye un saldo inicial de caja. Si no hay observaciones para estimar la asistencia o el cobro de citas, el endpoint devuelve esos valores como no estimados en lugar de aplicar porcentajes supuestos.
 
 ### `POST /api/tithe/reconcile`
 

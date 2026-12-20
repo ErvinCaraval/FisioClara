@@ -10,7 +10,10 @@ import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/t
 import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
 import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
 import { crearResumenModelo } from "../../frontend/src/presenters/summary.js";
-import { periodoTieneMovimientosFinancieros } from "../../frontend/src/core/financial-periods.js";
+import {
+  periodoTieneIngresosOGastos,
+  periodoTieneMovimientosFinancieros
+} from "../../frontend/src/core/financial-periods.js";
 import { normalizarEstado } from "../../frontend/src/core/migrations.js";
 import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
 import { representarMoneyVista } from "../../frontend/src/views/money.js";
@@ -803,9 +806,11 @@ test("expense actions explain when no category exists or the selected period is 
 test("money projections let users choose training history and disclose model confidence", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-05");
   estado.periodosFinancieros = [
-    { id: "p1", inicio: "2026-10-01", fin: "2026-10-30", estado: "cerrado" },
+    { id: "p1", inicio: "2026-10-01", fin: "2026-10-31", estado: "cerrado" },
     { id: "p2", inicio: "2026-11-01", fin: "2026-11-30", estado: "cerrado" },
-    { id: "p3", inicio: "2026-12-01", fin: "2026-12-30", estado: "cerrado" }
+    { id: "p3", inicio: "2026-12-01", fin: "2026-12-31", estado: "cerrado" },
+    { id: "p4", inicio: "2026-12-05", fin: "2026-12-05", opcion: "1d", estado: "cerrado" },
+    { id: "p5", inicio: "2027-01-01", fin: "2027-01-31", opcion: "1m", estado: "cerrado" }
   ];
   const modelo = crearMoneyModelo(estado, {
     tab: "proyecciones",
@@ -917,26 +922,52 @@ test("money projections let users choose training history and disclose model con
   assert.match(html, /data-din-tab="proyecciones"/);
   assert.match(html, /id="moneyProjectionPeriods" type="range" min="1" max="3" value="2"/);
   assert.match(html, /Confiabilidad Baja/);
-  assert.match(html, /Pronóstico financiero robusto/);
+  assert.match(html, /Tendencia estadística robusta/);
   assert.match(html, /Tendencia robusta amortiguada/);
   assert.match(html, /Validación histórica orientativa/);
   assert.match(html, /\$120\.000/);
   assert.match(html, /La muestra es pequeña/);
-  assert.match(html, /Escenarios de saldo operativo/);
-  assert.match(html, /Saldo libre tras diezmo y apartados/);
+  assert.match(html, /Resultado operativo por período/);
+  assert.match(html, /Excedente operativo después de diezmo y apartados/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
-  assert.match(html, /Saldo operativo histórico y tres escenarios futuros/);
+  assert.match(html, /Resultado operativo por período: histórico y tres escenarios futuros/);
   assert.match(html, /cobro potencial estimado/);
   assert.match(html, /Renta/);
   assert.match(html, /Reserva.*Cuenta/);
-  assert.match(html, /80% de asistencia y 90% de cobro/);
+  assert.match(html, /asistencia observada 80%; proporción cobrada observada 90%/);
   assert.match(html, /Citas incluidas en este período/);
   assert.match(html, /Ana Pérez · Terapia/);
   assert.match(html, /Potencial de cobro · saldo \$60\.000/);
   assert.match(html, /no se envían a servicios externos/);
   assert.match(html, /class="money-period-controls period-controls-panel projection-period-controls"/);
   assert.equal([...html.matchAll(/data-close-financial-period/g)].length, 1);
+});
+
+test("projection training count follows the active anchored cadence and date", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+  Object.assign(estado.config.selectorGlobal, {
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: "2026-01-15",
+    fechaReferencia: "2026-03-20"
+  });
+  estado.periodosFinancieros = [
+    { id: "p1", inicio: "2026-01-15", fin: "2026-02-14", opcion: "1m", estado: "cerrado" },
+    { id: "p2", inicio: "2026-02-15", fin: "2026-03-14", opcion: "1m", estado: "cerrado" },
+    { id: "p3", inicio: "2026-03-01", fin: "2026-03-31", opcion: "1m", estado: "cerrado" }
+  ];
+
+  const modelo = crearMoneyModelo(estado, {
+    tab: "proyecciones",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  });
+
+  assert.equal(modelo.closedPeriodCount, 2);
+  assert.equal(modelo.projectionReference.start, "2026-03-15");
+  assert.equal(modelo.projectionReference.end, "2026-04-14");
 });
 
 test("the financial period close control appears only in Projections", () => {
@@ -961,7 +992,7 @@ test("the financial period close control appears only in Projections", () => {
   }
 });
 
-test("the financial period close control is disabled until the period has a movement", () => {
+test("closing a period requires income or expense and cannot be reactivated while empty", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-05");
   const crearHtml = () => representarMoneyVista(crearMoneyModelo(estado, {
     tab: "proyecciones",
@@ -971,7 +1002,30 @@ test("the financial period close control is disabled until the period has a move
 
   const htmlVacio = crearHtml();
   assert.match(htmlVacio, /data-close-financial-period disabled/);
-  assert.match(htmlVacio, /Sin movimientos: registra un cobro, gasto o aporte/);
+  assert.match(htmlVacio, /Sin ingresos ni gastos: registra al menos uno para cerrar/);
+
+  estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
+  const htmlBloqueadoVacio = crearHtml();
+  assert.match(htmlBloqueadoVacio, /data-close-financial-period disabled/);
+  assert.doesNotMatch(htmlBloqueadoVacio, /Reactivar personalización/);
+  assert.doesNotMatch(htmlBloqueadoVacio, /data-release-empty-period-lock/);
+
+  estado.apartados[0].entregas.push({
+    id: "aporte-periodo",
+    fecha: "2026-12-05",
+    monto: 10000
+  });
+  assert.equal(periodoTieneMovimientosFinancieros(estado, {
+    id: "period_2026-12-01_2026-12-31",
+    inicio: "2026-12-01",
+    fin: "2026-12-31"
+  }), true);
+  assert.equal(periodoTieneIngresosOGastos(estado, {
+    id: "period_2026-12-01_2026-12-31",
+    inicio: "2026-12-01",
+    fin: "2026-12-31"
+  }), false);
+  assert.match(crearHtml(), /data-close-financial-period disabled/);
 
   estado.cobros.push({
     id: "cobro-periodo",
@@ -1001,6 +1055,7 @@ test("financial period movement detection uses payment, expense, and savings del
     fechaPago: null
   });
   assert.equal(periodoTieneMovimientosFinancieros(estado, periodo), true);
+  assert.equal(periodoTieneIngresosOGastos(estado, periodo), true);
 
   estado.otrosGastos = [];
   estado.apartados.push({
@@ -1094,6 +1149,7 @@ test("savings rule form offers a base after tithe and reserves base selection fo
     name: "Diezmo",
     value: 10,
     destination: "Diezmo",
+    tithePeriod: "Semanal · 14 dic–20 dic 2026",
     isNew: false,
     isTithe: true,
     canDelete: false,
@@ -1103,6 +1159,10 @@ test("savings rule form offers a base after tithe and reserves base selection fo
   assert.match(ahorrosFormulario, /option value="d">Ganancia después de gastos y diezmo/);
   assert.match(ahorrosFormulario, /option value="c">Ganancia después de gastos \(antes del diezmo\)/);
   assert.doesNotMatch(diezmoFormulario, /id="apBase"/);
+  assert.match(diezmoFormulario, /Período al que se aplica/);
+  assert.match(diezmoFormulario, /Semanal · 14 dic–20 dic 2026/);
+  assert.doesNotMatch(diezmoFormulario, /apTitheStart|apTitheFirst|apFrecuencia|apDestino/);
+  assert.match(ahorrosFormulario, /id="apDestino"/);
   assert.match(diezmoFormulario, /id="btnDelAp" disabled/);
   assert.match(diezmoFormulario, /cambia su estado a “Finalizada”/);
 

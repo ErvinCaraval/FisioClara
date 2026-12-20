@@ -148,6 +148,18 @@
   stroke: var(--green);
 }
 
+.projection-chart-line.is-income {
+  stroke: var(--primary);
+}
+
+.projection-chart-line.is-expenses {
+  stroke: var(--rose);
+}
+
+.projection-chart-line.is-forecast {
+  stroke-dasharray: 6 5;
+}
+
 .projection-chart-legend {
   display: flex;
   flex-wrap: wrap;
@@ -180,6 +192,14 @@
 
 .projection-chart-legend .is-favorable {
   color: var(--green);
+}
+
+.projection-chart-legend .is-income {
+  color: var(--primary);
+}
+
+.projection-chart-legend .is-expenses {
+  color: var(--rose);
 }
 
 .projection-scenario-note {
@@ -284,6 +304,7 @@
 
 .projection-scenarios,
 .projection-expense-breakdown,
+.projection-income-breakdown,
 .projection-commitments {
   display: grid;
   gap: 9px;
@@ -293,6 +314,7 @@
 
 .projection-scenarios > strong,
 .projection-expense-breakdown > strong,
+.projection-income-breakdown > strong,
 .projection-commitments > strong {
   color: var(--text-main);
   font-size: 11.5px;
@@ -368,6 +390,48 @@
   height: 100%;
   border-radius: inherit;
   background: var(--rose);
+}
+
+.projection-income-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 10px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.projection-income-row > span:first-child {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projection-income-row i {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--projection-source-color, var(--primary));
+}
+
+.projection-income-track {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.projection-income-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--projection-source-color, var(--primary));
 }
 
 .projection-commitments > div {

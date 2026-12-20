@@ -425,8 +425,8 @@
     <section class="card projection-controls">
       <div class="projection-control-copy">
         <strong>Historial para el modelo</strong>
-        {{#hasClosedPeriods}}<span>Elige desde 1 hasta {{periodCount}} períodos cerrados; se toman los más recientes.</span>{{/hasClosedPeriods}}
-        {{^hasClosedPeriods}}<span>Cuando cierres períodos, podrás elegir cuántos incluir.</span>{{/hasClosedPeriods}}
+        {{#hasClosedPeriods}}<span>Elige entre 1 y {{periodCount}} períodos cerrados compatibles, hasta el final del rango seleccionado.</span>{{/hasClosedPeriods}}
+        {{^hasClosedPeriods}}<span>Cierra períodos de esta frecuencia anteriores o iguales al rango seleccionado para habilitar el análisis.</span>{{/hasClosedPeriods}}
       </div>
       {{#hasClosedPeriods}}
       <label class="projection-range-control" for="moneyProjectionPeriods">
@@ -447,7 +447,7 @@
     {{#hasNoClosedPeriods}}
     <div class="empty-state projection-empty-state">
       <span class="empty-state-icon" aria-hidden="true">⌁</span>
-      <div><h4>Aún no hay períodos para analizar</h4><p>Cierra un período financiero para crear una referencia inicial.</p></div>
+      <div><h4>Aún no hay períodos compatibles para analizar</h4><p>Cierra un período de esta frecuencia anterior o igual al rango seleccionado.</p></div>
     </div>
     {{/hasNoClosedPeriods}}
     {{#isLoading}}
@@ -464,6 +464,9 @@
         <h4>{{modelLabel}}</h4>
         {{#modelDescription}}<span class="projection-summary-meta">{{modelDescription}}</span>{{/modelDescription}}
         <span class="projection-summary-meta">{{selectedPeriodCount}} períodos · {{targetPeriodLabel}}</span>
+        {{#referenceRangeLabel}}<span class="projection-summary-meta">Rango de referencia: {{referenceRangeLabel}}</span>{{/referenceRangeLabel}}
+        {{#trainingRangeLabel}}<span class="projection-summary-meta">Historial usado: {{trainingRangeLabel}}</span>{{/trainingRangeLabel}}
+        {{#errorMetricLabel}}<span class="projection-summary-meta">{{errorMetricLabel}}</span>{{/errorMetricLabel}}
       </div>
       <div class="projection-confidence-wrap">
         <span class="projection-confidence {{confidenceClass}}">Confiabilidad {{confidence}}</span>
@@ -473,7 +476,7 @@
     {{#hasChart}}
     <section class="card projection-chart-card">
       <div class="section-head">
-        <div><h3>Escenarios de saldo operativo</h3><span class="section-subtitle">El saldo operativo resta gastos, pero todavía no descuenta diezmo ni apartados.</span></div>
+        <div><h3>Resultado operativo por período</h3><span class="section-subtitle">Ingresos menos gastos del período; no representa el efectivo acumulado disponible.</span></div>
       </div>
       {{{chartSvg}}}
       <div class="projection-chart-legend" aria-label="Leyenda del gráfico">
@@ -482,7 +485,17 @@
         <span class="is-base">Central</span>
         <span class="is-favorable">Favorable</span>
       </div>
-      <p class="projection-scenario-note">Prudente: límites bajos de ingresos y altos de devoluciones/gastos; los gastos recurrentes variables aumentan 25%. Favorable: límites opuestos y gastos variables 20% menores. Son escenarios de planificación, no probabilidades.</p>
+      <p class="projection-scenario-note">Los escenarios combinan los límites empíricos del pronóstico y los importes observados en gastos recurrentes variables. No son probabilidades ni saldos de caja.</p>
+    </section>
+    <section class="card projection-chart-card">
+      <div class="section-head">
+        <div><h3>Ingresos netos y gastos</h3><span class="section-subtitle">Valores históricos y estimación central para los ciclos siguientes.</span></div>
+      </div>
+      {{{incomeExpenseChartSvg}}}
+      <div class="projection-chart-legend" aria-label="Leyenda del gráfico de ingresos y gastos">
+        <span class="is-income">Ingresos netos</span>
+        <span class="is-expenses">Gastos</span>
+      </div>
     </section>
     {{/hasChart}}
     <section class="projection-forecast-grid" aria-label="Períodos estimados">
@@ -490,7 +503,7 @@
       <article class="card projection-forecast-card">
         <div class="projection-forecast-heading"><div><span>{{label}}</span>{{#dateRange}}<small>{{dateRange}}</small>{{/dateRange}}</div><span class="badge badge-indigo">Estimación</span></div>
         <div class="projection-metric">
-          <span>Ingresos</span><strong class="num val-primary">{{incomeFormatted}}</strong>
+          <span>Ingresos netos</span><strong class="num val-primary">{{incomeFormatted}}</strong>
           <small>Rango orientativo: {{incomeRange}}</small>
         </div>
         <div class="projection-metric">
@@ -498,11 +511,11 @@
           <small>Rango orientativo: {{expenseRange}} · incluye pagos pendientes fechados</small>
         </div>
         <div class="projection-balance {{balanceClass}}">
-          <span>Saldo estimado</span><strong class="num">{{balanceFormatted}}</strong>
+          <span>Resultado operativo del período</span><strong class="num">{{balanceFormatted}}</strong>
           {{#balanceRange}}<small>Rango orientativo: {{balanceRange}}</small>{{/balanceRange}}
         </div>
         <section class="projection-scenarios" aria-label="Comparación de escenarios">
-          <strong>Saldo libre tras diezmo y apartados</strong>
+          <strong>Excedente operativo después de diezmo y apartados</strong>
           {{#scenarios}}
           <div class="projection-scenario-row {{className}}">
             <span>{{name}}</span><strong class="num {{disposableClass}}">{{disposable}}</strong>
@@ -521,6 +534,18 @@
           {{/expenseCategories}}
         </section>
         {{/hasExpenseCategories}}
+        {{#hasIncomeSources}}
+        <section class="projection-income-breakdown" aria-label="Ingresos estimados por fuente">
+          <strong>Ingresos brutos centrales por fuente</strong>
+          {{#incomeSources}}
+          <div class="projection-income-row">
+            <span><i aria-hidden="true" style="--projection-source-color: {{color}}"></i>{{label}}</span>
+            <strong class="num">{{amount}}</strong>
+            <span class="projection-income-track"><span style="width: {{width}}%; --projection-source-color: {{color}}"></span></span>
+          </div>
+          {{/incomeSources}}
+        </section>
+        {{/hasIncomeSources}}
         {{#hasSavingsAllocations}}
         <section class="projection-commitments">
           <strong>Apartados estimados en el escenario central</strong>
@@ -584,7 +609,7 @@
       </div>
     </details>
     {{/hasHistory}}
-    <p class="projection-disclaimer">Las proyecciones son estimaciones, no garantías. Con pocos períodos la incertidumbre es alta; valida cualquier decisión con tus registros.</p>
+    <p class="projection-disclaimer">Las proyecciones son estimaciones, no garantías. El resultado representa el flujo neto del período, no el saldo de efectivo en caja: la aplicación no registra un saldo inicial de efectivo. Con pocos períodos la incertidumbre es alta; valida cualquier decisión con tus registros.</p>
     {{/hasResults}}
   </section>
   {{/showProjections}}

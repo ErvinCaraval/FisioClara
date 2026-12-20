@@ -10,7 +10,7 @@ import {
   asegurarPeriodoAbierto,
   desbloquearPersonalizacionPeriodo,
   eliminarCitasDePeriodosCerrados,
-  periodoTieneMovimientosFinancieros,
+  periodoTieneIngresosOGastos,
   movimientoPerteneceAlPeriodo
 } from "../core/financial-periods.js";
 import { representarMoneyVista } from "../views/money.js";
@@ -89,8 +89,8 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     container.querySelector("[data-close-financial-period]")?.addEventListener("click", async () => {
       const contexto = modelo.periodContext;
       if (modelo.periodClosed) return;
-      if (!periodoTieneMovimientosFinancieros(estado, contexto)) {
-        mostrarToast("No se puede cerrar un período vacío. Registra un cobro, gasto o aporte primero.");
+      if (!periodoTieneIngresosOGastos(estado, contexto)) {
+        mostrarToast("No se puede cerrar el período sin ingresos ni gastos. Registra al menos un ingreso o un gasto.");
         return;
       }
       const cobros = (estado.cobros || []).filter((pago) =>
@@ -305,12 +305,17 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     });
   }
 
-  function vincularApartmentActions(container) {
+  function vincularApartmentActions(container, modelo) {
     container.querySelector("#btnNewApartado")?.addEventListener("click", () => {
-      modals.openApartadoModal(null);
+      modals.openApartadoModal(null, { periodContext: modelo.periodContext });
     });
     container.querySelectorAll("[data-edit-ap]").forEach((boton) => {
-      boton.addEventListener("click", () => modals.openApartadoModal(boton.getAttribute("data-edit-ap")));
+      boton.addEventListener("click", () =>
+        modals.openApartadoModal(
+          boton.getAttribute("data-edit-ap"),
+          { periodContext: modelo.periodContext }
+        )
+      );
     });
     container.querySelectorAll("[data-record-ap]").forEach((boton) => {
       boton.addEventListener("click", () =>
@@ -362,8 +367,17 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
   }
 
   function crearModeloProyecciones(estado, { cargando = false, resultado = null, error = null } = {}) {
-    const cantidadDisponible = (estado.periodosFinancieros || [])
-      .filter((periodo) => periodo.estado === "cerrado").length;
+    const opcionesModelo = {
+      tab: "proyecciones",
+      periodSource: periodoOrigen,
+      expenseFrequency: gastoFrecuencia,
+      projectionData: resultado,
+      projectionPeriodCount: 0,
+      projectionHorizon: horizonteProyeccion,
+      projectionLoading: cargando,
+      projectionError: error
+    };
+    const cantidadDisponible = crearMoneyModelo(estado, opcionesModelo).closedPeriodCount;
     if (cantidadDisponible === 0) {
       cantidadPeriodosProyeccion = 0;
     } else if (
@@ -374,37 +388,32 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       cantidadPeriodosProyeccion = cantidadDisponible;
     }
     return crearMoneyModelo(estado, {
-      tab: "proyecciones",
-      periodSource: periodoOrigen,
-      expenseFrequency: gastoFrecuencia,
-      projectionData: resultado,
-      projectionPeriodCount: cantidadPeriodosProyeccion,
-      projectionHorizon: horizonteProyeccion,
-      projectionLoading: cargando,
-      projectionError: error
+      ...opcionesModelo,
+      projectionPeriodCount: cantidadPeriodosProyeccion
     });
   }
 
   async function representarProyecciones(container, estado, esActualRepresentar) {
     const solicitudId = ++solicitudProyeccionId;
-    const cantidadDisponible = (estado.periodosFinancieros || [])
-      .filter((periodo) => periodo.estado === "cerrado").length;
-    const modeloInicial = crearModeloProyecciones(estado, { cargando: cantidadDisponible > 0 });
-    container.innerHTML = representarMoneyVista(modeloInicial);
+    const modeloInicial = crearModeloProyecciones(estado);
+    const cantidadDisponible = modeloInicial.closedPeriodCount;
+    const modeloCargando = crearModeloProyecciones(estado, { cargando: cantidadDisponible > 0 });
+    container.innerHTML = representarMoneyVista(modeloCargando);
     vincularPestanaNavegacion(container);
-    vincularPeriodoActions(container, estado, modeloInicial);
+    vincularPeriodoActions(container, estado, modeloCargando);
     vincularProyeccionesActions(container, cantidadDisponible);
     vincularCarousels(container);
     if (!cantidadDisponible || !esActualRepresentar()) return;
 
-    let modeloRenderizado = modeloInicial;
+    let modeloRenderizado = modeloCargando;
     try {
       if (typeof almacen.fetchProjections !== "function") {
         throw new Error("Las proyecciones requieren conexión con el backend.");
       }
       const resultado = await almacen.fetchProjections(
         cantidadPeriodosProyeccion,
-        horizonteProyeccion
+        horizonteProyeccion,
+        modeloCargando.projectionReference
       );
       if (solicitudId !== solicitudProyeccionId || !esActualRepresentar()) return;
       modeloRenderizado = crearModeloProyecciones(estado, { resultado });
@@ -486,7 +495,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     vincularPeriodoActions(container, estado, modelo);
     if (activoSubPestana === "ingresos") vincularIngresoActions(container, modelo);
     if (activoSubPestana === "gastos") vincularGastoActions(container, estado, modelo);
-    if (activoSubPestana === "apartados") vincularApartmentActions(container);
+    if (activoSubPestana === "apartados") vincularApartmentActions(container, modelo);
     if (activoSubPestana === "resumen") vincularResumenActions(container, estado, modelo);
 
     vincularCarousels(container);

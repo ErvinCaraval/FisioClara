@@ -16,7 +16,7 @@ import {
   resolverPeriodoRango
 } from "../../../frontend/src/core/periods.js";
 
-prueba("no permite cerrar un período vacío desde la proyección ni desde la API", async ({
+prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gastos", async ({
   page: pagina,
   request: solicitud
 }) => {
@@ -24,7 +24,7 @@ prueba("no permite cerrar un período vacío desde la proyección ni desde la AP
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   const botonCierre = pagina.locator("[data-close-financial-period]");
   await expect(botonCierre).toBeDisabled();
-  await expect(botonCierre).toContainText("Sin movimientos");
+  await expect(botonCierre).toContainText("Sin ingresos ni gastos");
 
   const inicial = await leerRemotoEstado(solicitud);
   const rango = resolverPeriodoRango(
@@ -46,8 +46,36 @@ prueba("no permite cerrar un período vacío desde la proyección ni desde la AP
     data: { state: estado, expectedRevision: inicial.revision }
   });
   expect(respuesta.status()).toBe(409);
-  expect((await respuesta.json()).error).toContain("período vacío");
+  expect((await respuesta.json()).error).toContain("ingreso o un gasto");
   await expect(botonCierre).toBeDisabled();
+
+  estado.apartados[0].entregas.push({
+    id: "aporte_periodo_solo_aporte",
+    fecha: rango.start,
+    monto: 10000,
+    periodoId,
+    nombreRegla: estado.apartados[0].nombre
+  });
+  const respuestaSoloAportes = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+  expect(respuestaSoloAportes.status()).toBe(409);
+  expect((await respuestaSoloAportes.json()).error).toContain("ingreso o un gasto");
+
+  estado.cobros.push({
+    id: "ingreso_periodo_con_aporte",
+    fecha: rango.start,
+    monto: 25000,
+    medio: "Efectivo",
+    pagador: "Cliente",
+    nota: "",
+    esDevolucion: false,
+    periodoId
+  });
+  const respuestaConIngreso = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+  expect(respuestaConIngreso.status()).toBe(200);
 });
 
 async function marcarCitaYRegistrarCobro(pagina, solicitud, citaId, fecha, monto) {

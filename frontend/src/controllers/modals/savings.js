@@ -1,8 +1,11 @@
 import { formatearCOP, normalizarTextoClave } from "../../core/formatters.js";
+import { agregarDiasISO, formatearFechaCorto } from "../../core/periods.js";
 import { obtenerAlmacen } from "../../core/store.js";
 import { representarPlantilla } from "../../core/templates.js";
+import { PERIODO_FRECUENCIA_POR_OPCION, PERIODO_OPCIONES } from "../../config/constants.js";
 import { esValidoISOFecha } from "../../domain/dates.js";
 import { leerEnteroSeguro, leerNumeroFinito } from "../../domain/validation.js";
+import { asegurarPeriodoAbierto, obtenerContextoPeriodo } from "../../core/financial-periods.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 
@@ -12,11 +15,18 @@ import { mostrarToast } from "../../ui/toast.js";
  * @param {object} [opciones] Opciones del modal (`onRender`).
  * @returns {void}
  */
-export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = () => {} } = {}) {
+export function abrirApartadoModal(
+  apIdentificador,
+  { onRender: alRepresentar = () => {}, periodContext = null } = {}
+) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();
   const existente = apIdentificador ? estado.apartados.find((a) => a.id === apIdentificador) : null;
   const esDiezmo = Boolean(existente && existente.id === "apa_diezmo");
+  const periodoActual = obtenerContextoPeriodo(estado, periodContext);
+  const periodoOpcion = PERIODO_OPCIONES.find(({ id }) => id === periodoActual.opcion);
+  const periodoFrecuencia = PERIODO_FRECUENCIA_POR_OPCION[periodoActual.opcion];
+  const etiquetaPeriodoActual = `${periodoOpcion?.label || "Período"} · ${formatearFechaCorto(periodoActual.inicio)}–${formatearFechaCorto(periodoActual.fin)}`;
   let confirmarDel = false;
 
   abrirPanel(
@@ -26,9 +36,7 @@ export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = 
       name: existente ? existente.nombre : "",
       value: existente ? existente.valor : 5,
       destination: existente ? existente.destino || "" : "Bolsillo personal",
-      frequency: existente?.frecuencia || "Mensual",
-      titheStart: existente?.fechaInicio || estado.meta.hoyISO,
-      titheFirst: existente?.primeraAplicacion || estado.meta.hoyISO,
+      tithePeriod: etiquetaPeriodoActual,
       submitLabel: existente ? "Guardar cambios" : "Crear apartado",
       canDelete: Boolean(existente && !esDiezmo),
       isTithe: esDiezmo
@@ -38,15 +46,11 @@ export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = 
       const valorEl = panel.querySelector("#apVal");
       const baseEl = panel.querySelector("#apBase");
       const baseGrupo = panel.querySelector("#apBaseGroup");
-      const frecuenciaEl = panel.querySelector("#apFrecuencia");
-      const diezmoInicioEl = panel.querySelector("#apTitheStart");
-      const diezmoPrimeroEl = panel.querySelector("#apTitheFirst");
       const diezmoEstadoEl = panel.querySelector("#apTitheStatus");
 
       if (existente) {
         tipoEl.value = existente.tipo || "porcentaje";
         if (baseEl) baseEl.value = existente.base || "c";
-        if (frecuenciaEl) frecuenciaEl.value = existente.frecuencia || "Mensual";
         if (diezmoEstadoEl) diezmoEstadoEl.value = existente.estado || "activa";
       }
 
@@ -66,8 +70,9 @@ export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = 
           ? leerNumeroFinito(valorEl.value)
           : leerEnteroSeguro(valorEl.value);
         const base = baseEl?.value || existente?.base || "c";
-        const destino = panel.querySelector("#apDestino").value.trim() || "Bolsillo personal";
-        const frecuencia = esDiezmo ? (frecuenciaEl?.value || "Mensual") : existente?.frecuencia;
+        const destinoEl = panel.querySelector("#apDestino");
+        const destino = destinoEl?.value.trim() || "Bolsillo personal";
+        const frecuencia = esDiezmo ? periodoFrecuencia : existente?.frecuencia;
 
         if (!nombre) {
           mostrarToast("Escribe un nombre para el apartado");
@@ -92,41 +97,57 @@ export function abrirApartadoModal(apIdentificador, { onRender: alRepresentar = 
           return;
         }
 
+        if (esDiezmo && !frecuencia) {
+          mostrarToast("No se pudo identificar el período financiero seleccionado");
+          return;
+        }
+
         if (existente) {
-          const anteriorDiezmoConfiguracion = esDiezmo ? {
-            tipo: existente.tipo,
-            valor: existente.valor,
-            frecuencia: existente.frecuencia,
-            fechaInicio: existente.fechaInicio,
-            primeraAplicacion: existente.primeraAplicacion,
-            estado: existente.estado
-          } : null;
+          if (esDiezmo && !asegurarPeriodoAbierto(estado, periodoActual)) {
+            mostrarToast("No se puede cambiar el diezmo de un período cerrado");
+            return;
+          }
           existente.nombre = nombre;
           existente.tipo = tipo;
           existente.valor = valor;
           existente.base = base;
-          existente.destino = destino;
+          if (!esDiezmo) existente.destino = destino;
           if (esDiezmo) {
-            existente.tipo = tipo;
-            existente.valor = valor;
             existente.frecuencia = frecuencia;
-            existente.fechaInicio = diezmoInicioEl?.value || existente.fechaInicio || estado.meta.hoyISO;
-            existente.primeraAplicacion = diezmoPrimeroEl?.value || existente.primeraAplicacion || estado.meta.hoyISO;
             existente.estado = diezmoEstadoEl?.value || "activa";
             existente.configuraciones = Array.isArray(existente.configuraciones) ? existente.configuraciones : [];
-            existente.configuraciones.push({
-              id: almacen.genId("titcfg"),
-              fechaEfectiva: anteriorDiezmoConfiguracion.fechaInicio || estado.meta.hoyISO,
-              tipo: anteriorDiezmoConfiguracion.tipo,
-              valor: anteriorDiezmoConfiguracion.valor,
-              frecuencia: anteriorDiezmoConfiguracion.frecuencia,
-              fechaInicio: anteriorDiezmoConfiguracion.fechaInicio,
-              primeraAplicacion: anteriorDiezmoConfiguracion.primeraAplicacion,
-              estado: anteriorDiezmoConfiguracion.estado
-            });
+            const fechaAnterior = agregarDiasISO(periodoActual.inicio, -1);
+            const configuracionAnterior = existente.configuraciones
+              .filter((configuracion) => configuracion.fechaEfectiva <= fechaAnterior)
+              .sort((a, b) => a.fechaEfectiva.localeCompare(b.fechaEfectiva))
+              .at(-1) || (existente.configuraciones.length ? null : existente);
+            if (
+              configuracionAnterior &&
+              !existente.configuraciones.some(
+                (configuracion) => configuracion.fechaEfectiva === fechaAnterior
+              )
+            ) {
+              existente.configuraciones.push({
+                id: almacen.genId("titcfg"),
+                fechaEfectiva: fechaAnterior,
+                tipo: configuracionAnterior.tipo || existente.tipo,
+                valor: configuracionAnterior.valor ?? existente.valor,
+                frecuencia: configuracionAnterior.frecuencia || existente.frecuencia || "Mensual",
+                estado: configuracionAnterior.estado || existente.estado || "activa",
+                ...(configuracionAnterior.fechaInicio || existente.fechaInicio
+                  ? { fechaInicio: configuracionAnterior.fechaInicio || existente.fechaInicio }
+                  : {}),
+                ...(configuracionAnterior.primeraAplicacion || existente.primeraAplicacion
+                  ? { primeraAplicacion: configuracionAnterior.primeraAplicacion || existente.primeraAplicacion }
+                  : {}),
+                ...(configuracionAnterior.fechaFin || existente.fechaFin
+                  ? { fechaFin: configuracionAnterior.fechaFin || existente.fechaFin }
+                  : {})
+              });
+            }
             existente.configuraciones.push({
               id: almacen.genId("titcfg_new"),
-              fechaEfectiva: estado.meta.hoyISO,
+              fechaEfectiva: periodoActual.inicio,
               tipo,
               valor,
               frecuencia,

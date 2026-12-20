@@ -497,8 +497,8 @@ test("open recurring tithe intervals are estimates and are not deducted as defin
     ]
   });
 
-  const enero = calcularServidorMetricas(estado, "2025-01-01", "2025-01-31", "1m");
-  const february = calcularServidorMetricas(estado, "2025-02-01", "2025-02-28", "1m");
+  const enero = calcularServidorMetricas(estado, "2025-01-01", "2025-01-31");
+  const february = calcularServidorMetricas(estado, "2025-02-01", "2025-02-28");
   assert.equal(enero.diezmoProvisional, 100000);
   assert.equal(enero.diezmoMonto, 0);
   assert.equal(enero.saldoDisponible, 1000000);
@@ -559,7 +559,69 @@ test("open tithe estimate uses only the selected range and the effective rule ty
   assert.equal(estimacionFija.diezmoProvisional, 7000);
 });
 
-test("the December-to-January example estimates 10% of the open December profit interval", () => {
+test("open tithe estimate follows the selected financial period instead of the rule cadence", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2025-02-14" },
+    cobros: [
+      { fecha: "2025-02-09", monto: 1000000 },
+      { fecha: "2025-02-12", monto: 120000 }
+    ],
+    otrosGastos: [
+      { fechaPago: "2025-02-09", valor: 500000, estadoPago: "pagado" },
+      { fechaPago: "2025-02-13", valor: 20000, estadoPago: "pagado" }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2025-01-01",
+      primeraAplicacion: "2025-01-01",
+      estado: "activa"
+    }]
+  });
+
+  const metricas = calcularServidorMetricas(
+    estado, "2025-02-10", "2025-02-16", "7d"
+  );
+
+  assert.equal(metricas.diezmoFrecuencia, "Semanal");
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 100000);
+  assert.equal(metricas.diezmoProvisional, 10000);
+  assert.equal(metricas.diezmoProvisionalInicio, "2025-02-10");
+  assert.equal(metricas.diezmoProvisionalFin, "2025-02-16");
+});
+
+test("open tithe estimate uses the whole selected period instead of legacy start dates", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2025-02-14" },
+    cobros: [
+      { fecha: "2025-02-10", monto: 100000 },
+      { fecha: "2025-02-13", monto: 100000 }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2025-02-12",
+      primeraAplicacion: "2025-02-13",
+      estado: "activa"
+    }]
+  });
+
+  const metricas = calcularServidorMetricas(
+    estado, "2025-02-10", "2025-02-16", "7d"
+  );
+
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 200000);
+  assert.equal(metricas.diezmoProvisional, 20000);
+  assert.equal(metricas.diezmoProvisionalInicio, "2025-02-10");
+});
+
+test("the December-to-January example estimates 10% of the selected open financial period", () => {
   const periodoId = "period_2026-12-10_2027-01-10";
   const estado = estadoConDefaults({
     meta: { hoyISO: "2026-12-10" },
@@ -621,11 +683,56 @@ test("the December-to-January example estimates 10% of the open December profit 
   assert.equal(metricas.totalGastos, 358000);
   assert.equal(metricas.gananciaAntesDiezmo, 102000);
   assert.equal(metricas.diezmoMonto, 0);
-  assert.equal(metricas.diezmoProvisionalBaseMonto, 235000);
-  assert.equal(metricas.diezmoProvisional, 23500);
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 102000);
+  assert.equal(metricas.diezmoProvisional, 10200);
   assert.equal(metricas.diezmoProvisionalInicio, "2026-12-10");
-  assert.equal(metricas.diezmoProvisionalFin, "2026-12-31");
-  assert.equal(metricas.saldoEstimado, 78500);
+  assert.equal(metricas.diezmoProvisionalFin, "2027-01-10");
+  assert.equal(metricas.saldoEstimado, 91800);
+});
+
+test("the open tithe estimate uses the selected financial period's assigned movements", () => {
+  const periodoMensualId = "period_2026-12-11_2027-01-10";
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2026-12-19" },
+    periodosFinancieros: [{
+      id: periodoMensualId,
+      inicio: "2026-12-11",
+      fin: "2027-01-10",
+      opcion: "1m",
+      estado: "abierto"
+    }],
+    cobros: [
+      { fecha: "2026-12-19", monto: 100000, periodoId: "period_daily" },
+      { fecha: "2026-12-17", monto: 200000, periodoId: "period_weekly" },
+      { fecha: "2026-12-12", monto: 300000, periodoId: periodoMensualId }
+    ],
+    otrosGastos: [
+      { fecha: "2026-12-19", fechaPago: "2026-12-19", valor: 20000, periodoId: "period_daily" },
+      { fecha: "2026-12-17", fechaPago: "2026-12-17", valor: 40000, periodoId: "period_weekly" },
+      { fecha: "2026-12-12", fechaPago: "2026-12-12", valor: 60000, periodoId: periodoMensualId }
+    ],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2026-12-11",
+      primeraAplicacion: "2026-12-11",
+      estado: "activa"
+    }]
+  });
+
+  const metricas = calcularServidorMetricas(
+    estado, "2026-12-11", "2027-01-10", "1m"
+  );
+
+  assert.equal(metricas.ingresos, 300000);
+  assert.equal(metricas.totalGastos, 60000);
+  assert.equal(metricas.gananciaAntesDiezmo, 240000);
+  assert.equal(metricas.diezmoProvisionalBaseMonto, 240000);
+  assert.equal(metricas.diezmoProvisional, 24000);
+  assert.equal(metricas.saldoEstimado, 216000);
 });
 
 test("tithe reconciliation uses transaction dates for movements assigned to a longer period", () => {
@@ -712,6 +819,301 @@ test("tithe reconciliation uses the historical frequency and amount after rule c
   assert.equal(februaryIngresoSemana.frecuencia, "Semanal");
   assert.equal(februaryIngresoSemana.monto, 400000);
   assert.equal(februaryIngresoSemana.configuracionId, "tithe-weekly");
+});
+
+test("closed financial periods reconcile tithe using their selected cadence", () => {
+  const cases = [
+    { option: "1d", start: "2024-02-29", end: "2024-02-29", previous: "2024-02-28" },
+    { option: "7d", start: "2024-02-26", end: "2024-03-03", previous: "2024-02-25" },
+    { option: "15d", start: "2024-02-16", end: "2024-02-29", previous: "2024-02-15" },
+    { option: "1m", start: "2024-03-01", end: "2024-03-31", previous: "2024-02-29" },
+    { option: "3m", start: "2024-04-01", end: "2024-06-30", previous: "2024-03-31" },
+    { option: "6m", start: "2024-07-01", end: "2024-12-31", previous: "2024-06-30" },
+    { option: "1y", start: "2025-01-01", end: "2025-12-31", previous: "2024-12-31" }
+  ];
+
+  for (const period of cases) {
+    const periodId = `period_${period.start}_${period.end}`;
+    const estado = estadoConDefaults({
+      meta: { hoyISO: period.previous },
+      periodosFinancieros: [{
+        id: periodId,
+        opcion: period.option,
+        inicio: period.start,
+        fin: period.end,
+        estado: "cerrado"
+      }],
+      cobros: [{ fecha: period.end, monto: 100000 }],
+      otrosGastos: [{
+        fecha: period.end,
+        fechaPago: period.end,
+        estadoPago: "pagado",
+        valor: 10000
+      }],
+      apartados: [{
+        id: "apa_diezmo",
+        nombre: "Diezmo",
+        tipo: "porcentaje",
+        valor: 10,
+        frecuencia: "Mensual",
+        fechaInicio: period.start,
+        primeraAplicacion: period.start,
+        estado: "activa"
+      }]
+    });
+
+    const resultado = conciliarDiezmoDeducciones(estado, period.previous);
+    const deduccion = resultado.deductions.find(
+      (item) => item.inicio === period.start && item.fin === period.end
+    );
+
+    assert.equal(resultado.added, 1, period.option);
+    assert.equal(deduccion.frecuencia, ({
+      "1d": "Diario",
+      "7d": "Semanal",
+      "15d": "Quincenal",
+      "1m": "Mensual",
+      "3m": "Trimestral",
+      "6m": "Semestral",
+      "1y": "Anual"
+    })[period.option], period.option);
+    assert.equal(deduccion.monto, 9000, period.option);
+    assert.equal(conciliarDiezmoDeducciones(estado, period.previous).added, 0, period.option);
+
+    const metricas = calcularServidorMetricas(
+      estado, period.start, period.end, period.option
+    );
+    assert.equal(metricas.diezmoMonto, 9000, period.option);
+    assert.equal(metricas.diezmoProvisional, 0, period.option);
+  }
+});
+
+test("tithe reconciliation does not duplicate a legacy deduction overlapping a closed period", () => {
+  const existingDeduction = {
+    id: "die_apa_diezmo_2025-02-01_2025-02-28",
+    estado: "definitivo",
+    frecuencia: "Mensual",
+    inicio: "2025-02-01",
+    fin: "2025-02-28",
+    monto: 9000
+  };
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2025-03-01" },
+    periodosFinancieros: [{
+      id: "week-closed",
+      opcion: "7d",
+      inicio: "2025-02-10",
+      fin: "2025-02-16",
+      estado: "cerrado"
+    }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2025-01-01",
+      primeraAplicacion: "2025-01-01",
+      estado: "activa",
+      deducciones: [existingDeduction]
+    }]
+  });
+
+  const resultado = conciliarDiezmoDeducciones(estado, "2025-03-01");
+  const deduccionesQueSolapanFebrero = resultado.deductions.filter(
+    (deduccion) => deduccion.inicio <= "2025-02-28" && deduccion.fin >= "2025-02-01"
+  );
+
+  assert.equal(deduccionesQueSolapanFebrero.length, 1);
+  assert.equal(deduccionesQueSolapanFebrero[0].id, existingDeduction.id);
+  assert.equal(
+    resultado.deductions.some(
+      (deduccion) => deduccion.inicio === "2025-02-01" && deduccion.fin === "2025-02-09"
+    ),
+    false
+  );
+  assert.equal(
+    resultado.deductions.some(
+      (deduccion) => deduccion.inicio === "2025-02-17" && deduccion.fin === "2025-02-28"
+    ),
+    false
+  );
+});
+
+test("non-monthly periods retain the configured fixed tithe amount", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2023-12-31" },
+    periodosFinancieros: [{
+      id: "quarter-fixed",
+      opcion: "3m",
+      inicio: "2024-01-01",
+      fin: "2024-03-31",
+      estado: "cerrado"
+    }],
+    cobros: [{ fecha: "2024-03-31", monto: 1000000 }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2024-01-01",
+      primeraAplicacion: "2024-01-01",
+      estado: "activa",
+      configuraciones: [{
+        id: "fixed-quarterly-tithe",
+        fechaEfectiva: "2024-01-01",
+        tipo: "fijo",
+        valor: 7000,
+        frecuencia: "Mensual",
+        fechaInicio: "2024-01-01",
+        primeraAplicacion: "2024-01-01",
+        estado: "activa"
+      }]
+    }]
+  });
+
+  const resultado = conciliarDiezmoDeducciones(estado, "2023-12-31");
+
+  assert.equal(resultado.added, 1);
+  assert.equal(resultado.deductions[0].frecuencia, "Trimestral");
+  assert.equal(resultado.deductions[0].tipo, "fijo");
+  assert.equal(resultado.deductions[0].valorConfigurado, 7000);
+  assert.equal(resultado.deductions[0].monto, 7000);
+});
+
+test("closed monthly periods reconcile date-only tithe updates and stop showing provisional duplicates", () => {
+  const periodoId = "period_2026-12-11_2027-01-10";
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2026-12-19" },
+    periodosFinancieros: [{
+      id: periodoId,
+      opcion: "1m",
+      etiqueta: "Personalizado · 11 dic 2026 al 10 ene 2027",
+      inicio: "2026-12-11",
+      fin: "2027-01-10",
+      estado: "cerrado",
+      cerradoEn: "2026-12-19T12:00:00.000Z"
+    }],
+    cobros: [{ fecha: "2026-12-19", monto: 3200000, periodoId }],
+    otrosGastos: [{
+      fecha: "2026-12-19",
+      fechaPago: "2026-12-19",
+      estadoPago: "pagado",
+      categoria: "Transporte",
+      tipo: "Trabajo",
+      valor: 500000,
+      periodoId
+    }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2026-05-11",
+      primeraAplicacion: "2026-05-11",
+      estado: "activa",
+      deducciones: [],
+      configuraciones: [
+        {
+          id: "tithe-before-date-edit",
+          fechaEfectiva: "2026-12-19",
+          tipo: "porcentaje",
+          valor: 10,
+          frecuencia: "Mensual",
+          fechaInicio: "2026-12-19",
+          primeraAplicacion: "2026-12-19",
+          estado: "activa"
+        },
+        {
+          id: "tithe-after-date-edit",
+          fechaEfectiva: "2026-12-19",
+          tipo: "porcentaje",
+          valor: 10,
+          frecuencia: "Mensual",
+          estado: "activa"
+        }
+      ]
+    }]
+  });
+
+  const estadoAbierto = structuredClone(estado);
+  estadoAbierto.periodosFinancieros[0].estado = "abierto";
+  const estimacion = calcularServidorMetricas(
+    estadoAbierto, "2026-12-11", "2027-01-10", "1m"
+  );
+  assert.equal(estimacion.diezmoProvisional, 270000);
+
+  const reconciliacion = conciliarDiezmoDeducciones(estado, "2026-12-19");
+  assert.equal(reconciliacion.added, 1);
+  assert.deepEqual(
+    reconciliacion.deductions.map(({ inicio, fin, monto, configuracionId }) => ({
+      inicio, fin, monto, configuracionId
+    })),
+    [{
+      inicio: "2026-12-11",
+      fin: "2027-01-10",
+      monto: 270000,
+      configuracionId: "tithe-after-date-edit"
+    }]
+  );
+
+  const metricasCerradas = calcularServidorMetricas(
+    estado, "2026-12-11", "2027-01-10", "1m"
+  );
+  assert.equal(metricasCerradas.diezmoMonto, estimacion.diezmoProvisional);
+  assert.equal(metricasCerradas.diezmoProvisional, 0);
+  assert.equal(metricasCerradas.saldoEstimado, 2430000);
+  assert.equal(conciliarDiezmoDeducciones(estado, "2026-12-19").added, 0);
+});
+
+test("tithe reconciliation still defers a closed period when its calculation changes mid-period", () => {
+  const estado = estadoConDefaults({
+    meta: { hoyISO: "2026-12-19" },
+    periodosFinancieros: [{
+      id: "period_2026-12-11_2027-01-10",
+      opcion: "1m",
+      etiqueta: "Personalizado · 11 dic 2026 al 10 ene 2027",
+      inicio: "2026-12-11",
+      fin: "2027-01-10",
+      estado: "cerrado",
+      cerradoEn: "2026-12-19T12:00:00.000Z"
+    }],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 20,
+      frecuencia: "Mensual",
+      fechaInicio: "2026-05-11",
+      primeraAplicacion: "2026-05-11",
+      estado: "activa",
+      deducciones: [],
+      configuraciones: [
+        {
+          id: "tithe-before-rate-edit",
+          fechaEfectiva: "2026-12-19",
+          tipo: "porcentaje",
+          valor: 10,
+          frecuencia: "Mensual",
+          estado: "activa"
+        },
+        {
+          id: "tithe-after-rate-edit",
+          fechaEfectiva: "2026-12-19",
+          tipo: "porcentaje",
+          valor: 20,
+          frecuencia: "Mensual",
+          estado: "activa"
+        }
+      ]
+    }]
+  });
+
+  const reconciliacion = conciliarDiezmoDeducciones(estado, "2026-12-19");
+  assert.equal(reconciliacion.added, 0);
+  assert.deepEqual(reconciliacion.deductions, []);
 });
 
 test("a closed future monthly period gets a definitive tithe and calculates savings after it", () => {

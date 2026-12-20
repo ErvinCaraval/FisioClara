@@ -276,6 +276,21 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
     expect(Math.abs(dimensiones[0].y - dimensiones[1].y)).toBeLessThan(1);
   };
   const viewportEscritorio = pagina.viewportSize() || { width: 1280, height: 720 };
+  await pagina.setViewportSize({ width: 852, height: 900 });
+  const resumenYFiltroVistaEscritorio = await Promise.all([
+    pagina.locator(".income-total-card").boundingBox(),
+    pagina.locator(".income-filter-row").boundingBox()
+  ]);
+  expect(
+    Math.abs(resumenYFiltroVistaEscritorio[0].y - resumenYFiltroVistaEscritorio[1].y)
+  ).toBeLessThan(2);
+  expect(
+    Math.abs(resumenYFiltroVistaEscritorio[0].height - resumenYFiltroVistaEscritorio[1].height)
+  ).toBeLessThan(2);
+  expect(
+    resumenYFiltroVistaEscritorio[0].x + resumenYFiltroVistaEscritorio[0].width
+  ).toBeLessThanOrEqual(resumenYFiltroVistaEscritorio[1].x);
+  await pagina.setViewportSize(viewportEscritorio);
   comprobarSimetriaBotones(await medirBotonesIngresos());
   await pagina.setViewportSize({ width: 390, height: 844 });
   comprobarSimetriaBotones(await medirBotonesIngresos());
@@ -345,6 +360,12 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
     "Citas"
   ]);
   await pagina.locator("#incomeOriginFilter").selectOption("manual");
+  const resumenYFiltro = await Promise.all([
+    pagina.locator(".income-total-card").boundingBox(),
+    pagina.locator(".income-filter-row").boundingBox()
+  ]);
+  expect(Math.abs(resumenYFiltro[0].y - resumenYFiltro[1].y)).toBeLessThan(2);
+  expect(resumenYFiltro[0].x + resumenYFiltro[0].width).toBeLessThanOrEqual(resumenYFiltro[1].x);
   await expect(pagina.locator(".income-origins-grid")).toContainText("Manuales");
   await expect(pagina.locator(".income-origins-grid")).toContainText("$85.000");
   await expect(pagina.locator('[aria-label="Ingresos por fuente"]')).toContainText(

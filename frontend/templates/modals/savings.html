@@ -20,26 +20,9 @@
     </div>
     {{#isTithe}}
     <div class="field-group">
-      <label class="field-label" for="apFrecuencia">¿Con qué frecuencia se calcula?</label>
-      <select id="apFrecuencia" class="input-box">
-        <option value="Diario">Diario</option>
-        <option value="Semanal">Semanal</option>
-        <option value="Quincenal">Quincenal</option>
-        <option value="Mensual">Mensual</option>
-        <option value="Trimestral">Trimestral</option>
-        <option value="Semestral">Semestral</option>
-        <option value="Anual">Anual</option>
-      </select>
-    </div>
-    <div class="form-grid-2">
-      <div class="field-group">
-        <label class="field-label" for="apTitheStart">Fecha de inicio</label>
-        <input type="date" id="apTitheStart" class="input-box" value="{{titheStart}}" />
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="apTitheFirst">Primera aplicación</label>
-        <input type="date" id="apTitheFirst" class="input-box" value="{{titheFirst}}" />
-      </div>
+      <span class="field-label">Período al que se aplica</span>
+      <p class="field-help"><strong>{{tithePeriod}}</strong></p>
+      <p class="field-help">El diezmo usará este rango y se guardará con el período financiero seleccionado.</p>
     </div>
     <div class="field-group">
       <label class="field-label" for="apTitheStatus">Estado</label>
@@ -65,10 +48,12 @@
     </select>
   </div>
   {{/isTithe}}
+  {{^isTithe}}
   <div class="field-group">
     <label class="field-label" for="apDestino">¿Dónde lo guardas o a quién lo entregas?</label>
     <input type="text" id="apDestino" class="input-box" value="{{destination}}" placeholder="Ej. Cuenta ahorro, Bolsillo impuestos" />
   </div>
+  {{/isTithe}}
   <button type="button" class="btn-sm btn-primary btn-full" id="btnSaveAp">{{submitLabel}}</button>
   {{#canDelete}}
   <p class="field-help modal-action-spaced">Al eliminarlo, también se borrarán los aportes que registraste para este apartado.</p>

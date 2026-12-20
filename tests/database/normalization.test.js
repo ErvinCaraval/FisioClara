@@ -1336,7 +1336,7 @@ test("database constraints reject invalid domains, malformed phones, and unsafe 
   }
 });
 
-test("the database rejects empty period closures and keeps valid closures on state writes", async () => {
+test("the database requires income or expense for period closures", async () => {
   const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
   const cliente = await grupoConexiones.connect();
   const periodo = {
@@ -1380,6 +1380,35 @@ test("the database rejects empty period closures and keeps valid closures on sta
     await cliente.query("ROLLBACK");
 
     await cliente.query("BEGIN");
+    const periodoSoloAportes = periodos[2];
+    await cliente.query(
+      `INSERT INTO periodos_financieros
+         (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en)
+       VALUES ($1, $2, $3, $4, $5, 'cerrado', NOW())`,
+      [
+        periodoSoloAportes.id,
+        periodoSoloAportes.opcion,
+        periodoSoloAportes.etiqueta,
+        periodoSoloAportes.inicio,
+        periodoSoloAportes.fin
+      ]
+    );
+    await cliente.query(
+      `INSERT INTO entregas_apartado
+         (id, apartado_id, sort_order, fecha, monto, periodo_id, nombre_regla_snapshot)
+       VALUES ('aporte_periodo_sin_ingreso_gasto', 'apa_diezmo', 0,
+               '2026-03-15', 1000, $1, 'Diezmo')`,
+      [periodoSoloAportes.id]
+    );
+    await assert.rejects(
+      cliente.query("COMMIT"),
+      (error) =>
+        error.code === "23514" &&
+        error.constraint === "ck_periodos_financieros_nonempty_close"
+    );
+    await cliente.query("ROLLBACK");
+
+    await cliente.query("BEGIN");
     for (const periodoValido of periodos) {
       await cliente.query(
         `INSERT INTO periodos_financieros
@@ -1399,6 +1428,12 @@ test("the database rejects empty period closures and keeps valid closures on sta
          (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
        VALUES ('cobro_periodo_valido', 0, $1, '2026-01-15', 25000, 'Efectivo', 'Cliente', '')`,
       [periodo.id]
+    );
+    await cliente.query(
+      `INSERT INTO cobros
+         (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
+       VALUES ('cobro_periodo_tercero', 1, $1, '2026-03-15', 5000, 'Efectivo', 'Cliente', '')`,
+      [periodos[2].id]
     );
     await cliente.query(
       `INSERT INTO categorias_gastos (id, sort_order, nombre, frecuencia, tipo)

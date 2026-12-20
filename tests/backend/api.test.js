@@ -62,21 +62,55 @@ test("authenticated API requests resolve the database from the verified session 
 
 test("expense formula preview and financial projections use the authenticated backend", async () => {
   const tenantIds = [];
+  const exactHistory = [
+    { start: "2026-06-11", end: "2026-07-10", income: 4100000, expense: 700000 },
+    { start: "2026-07-11", end: "2026-08-10", income: 4250000, expense: 650000 },
+    { start: "2026-08-11", end: "2026-09-10", income: 4400000, expense: 620000 },
+    { start: "2026-09-11", end: "2026-10-10", income: 4550000, expense: 600000 },
+    { start: "2026-10-11", end: "2026-11-10", income: 4700000, expense: 575000 },
+    { start: "2026-11-11", end: "2026-12-10", income: 4850000, expense: 550000 }
+  ];
   const state = {
-    periodosFinancieros: [{
-      id: "period_closed",
-      inicio: "2026-01-01",
-      fin: "2026-01-31",
-      estado: "cerrado"
-    }],
-    cobros: [{ periodoId: "period_closed", fecha: "2026-01-10", monto: 100000 }],
-    otrosGastos: [{
-      periodoId: "period_closed",
-      fechaPago: "2026-01-15",
-      estadoPago: "pagado",
-      categoria: "Insumos",
-      valor: 40000
-    }]
+    periodosFinancieros: [
+      {
+        id: "period_closed",
+        inicio: "2026-01-01",
+        fin: "2026-01-31",
+        estado: "cerrado"
+      },
+      ...exactHistory.map((period, index) => ({
+        id: `period_closed_exact_${index + 1}`,
+        inicio: period.start,
+        fin: period.end,
+        opcion: "1m",
+        intervalo: 1,
+        estado: "cerrado"
+      }))
+    ],
+    cobros: [
+      { periodoId: "period_closed", fecha: "2026-01-10", monto: 100000 },
+      ...exactHistory.map((period, index) => ({
+        periodoId: `period_closed_exact_${index + 1}`,
+        fecha: period.end,
+        monto: period.income
+      }))
+    ],
+    otrosGastos: [
+      {
+        periodoId: "period_closed",
+        fechaPago: "2026-01-15",
+        estadoPago: "pagado",
+        categoria: "Insumos",
+        valor: 40000
+      },
+      ...exactHistory.map((period, index) => ({
+        periodoId: `period_closed_exact_${index + 1}`,
+        fechaPago: period.end,
+        estadoPago: "pagado",
+        categoria: "Insumos",
+        valor: period.expense
+      }))
+    ]
   };
   const db = {
     forUser(userId) {
@@ -133,18 +167,17 @@ test("expense formula preview and financial projections use the authenticated ba
 
   const projection = await invoke({
     method: "GET",
-    path: "/api/finance/projections?periods=1&horizon=1"
+    path: "/api/finance/projections?periods=1&horizon=1&referenceStart=2026-01-01&referenceEnd=2026-01-31&referenceOption=1m&referenceMode=calendario&referenceInterval=1&referenceAnchor=2026-01-01"
   });
   assert.equal(projection.statusCode, 200);
   const projectionData = JSON.parse(projection.body);
   assert.equal(projectionData.model, "tendencia_financiera_robusta_v2");
   assert.equal(projectionData.historical[0].income, 100000);
+  assert.equal(projectionData.referenceRange.start, "2026-01-01");
+  assert.equal(projectionData.forecasts[0].start, "2026-02-01");
+  assert.equal(projectionData.forecasts[0].end, "2026-02-28");
   assert.equal(projectionData.validationPeriodCount, 0);
-  assert.equal(
-    projectionData.forecasts[0].ranges.balance.minimo,
-    projectionData.forecasts[0].ranges.ingresos.minimo -
-      projectionData.forecasts[0].ranges.gastos.maximo
-  );
+  assert.equal(projectionData.forecasts[0].ranges.balance, null);
   assert.deepEqual(
     Object.keys(projectionData.forecasts[0].escenarios),
     ["prudente", "base", "favorable"]
@@ -154,7 +187,40 @@ test("expense formula preview and financial projections use the authenticated ba
     projectionData.forecasts[0].balance
   );
   assert.equal(projectionData.forecasts[0].pipelineCitas.count, 0);
-  assert.deepEqual(tenantIds, [42, 42, 42]);
+  const exactProjection = await invoke({
+    method: "GET",
+    path: "/api/finance/projections?periods=6&horizon=3&referenceStart=2026-12-11&referenceEnd=2027-01-10&referenceOption=1m&referenceMode=rango&referenceInterval=1&referenceAnchor=2027-01-11"
+  });
+  assert.equal(exactProjection.statusCode, 200);
+  const exactProjectionData = JSON.parse(exactProjection.body);
+  assert.deepEqual(exactProjectionData.referenceRange, {
+    start: "2026-12-11",
+    end: "2027-01-10",
+    option: "1m",
+    mode: "rango",
+    interval: 1
+  });
+  assert.equal(exactProjectionData.historical.length, 6);
+  assert.equal(exactProjectionData.forecasts.length, 3);
+  assert.equal(exactProjectionData.forecasts[0].start, "2027-01-11");
+  assert.equal(exactProjectionData.forecasts[0].end, "2027-02-10");
+  const exactProjectionWithoutAnchor = await invoke({
+    method: "GET",
+    path: "/api/finance/projections?periods=1&horizon=1&referenceStart=2026-01-01&referenceEnd=2026-01-31&referenceOption=1m&referenceMode=rango&referenceInterval=1"
+  });
+  assert.equal(exactProjectionWithoutAnchor.statusCode, 200);
+  assert.equal(
+    JSON.parse(exactProjectionWithoutAnchor.body).referenceRange.mode,
+    "rango"
+  );
+  await assert.rejects(
+    invoke({
+      method: "GET",
+      path: "/api/finance/projections?referenceStart=2026-02-30"
+    }),
+    /Los parámetros de la proyección no son válidos/
+  );
+  assert.deepEqual(tenantIds, [42, 42, 42, 42, 42, 42]);
 });
 
 test("closed-period API deletion persists only appointments still awaiting care", async () => {
@@ -1642,7 +1708,21 @@ test("the API rejects closing an empty financial period but accepts one with a p
       body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
     });
     assert.equal(respuestaVacia.status, 409);
-    assert.match((await respuestaVacia.json()).error, /período vacío/);
+    assert.match((await respuestaVacia.json()).error, /ingresos ni gastos/);
+
+    estado.apartados[0].entregas.push({
+      id: "aporte_sin_ingreso_ni_gasto",
+      fecha: "2026-01-15",
+      monto: 1000,
+      periodoId
+    });
+    const respuestaSoloAporte = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+    assert.equal(respuestaSoloAporte.status, 409);
+    assert.match((await respuestaSoloAporte.json()).error, /ingresos ni gastos/);
 
     estado.cobros.push({
       id: "cobro_periodo_no_vacio",

@@ -8,7 +8,7 @@ import { mismosAjustesPorPeriodo } from "../core/period-config.js";
 import {
   crearContextoPeriodo,
   movimientoPerteneceAlPeriodo,
-  periodoTieneMovimientosFinancieros
+  periodoTieneIngresosOGastos
 } from "../core/financial-periods.js";
 
 function crearRangoResolver(estado, periodoOrigen) {
@@ -297,7 +297,7 @@ function crearApartmentsModelo(estado, obtenerActivoRango, servidorMetricas) {
         id: diezmo.id,
         name: diezmo.nombre || "Diezmo",
         value: diezmo.tipo === "porcentaje" ? `${diezmo.valor}%` : formatearCOP(diezmo.valor),
-        frequency: diezmo.frecuencia || "Mensual",
+        period: informacion.range.label,
         status: diezmo.estado || "activa"
       }
     : null;
@@ -389,6 +389,44 @@ function crearAnalisisModelo(estado, servidorMetricas, anteriorMetricas) {
   };
 }
 
+function mismaCadencia(periodo, configuracion, rango) {
+  if (periodo.opcion && periodo.opcion !== configuracion.opcion) return false;
+  const coincideConPeriodo = (ajustes) => {
+    const resuelto = resolverPeriodoRango(ajustes, periodo.inicio);
+    return resuelto.start === periodo.inicio && resuelto.end === periodo.fin;
+  };
+  const coincideConReferencia = (ajustes) => {
+    const resuelto = resolverPeriodoRango(ajustes, rango.start);
+    return resuelto.start === rango.start && resuelto.end === rango.end;
+  };
+  const calendario = {
+    opcion: configuracion.opcion,
+    modoPeriodo: "calendario",
+    weekStartDay: configuracion.weekStartDay
+  };
+  if (configuracion.modoPeriodo === "anclado") {
+    return coincideConPeriodo({
+      ...configuracion,
+      fechaReferencia: periodo.inicio
+    });
+  }
+  if (configuracion.modoPeriodo !== "rango") return coincideConPeriodo(calendario);
+  if (coincideConReferencia(calendario)) return coincideConPeriodo(calendario);
+  const anclado = {
+    opcion: configuracion.opcion,
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: configuracion.fechaAncla || rango.start
+  };
+  try {
+    if (coincideConReferencia(anclado)) return coincideConPeriodo(anclado);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+  return periodo.fin >= periodo.inicio &&
+    diferenciaDiasISO(periodo.inicio, periodo.fin) === diferenciaDiasISO(rango.start, rango.end);
+}
+
 function crearProyeccionesModelo(estado, {
   projectionData: datosProyeccion = null,
   projectionPeriodCount: cantidadPeriodos = 0,
@@ -396,22 +434,40 @@ function crearProyeccionesModelo(estado, {
   projectionLoading: cargando = false,
   projectionError: error = null
 }) {
-  const periodosCerrados = (estado.periodosFinancieros || [])
-    .filter((periodo) => periodo.estado === "cerrado")
-    .sort((a, b) => a.fin.localeCompare(b.fin));
   const configuracion = estado.config.selectorGlobal;
   const referencia = configuracion.fechaReferencia || estado.meta.hoyISO;
   const rango = resolverPeriodoRango(configuracion, referencia);
   const contextoPeriodo = crearContextoPeriodo(configuracion, rango);
+  const periodosCerrados = (estado.periodosFinancieros || [])
+    .filter((periodo) =>
+      periodo.estado === "cerrado" &&
+      (
+        periodo.fin < rango.start ||
+        (periodo.inicio === rango.start && periodo.fin === rango.end)
+      ) &&
+      mismaCadencia(periodo, configuracion, rango)
+    )
+    .sort((a, b) => a.fin.localeCompare(b.fin) || a.inicio.localeCompare(b.inicio));
   return {
     tab: "proyecciones",
     closedPeriodCount: periodosCerrados.length,
     config: configuracion,
     range: rango,
     activeRange: rango,
+    projectionReference: {
+      start: rango.start,
+      end: rango.end,
+      option: configuracion.opcion || "1m",
+      mode: configuracion.modoPeriodo || "calendario",
+      interval: Number(configuracion.intervalo) || 1,
+      anchor: configuracion.fechaAncla || rango.start,
+      ...(Number.isInteger(configuracion.weekStartDay)
+        ? { weekStartDay: configuracion.weekStartDay }
+        : {})
+    },
     periodContext: contextoPeriodo,
     periodClosed: periodosCerrados.some((periodo) => periodo.id === contextoPeriodo.id),
-    periodHasMovements: periodoTieneMovimientosFinancieros(estado, contextoPeriodo),
+    periodCanClose: periodoTieneIngresosOGastos(estado, contextoPeriodo),
     showTodayButton: estado.meta.hoyISO < rango.start || estado.meta.hoyISO > rango.end,
     periodOptions: PERIODO_OPCIONES,
     projectionPeriodCount: cantidadPeriodos,

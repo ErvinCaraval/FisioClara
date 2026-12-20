@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { expect } from "./playwright-api.js";
 import { prueba, navegarA, leerRemotoEstado, esperarForRemotoEstado } from "./support.js";
+import { resolverPeriodoRango } from "../../../frontend/src/core/periods.js";
 
 function anteriorMes(hoyISO) {
   const [ano, mes] = hoyISO.split("-").map(Number);
@@ -16,18 +17,39 @@ prueba("configures tithe and savings rules while retaining real rule contributio
   await expect(pagina.locator("#appMain")).not.toContainText("Metas de ahorro");
   const { state: inicial } = await leerRemotoEstado(solicitud);
   const hoy = inicial.meta.hoyISO;
+  const rangoPeriodoActual = resolverPeriodoRango(inicial.config.selectorGlobal, hoy);
+  const frecuenciaPorOpcion = {
+    "1d": "Diario",
+    "7d": "Semanal",
+    "15d": "Quincenal",
+    "1m": "Mensual",
+    "3m": "Trimestral",
+    "6m": "Semestral",
+    "1y": "Anual"
+  };
+  const opcionPeriodoActual = inicial.config.selectorGlobal.opcion;
+  const frecuenciaPeriodoActual = frecuenciaPorOpcion[opcionPeriodoActual];
 
   await pagina.locator('[data-edit-ap="apa_diezmo"]').click();
+  await expect(pagina.locator("#modalBackdrop")).toContainText("Período al que se aplica");
+  await expect(pagina.locator("#modalBackdrop")).not.toContainText("Fecha de inicio");
+  await expect(pagina.locator("#modalBackdrop")).not.toContainText("Primera aplicación");
+  await expect(pagina.locator("#modalBackdrop")).not.toContainText("¿Dónde lo guardas o a quién lo entregas?");
   await pagina.locator("#apVal").fill("15");
-  await pagina.locator("#apFrecuencia").selectOption("Trimestral");
-  await pagina.locator("#apTitheStart").fill(hoy);
-  await pagina.locator("#apTitheFirst").fill(hoy);
+  await expect(pagina.locator("#apDestino")).toHaveCount(0);
   await pagina.locator("#btnSaveAp").click();
   let estado = await esperarForRemotoEstado(solicitud, (remoto) => {
     const regla = remoto.apartados.find((elemento) => elemento.id === "apa_diezmo");
-    return regla?.valor === 15 && regla.frecuencia === "Trimestral";
+    return regla?.valor === 15 && regla.frecuencia === frecuenciaPeriodoActual;
   });
   expect(estado.apartados.find((elemento) => elemento.id === "apa_diezmo").configuraciones.length).toBeGreaterThan(0);
+  expect(estado.periodosFinancieros.some(
+    (periodo) =>
+      periodo.estado === "abierto" &&
+      periodo.opcion === opcionPeriodoActual &&
+      periodo.inicio === rangoPeriodoActual.start &&
+      periodo.fin === rangoPeriodoActual.end
+  )).toBe(true);
 
   await pagina.locator("#btnNewApartado").click();
   await pagina.locator("#apNom").fill("Ahorro QA");
