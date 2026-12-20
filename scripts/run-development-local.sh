@@ -110,7 +110,7 @@ PORT=4175 \
 HTTPS_KEY_FILE="$KEY_ENV" \
 HTTPS_CERT_FILE="$CERT_ENV" \
 GOOGLE_REDIRECT_URI=https://localhost:4173/api/auth/google/callback \
-node --env-file="$ENV_FILE" "$ROOT/backend/src/server.js" &
+node --watch --env-file="$ENV_FILE" "$ROOT/backend/src/server.js" &
 BACKEND_PID=$!
 
 (

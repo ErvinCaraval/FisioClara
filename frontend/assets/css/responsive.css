@@ -209,6 +209,28 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .income-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+    grid-column: 1 / -1;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .income-total-card {
+    width: min(100%, 720px);
+  }
+
+  .income-filter-row {
+    width: 100%;
+    min-height: 150px;
+    margin-left: 0;
+  }
+
+  .income-overview > .income-methods-card {
+    grid-column: 1 / -1;
+  }
+
   .modal-backdrop {
     align-items: center;
   }
@@ -352,22 +374,6 @@
     grid-row: 2;
     justify-self: end;
     width: min(100%, 360px);
-  }
-
-  .income-overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-column: 1 / -1;
-    align-items: stretch;
-    gap: 18px;
-  }
-
-  .income-total-card {
-    width: min(100%, 720px);
-  }
-
-  .income-overview > * {
-    height: 100%;
   }
 
   .income-pending,

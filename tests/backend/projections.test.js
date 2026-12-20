@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crearProyeccionesFinancieras } from "../../backend/src/finance/projections.js";
-import { crearCompromisosFuturos } from "../../backend/src/finance/projections/drivers.js";
+import {
+  crearCompromisosFuturos
+} from "../../backend/src/finance/projections/drivers.js";
+import { crearRangoFechas } from "../../backend/src/finance/projections/scenarios.js";
 
 function crearEstado(cantidades) {
   const periodosFinancieros = cantidades.map((_, indice) => {
@@ -78,11 +81,71 @@ test("projections return a cautious baseline for one closed period", () => {
   assert.equal(result.model, "tendencia_financiera_robusta_v2");
   assert.equal(result.forecasts.length, 2);
   assert.equal(result.forecasts[0].balance, 60000);
-  assert.equal(result.forecasts[0].ranges.balance.minimo,
-    result.forecasts[0].ranges.ingresos.minimo - result.forecasts[0].ranges.gastos.maximo);
-  assert.ok(result.forecasts[0].ranges.ingresos.minimo <= result.forecasts[0].ingresos);
-  assert.ok(result.forecasts[0].ranges.ingresos.maximo >= result.forecasts[0].ingresos);
+  assert.equal(result.forecasts[0].ranges.balance, null);
+  assert.equal(result.forecasts[0].ranges.ingresos, null);
+  assert.match(result.confidenceExplanation, /sin atribuirles un margen de confianza inventado/);
   assert.match(result.recommendations[0].detail, /un solo período/);
+});
+
+test("projected tithe uses the selected weekly financial period when the rule is monthly", () => {
+  const periodRanges = [
+    ["2025-01-13", "2025-01-19"],
+    ["2025-01-20", "2025-01-26"],
+    ["2025-01-27", "2025-02-02"]
+  ];
+  const periodosFinancieros = periodRanges.map(([inicio, fin], index) => ({
+    id: `week_${index}`,
+    inicio,
+    fin,
+    opcion: "7d",
+    estado: "cerrado"
+  }));
+  const cobros = periodosFinancieros.map((periodo) => ({
+    periodoId: periodo.id,
+    fecha: periodo.fin,
+    monto: 100000
+  }));
+  const otrosGastos = periodosFinancieros.map((periodo) => ({
+    periodoId: periodo.id,
+    fechaPago: periodo.fin,
+    estadoPago: "pagado",
+    categoria: "Insumos",
+    valor: 10000
+  }));
+  const state = {
+    meta: { hoyISO: "2025-02-03" },
+    periodosFinancieros,
+    cobros,
+    otrosGastos,
+    citas: [],
+    gastosRecurrentes: [],
+    categoriasGastos: [],
+    fuentesIngresos: [],
+    apartados: [{
+      id: "apa_diezmo",
+      nombre: "Diezmo",
+      tipo: "porcentaje",
+      valor: 10,
+      frecuencia: "Mensual",
+      fechaInicio: "2025-01-01",
+      primeraAplicacion: "2025-01-01",
+      estado: "activa"
+    }]
+  };
+  const reference = {
+    start: "2025-02-03",
+    end: "2025-02-09",
+    option: "7d",
+    mode: "rango",
+    weekStartDay: 1
+  };
+
+  const result = crearProyeccionesFinancieras(state, 3, 1, reference);
+
+  assert.equal(result.forecasts[0].start, "2025-02-10");
+  assert.equal(result.forecasts[0].end, "2025-02-16");
+  assert.equal(result.forecasts[0].escenarios.base.operatingBalance, 90000);
+  assert.equal(result.forecasts[0].escenarios.base.tithe, 9000);
 });
 
 test("projections learn an upward trend and exclude unpaid expenses", () => {
@@ -308,7 +371,7 @@ test("scenario forecast integrates refunds, rule-based reserves, pending costs a
   assert.equal(first.compromisos.recurrentes.length, 2);
   assert.equal(first.compromisos.pendientes.length, 1);
   assert.equal(second.compromisos.pendientes.length, 0);
-  assert.equal(first.pipelineCitas.expectedCollection, 60000);
+  assert.equal(first.pipelineCitas.expectedCollection, null);
   assert.equal(first.compromisos.citas[0].personName, "Ana Pérez");
   assert.equal(first.compromisos.citas[0].serviceSummary, "Terapia");
   assert.equal(first.compromisos.citas[0].start, "09:30");
@@ -320,7 +383,7 @@ test("scenario forecast integrates refunds, rule-based reserves, pending costs a
       first.escenarios.base.expensesPending
   );
   assert.equal(first.escenarios.base.expensesRecurring, 30000);
-  assert.equal(first.escenarios.prudente.expensesRecurring, 32500);
+  assert.equal(first.escenarios.prudente.expensesRecurring, 32000);
   assert.equal(first.escenarios.favorable.expensesRecurring, 28000);
   assert.ok(first.escenarios.base.tithe > 0);
   assert.equal(
@@ -336,4 +399,222 @@ test("scenario forecast integrates refunds, rule-based reserves, pending costs a
   );
   assert.ok(first.escenarios.prudente.disposableBalance <= first.escenarios.base.disposableBalance);
   assert.ok(first.escenarios.favorable.disposableBalance >= first.escenarios.base.disposableBalance);
+});
+
+test("calendar forecasts follow each selected cadence across month and year boundaries", () => {
+  const cases = [
+    [{ start: "2024-02-29", end: "2024-02-29", option: "1d", mode: "calendario" },
+      [["2024-03-01", "2024-03-01"], ["2024-03-02", "2024-03-02"]]],
+    [{ start: "2026-03-02", end: "2026-03-08", option: "7d", mode: "calendario", weekStartDay: 1 },
+      [["2026-03-09", "2026-03-15"], ["2026-03-16", "2026-03-22"]]],
+    [{ start: "2026-01-04", end: "2026-01-10", option: "7d", mode: "calendario", weekStartDay: 0 },
+      [["2026-01-11", "2026-01-17"], ["2026-01-18", "2026-01-24"]]],
+    [{ start: "2026-01-16", end: "2026-01-31", option: "15d", mode: "calendario" },
+      [["2026-02-01", "2026-02-15"], ["2026-02-16", "2026-02-28"]]],
+    [{ start: "2024-01-01", end: "2024-01-31", option: "1m", mode: "calendario" },
+      [["2024-02-01", "2024-02-29"], ["2024-03-01", "2024-03-31"]]],
+    [{ start: "2026-10-01", end: "2026-12-31", option: "3m", mode: "calendario" },
+      [["2027-01-01", "2027-03-31"], ["2027-04-01", "2027-06-30"]]],
+    [{ start: "2026-07-01", end: "2026-12-31", option: "6m", mode: "calendario" },
+      [["2027-01-01", "2027-06-30"], ["2027-07-01", "2027-12-31"]]],
+    [{ start: "2024-01-01", end: "2024-12-31", option: "1y", mode: "calendario" },
+      [["2025-01-01", "2025-12-31"], ["2026-01-01", "2026-12-31"]]]
+  ];
+
+  for (const [reference, expected] of cases) {
+    const ranges = crearRangoFechas(reference, 1, expected.length);
+    assert.deepEqual(ranges.map(({ start, end }) => [start, end]), expected);
+  }
+});
+
+test("anchored and exact ranges continue from their configured boundaries", () => {
+  const anchored = crearRangoFechas({
+    start: "2024-01-31",
+    end: "2024-02-28",
+    option: "1m",
+    mode: "anclado",
+    interval: 1,
+    anchor: "2024-01-31"
+  }, 1, 2);
+  assert.deepEqual(
+    anchored.map(({ start, end }) => [start, end]),
+    [["2024-02-29", "2024-03-30"], ["2024-03-31", "2024-04-29"]]
+  );
+
+  const exact = crearRangoFechas({
+    start: "2026-01-10",
+    end: "2026-01-13",
+    option: "1m",
+    mode: "rango",
+    interval: 1,
+    anchor: "2026-01-10"
+  }, 1, 2);
+  assert.deepEqual(
+    exact.map(({ start, end }) => [start, end]),
+    [["2026-01-14", "2026-01-17"], ["2026-01-18", "2026-01-21"]]
+  );
+});
+
+test("monthly exact ranges keep their selected start day instead of a stale anchor", () => {
+  const ranges = crearRangoFechas({
+    start: "2024-01-11",
+    end: "2024-02-10",
+    option: "1m",
+    mode: "rango",
+    interval: 1,
+    anchor: "2024-01-10"
+  }, 1, 3);
+
+  assert.deepEqual(
+    ranges.map(({ start, end }) => [start, end]),
+    [
+      ["2024-02-11", "2024-03-10"],
+      ["2024-03-11", "2024-04-10"],
+      ["2024-04-11", "2024-05-10"]
+    ]
+  );
+});
+
+test("exact monthly projections include prior ranges across negative month offsets", () => {
+  const starts = [
+    "2027-08-11", "2027-09-11", "2027-10-11", "2027-11-11", "2027-12-11",
+    "2028-01-11", "2028-02-11", "2028-03-11", "2028-04-11", "2028-05-11"
+  ];
+  const ends = [
+    "2027-09-10", "2027-10-10", "2027-11-10", "2027-12-10", "2028-01-10",
+    "2028-02-10", "2028-03-10", "2028-04-10", "2028-05-10", "2028-06-10"
+  ];
+  const state = {
+    periodosFinancieros: starts.map((inicio, index) => ({
+      id: `period_${index}`,
+      inicio,
+      fin: ends[index],
+      opcion: "1m",
+      estado: "cerrado"
+    })),
+    cobros: [],
+    otrosGastos: [],
+    gastosRecurrentes: [],
+    citas: [],
+    categoriasGastos: [],
+    fuentesIngresos: [],
+    apartados: []
+  };
+  const reference = {
+    start: "2028-06-11",
+    end: "2028-07-10",
+    option: "1m",
+    mode: "rango",
+    interval: 1,
+    anchor: "2027-01-11"
+  };
+
+  const result = crearProyeccionesFinancieras(state, 10, 1, reference);
+
+  assert.equal(result.availablePeriodCount, 10);
+  assert.equal(result.trainingPeriodCount, 10);
+});
+
+test("training history honors the selected reference date and frequency", () => {
+  const state = crearEstado([[100000, 40000], [110000, 45000], [120000, 50000]]);
+  state.periodosFinancieros.forEach((period) => {
+    period.opcion = "1m";
+  });
+  state.periodosFinancieros.push({
+    id: "daily_period",
+    inicio: "2026-03-30",
+    fin: "2026-03-30",
+    opcion: "1d",
+    estado: "cerrado"
+  });
+  const result = crearProyeccionesFinancieras(state, 2, 1, {
+    start: "2026-03-01",
+    end: "2026-03-31",
+    option: "1m",
+    mode: "calendario",
+    interval: 1,
+    anchor: "2026-03-01"
+  });
+
+  assert.deepEqual(result.historical.map((period) => period.id), ["period_1", "period_2"]);
+  assert.equal(result.referenceRange.end, "2026-03-31");
+  assert.equal(result.forecasts[0].start, "2026-04-01");
+  assert.equal(result.forecasts[0].end, "2026-04-30");
+});
+
+test("income source projections reconcile to gross income and exclude unknown appointment collection rates", () => {
+  const state = crearEstado([[100000, 40000], [120000, 50000], [140000, 60000]]);
+  state.periodosFinancieros.forEach((period) => {
+    period.opcion = "1m";
+  });
+  state.fuentesIngresos = [{
+    id: "source-manual",
+    nombre: "Consulta particular",
+    color: "#123456"
+  }];
+  for (const payment of state.cobros) {
+    payment.origen = "manual";
+    payment.fuenteIngresoId = "source-manual";
+  }
+  state.cobros.push({
+    periodoId: "period_1",
+    fecha: "2026-02-15",
+    monto: 25000,
+    origen: "cita",
+    citaId: "appointment-paid"
+  });
+  state.meta = { hoyISO: "2026-03-31" };
+  state.citas = [{
+    id: "appointment-future",
+    fecha: "2026-04-10",
+    estado: "programada",
+    valor: 50000
+  }];
+  const result = crearProyeccionesFinancieras(state, 3, 1, {
+    start: "2026-03-01",
+    end: "2026-03-31",
+    option: "1m",
+    mode: "calendario",
+    interval: 1,
+    anchor: "2026-03-01"
+  });
+  const forecast = result.forecasts[0];
+  const sources = forecast.escenarios.base.incomeBySource;
+
+  assert.equal(result.historical[1].grossIncomeBySource["source-manual"], 120000);
+  assert.equal(result.historical[1].grossIncomeBySource.__appointments__, 25000);
+  assert.equal(sources.reduce((sum, source) => sum + source.amount, 0), forecast.sources.grossIncome);
+  assert.equal(forecast.pipelineCitas.expectedCollection, null);
+});
+
+test("appointment assumptions use only the selected historical periods and collected payments", () => {
+  const state = crearEstado([[100000, 40000], [110000, 45000], [120000, 50000]]);
+  state.periodosFinancieros.forEach((period) => {
+    period.opcion = "1m";
+  });
+  state.meta = { hoyISO: "2026-03-31" };
+  state.citas = [
+    { id: "in-range-completed", fecha: "2026-01-15", estado: "realizada", valor: 100000 },
+    { id: "in-range-missed", fecha: "2026-02-15", estado: "no_asistio", valor: 100000 },
+    { id: "outside-history", fecha: "2025-12-15", estado: "realizada", valor: 100000 },
+    { id: "future-appointment", fecha: "2026-04-15", estado: "programada", valor: 50000 }
+  ];
+  state.cobros.push(
+    { fecha: "2026-01-15", citaId: "in-range-completed", monto: 80000 },
+    { fecha: "2025-12-15", citaId: "outside-history", monto: 100000 }
+  );
+  const result = crearProyeccionesFinancieras(state, 3, 1, {
+    start: "2026-03-01",
+    end: "2026-03-31",
+    option: "1m",
+    mode: "calendario",
+    interval: 1,
+    anchor: "2026-03-01"
+  });
+
+  assert.equal(result.attendance.sampleSize, 2);
+  assert.equal(result.attendance.attendanceRate, 0.5);
+  assert.equal(result.attendance.collectionSampleSize, 1);
+  assert.equal(result.attendance.collectionRate, 0.8);
+  assert.equal(result.forecasts[0].pipelineCitas.expectedCollection, 20000);
 });

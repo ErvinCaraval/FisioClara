@@ -2,6 +2,21 @@ import { agregarDiasISO, PERIODO_FRECUENCIA_POR_OPCION } from "./calendar.js";
 import { calcularServidorMetricas } from "./metrics.js";
 import { calcularMontoDiezmo, primeroDiezmoIntervalo, obtenerDiezmoConfiguracion } from "./tithe-config.js";
 
+function firmaConfiguracionCalculo(configuracion, diezmo) {
+  return [
+    configuracion.tipo ?? diezmo.tipo ?? null,
+    Number(configuracion.valor ?? diezmo.valor ?? 0),
+    configuracion.estado ?? diezmo.estado ?? "activa",
+    configuracion.fechaFin ?? diezmo.fechaFin ?? null
+  ];
+}
+
+function mismaConfiguracionCalculo(primera, segunda, diezmo) {
+  const primeraFirma = firmaConfiguracionCalculo(primera, diezmo);
+  const segundaFirma = firmaConfiguracionCalculo(segunda, diezmo);
+  return primeraFirma.every((valor, indice) => valor === segundaFirma[indice]);
+}
+
 /**
  * Genera deducciones definitivas de diezmo para períodos cerrados e intervalos vencidos aún sin conciliar.
  * @param {Object} estado Estado mutable del usuario.
@@ -74,25 +89,28 @@ export function conciliarDiezmoDeducciones(estado, hoyISO) {
   }
 
   const periodosCerrados = (estado.periodosFinancieros || [])
-    .filter((periodo) => periodo.estado === "cerrado")
+    .filter((periodo) =>
+      periodo.estado === "cerrado" &&
+      typeof periodo.inicio === "string" &&
+      typeof periodo.fin === "string" &&
+      periodo.inicio <= periodo.fin &&
+      PERIODO_FRECUENCIA_POR_OPCION[periodo.opcion]
+    )
     .map((periodo) => {
-      const configuracion = obtenerDiezmoConfiguracion(diezmo, periodo.inicio);
-      const frecuencia = configuracion.frecuencia || diezmo.frecuencia || "Mensual";
-      const configuracionInicio = configuracion.primeraAplicacion ||
-        configuracion.fechaInicio ||
-        diezmo.primeraAplicacion ||
-        diezmo.fechaInicio ||
-        periodo.inicio;
-      const inicio = [periodo.inicio, configuracionInicio].sort().at(-1);
+      const configuracionInicioPeriodo = obtenerDiezmoConfiguracion(diezmo, periodo.inicio);
+      const configuracion = obtenerDiezmoConfiguracion(diezmo, periodo.fin);
+      const frecuencia = PERIODO_FRECUENCIA_POR_OPCION[periodo.opcion];
+      const inicio = periodo.inicio;
       const fechaFin = configuracion.fechaFin || diezmo.fechaFin;
       const fin = fechaFin && fechaFin < periodo.fin ? fechaFin : periodo.fin;
       const opcionPeriodo = PERIODO_FRECUENCIA_POR_OPCION[periodo.opcion];
       const cambiosDurantePeriodo = configurations.some(
-        (elemento) => elemento.fechaEfectiva > periodo.inicio && elemento.fechaEfectiva <= periodo.fin
+        (elemento) =>
+          elemento.fechaEfectiva > periodo.inicio &&
+          elemento.fechaEfectiva <= periodo.fin &&
+          !mismaConfiguracionCalculo(configuracionInicioPeriodo, elemento, diezmo)
       );
       if (
-        !opcionPeriodo ||
-        opcionPeriodo !== frecuencia ||
         (configuracion.estado && configuracion.estado !== "activa") ||
         cambiosDurantePeriodo ||
         inicio > fin ||
@@ -103,15 +121,22 @@ export function conciliarDiezmoDeducciones(estado, hoyISO) {
         fin,
         frecuencia,
         opcionPeriodo,
-        configuracion,
-        configuracionId: configuracion.id || diezmo.id,
-        identificador: `die_${diezmo.id}_${inicio}_${fin}`
+        periodoInicio: periodo.inicio,
+        periodoFin: periodo.fin,
+        configuracion
       };
     })
     .filter(Boolean);
 
   for (const periodo of periodosCerrados) {
-    if (periodo.fin < hoyISO) continue;
+    const yaConciliadoEnPeriodo = diezmo.deducciones.some(
+      (deduccion) =>
+        typeof deduccion.inicio === "string" &&
+        typeof deduccion.fin === "string" &&
+        deduccion.inicio <= periodo.periodoFin &&
+        deduccion.fin >= periodo.periodoInicio
+    );
+    if (yaConciliadoEnPeriodo) continue;
     agregarDeduccion(
       periodo.inicio,
       periodo.fin,
@@ -120,10 +145,6 @@ export function conciliarDiezmoDeducciones(estado, hoyISO) {
       periodo.opcionPeriodo
     );
   }
-
-  const periodosConDeduccion = periodosCerrados.filter(
-    (periodo) => existenteIds.has(periodo.identificador)
-  );
 
   while (cursor < hoyISO && proteger++ < 3660) {
     const effectiveConfiguracion = obtenerDiezmoConfiguracion(diezmo, cursor);
@@ -157,23 +178,34 @@ export function conciliarDiezmoDeducciones(estado, hoyISO) {
     const effectiveInicio = [intervalo.start, cursor, configuradoInicio].sort().at(-1);
     if (effectiveInicio <= intervaloFin) {
       let segmentos = [{ inicio: effectiveInicio, fin: intervaloFin }];
-      for (const periodo of periodosConDeduccion) {
-        if (
-          periodo.frecuencia !== frecuencia ||
-          periodo.configuracionId !== (effectiveConfiguracion.id || diezmo.id)
-        ) continue;
+      const exclusiones = [
+        ...periodosCerrados.map((periodo) => ({
+          inicio: periodo.periodoInicio,
+          fin: periodo.periodoFin
+        })),
+        ...diezmo.deducciones
+          .filter((deduccion) =>
+            typeof deduccion.inicio === "string" &&
+            typeof deduccion.fin === "string"
+          )
+          .map((deduccion) => ({
+            inicio: deduccion.inicio,
+            fin: deduccion.fin
+          }))
+      ];
+      for (const exclusion of exclusiones) {
         segmentos = segmentos.flatMap((segmento) => {
-          if (periodo.inicio > segmento.fin || periodo.fin < segmento.inicio) return [segmento];
+          if (exclusion.inicio > segmento.fin || exclusion.fin < segmento.inicio) return [segmento];
           const restantes = [];
-          if (segmento.inicio < periodo.inicio) {
+          if (segmento.inicio < exclusion.inicio) {
             restantes.push({
               inicio: segmento.inicio,
-              fin: agregarDiasISO(periodo.inicio, -1)
+              fin: agregarDiasISO(exclusion.inicio, -1)
             });
           }
-          if (periodo.fin < segmento.fin) {
+          if (exclusion.fin < segmento.fin) {
             restantes.push({
-              inicio: agregarDiasISO(periodo.fin, 1),
+              inicio: agregarDiasISO(exclusion.fin, 1),
               fin: segmento.fin
             });
           }

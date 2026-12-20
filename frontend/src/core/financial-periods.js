@@ -7,12 +7,14 @@ import {
 import {
   eliminarCitasDePeriodosCerrados,
   movimientoPerteneceAlPeriodo,
+  periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
 } from "../../../shared/financial-periods.js";
 
 export {
   eliminarCitasDePeriodosCerrados,
   movimientoPerteneceAlPeriodo,
+  periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
 };
 
@@ -61,19 +63,32 @@ export function bloquearPersonalizacionPeriodo(estado, configuracion) {
 }
 
 /**
+ * Obtiene el rango asociado al bloqueo de personalización persistido.
+ * @param {object} estado Estado de la aplicación.
+ * @returns {{id: string, inicio: string, fin: string}|null} Rango bloqueado o `null`.
+ */
+export function obtenerPeriodoBloqueadoPersonalizacion(estado) {
+  const id = estado.config?.periodCustomizationLock;
+  const coincidencia = typeof id === "string"
+    ? id.match(/^period_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/)
+    : null;
+  if (!coincidencia) return null;
+  return { id, inicio: coincidencia[1], fin: coincidencia[2] };
+}
+
+/**
  * Determina el motivo de bloqueo si no se permite personalizar el período actual.
  * @param {object} estado Estado de la aplicación.
  * @param {object} contexto Contexto del período actual.
  * @returns {string} Mensaje explicativo de bloqueo o cadena vacía si está permitido.
  */
 export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
-  if (estado.config?.periodCustomizationLock) {
-    const coincidencia = estado.config.periodCustomizationLock.match(
-      /^period_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/
-    );
-    const rango = coincidencia
-      ? ` (${formatearRangoEtiqueta(coincidencia[1], coincidencia[2])})`
-      : "";
+  const periodoBloqueado = obtenerPeriodoBloqueadoPersonalizacion(estado);
+  if (periodoBloqueado) {
+    const rango = ` (${formatearRangoEtiqueta(periodoBloqueado.inicio, periodoBloqueado.fin)})`;
+    if (!periodoTieneIngresosOGastos(estado, periodoBloqueado)) {
+      return `El período${rango} no se puede cerrar hasta registrar al menos un ingreso o un gasto.`;
+    }
     return `Para reactivar la personalización, ve a Dinero > Proyección, selecciona y cierra el mismo período${rango}. El cierre archiva sus movimientos y no se puede deshacer.`;
   }
   if (estado.periodosFinancieros?.some(

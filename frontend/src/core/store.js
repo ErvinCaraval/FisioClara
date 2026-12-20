@@ -578,7 +578,7 @@ export function crearAlmacen({
     return solicitud;
   }
 
-  async function obtenerProyecciones(periodos, horizonte = 3) {
+  async function obtenerProyecciones(periodos, horizonte = 3, referencia = null) {
     if (!servidorEnabled || typeof api.fetchRemoteProjections !== "function") {
       throw new Error("Las proyecciones requieren conexión con el backend.");
     }
@@ -586,7 +586,7 @@ export function crearAlmacen({
       try {
         return await encolarRemotoOperacion(async () => {
           await asegurarEstadoRemotoSincronizado();
-          return api.fetchRemoteProjections(periodos, horizonte);
+          return api.fetchRemoteProjections(periodos, horizonte, referencia);
         });
       } catch (error) {
         if (error.status && error.status >= 400 && error.status < 500) {

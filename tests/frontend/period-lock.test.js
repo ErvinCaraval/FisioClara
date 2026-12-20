@@ -41,7 +41,7 @@ test.before(async () => {
   await cargarTemplates();
 });
 
-test("period personalization lock is released only by closing its matching period", () => {
+test("period personalization lock is released only for its matching period", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-16");
   const configuracion = estado.config.selectorGlobal;
   configuracion.modoPeriodo = "rango";
@@ -56,6 +56,16 @@ test("period personalization lock is released only by closing its matching perio
   assert.equal(estado.config.periodCustomizationLock, periodoBloqueado);
   assert.equal(desbloquearPersonalizacionPeriodo(estado, periodoBloqueado), true);
   assert.equal(estado.config.periodCustomizationLock, null);
+});
+
+test("an empty locked period explains that income or expense is required before closure", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-16");
+  estado.config.periodCustomizationLock = "period_2026-12-10_2027-01-10";
+
+  assert.match(
+    obtenerBloqueoPersonalizacionPeriodo(estado, { id: estado.config.periodCustomizationLock }),
+    /no se puede cerrar.*registrar al menos un ingreso o un gasto/
+  );
 });
 
 test("locked period customization is placed in the global Summary period controls", () => {

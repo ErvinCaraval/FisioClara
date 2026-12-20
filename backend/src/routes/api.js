@@ -18,6 +18,16 @@ function errorSolicitud(mensaje, statusCode = 400) {
   return error;
 }
 
+function esFechaISOValida(fecha) {
+  if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+  const [year, month, day] = fecha.split("-").map(Number);
+  if (year < 1) return false;
+  const date = new Date(0);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.toISOString().slice(0, 10) === fecha;
+}
+
 /**
  * Enruta una solicitud `/api`, aplica autenticación/autorización y ejecuta el endpoint.
  * @param {{req: Object, res: Object, url: URL, db: Object, config: Object, auth: Object, procesarGastosRecurrentes?: Function}} opciones Contexto HTTP.
@@ -169,23 +179,63 @@ export async function manejarApiSolicitud({
     const instantanea = await dbUsuario.readState();
     const textoPeriodos = url.searchParams.get("periods");
     const textoHorizonte = url.searchParams.get("horizon") || "3";
+    const parametrosReferencia = [
+      "referenceStart",
+      "referenceEnd",
+      "referenceOption",
+      "referenceMode",
+      "referenceInterval",
+      "referenceAnchor",
+      "weekStartDay"
+    ];
+    const hayReferencia = parametrosReferencia.some((parametro) => url.searchParams.has(parametro));
+    const referenceStart = url.searchParams.get("referenceStart");
+    const referenceEnd = url.searchParams.get("referenceEnd");
+    const referenceOption = url.searchParams.get("referenceOption");
+    const referenceMode = url.searchParams.get("referenceMode");
+    const textoIntervaloReferencia = url.searchParams.get("referenceInterval");
+    const referenceInterval = textoIntervaloReferencia === null ? "1" : textoIntervaloReferencia;
+    const referenceAnchor = url.searchParams.get("referenceAnchor") || referenceStart;
+    const weekStartDay = url.searchParams.get("weekStartDay");
+    const opcionesPeriodo = new Set(["1d", "7d", "15d", "1m", "3m", "6m", "1y"]);
     if (
-      [...url.searchParams.keys()].some((clave) => !["periods", "horizon"].includes(clave)) ||
+      [...url.searchParams.keys()].some((clave) =>
+        !["periods", "horizon", ...parametrosReferencia].includes(clave)
+      ) ||
       (textoPeriodos !== null && !/^[1-9]\d*$/.test(textoPeriodos)) ||
-      !/^[1-9]\d*$/.test(textoHorizonte)
+      !/^[1-9]\d*$/.test(textoHorizonte) ||
+      (hayReferencia && (
+        !esFechaISOValida(referenceStart) ||
+        !esFechaISOValida(referenceEnd) ||
+        referenceStart > referenceEnd ||
+        !opcionesPeriodo.has(referenceOption) ||
+        !["calendario", "anclado", "rango"].includes(referenceMode) ||
+        !/^[1-9]\d*$/.test(referenceInterval) ||
+        Number(referenceInterval) > 120 ||
+        !esFechaISOValida(referenceAnchor) ||
+        (weekStartDay !== null && (!/^[0-6]$/.test(weekStartDay)))
+      ))
     ) {
       throw errorSolicitud("Los parámetros de la proyección no son válidos.");
     }
-    const periodosDisponibles = instantanea.state.periodosFinancieros
-      .filter((periodo) => periodo.estado === "cerrado").length;
-    const cantidadPeriodos = textoPeriodos === null
-      ? Math.min(6, periodosDisponibles)
-      : Number(textoPeriodos);
+    const cantidadPeriodos = textoPeriodos === null ? undefined : Number(textoPeriodos);
+    const referencia = hayReferencia
+      ? {
+        start: referenceStart,
+        end: referenceEnd,
+        option: referenceOption,
+        mode: referenceMode,
+        interval: Number(referenceInterval),
+        anchor: referenceAnchor,
+        ...(weekStartDay === null ? {} : { weekStartDay: Number(weekStartDay) })
+      }
+      : null;
     try {
       const proyecciones = crearProyeccionesFinancieras(
         instantanea.state,
         cantidadPeriodos,
-        Number(textoHorizonte)
+        Number(textoHorizonte),
+        referencia
       );
       enviarJson(res, 200, proyecciones);
     } catch (error) {

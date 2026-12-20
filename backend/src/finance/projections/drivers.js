@@ -48,6 +48,7 @@ function createPeriodData(period) {
     end: period.fin,
     days: daysBetween(period.inicio, period.fin),
     grossIncome: 0,
+    grossIncomeBySource: {},
     refunds: 0,
     income: 0,
     expenses: 0,
@@ -76,8 +77,16 @@ export function crearHistorialEconomico(state, periods) {
     const amount = Math.round(Number(payment.monto) || 0);
     const refund = payment.esDevolucion || amount < 0;
     const row = byId.get(period.id);
-    if (refund) row.refunds += Math.abs(amount);
-    else row.grossIncome += Math.abs(amount);
+    const sourceId = payment.citaId || payment.origen === "cita"
+      ? "__appointments__"
+      : payment.fuenteIngresoId || "__unassigned__";
+    if (refund) {
+      row.refunds += Math.abs(amount);
+    } else {
+      row.grossIncome += Math.abs(amount);
+      row.grossIncomeBySource[sourceId] =
+        (row.grossIncomeBySource[sourceId] || 0) + Math.abs(amount);
+    }
     row.income += refund ? -Math.abs(amount) : Math.abs(amount);
   }
 
@@ -176,31 +185,49 @@ function rangeIndex(ranges, date) {
   return ranges.findIndex((range) => date >= range.start && date <= range.end);
 }
 
-function paidRecurringMedian(state, scheduleId) {
+function paidRecurringAmounts(state, scheduleId, cutoff) {
   const values = (state.otrosGastos || [])
     .filter((expense) =>
       expense.recurrenteId === scheduleId &&
-      expense.estadoPago !== "pendiente"
+      expense.estadoPago !== "pendiente" &&
+      (expense.fechaPago || expense.fechaOcurrencia || expense.fecha || "") <= cutoff
+    )
+    .sort((a, b) =>
+      (a.fechaPago || a.fechaOcurrencia || a.fecha || "")
+        .localeCompare(b.fechaPago || b.fechaOcurrencia || b.fecha || "")
     )
     .slice(-6)
-    .map((expense) => Number(expense.valor) || 0)
+    .map((expense) => Math.max(0, Number(expense.valor) || 0))
     .sort((a, b) => a - b);
-  if (!values.length) return 0;
+  if (!values.length) return null;
   const middle = Math.floor(values.length / 2);
-  return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+  return {
+    minimum: values[0],
+    median: values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2,
+    maximum: values.at(-1)
+  };
 }
 
-function attendanceAndCollectionRates(state, today) {
+function attendanceAndCollectionRates(
+  state,
+  today,
+  historicalPeriods = null,
+  historyEnd = today
+) {
   const finalAppointments = (state.citas || []).filter((appointment) =>
-    appointment.fecha < today && FINAL_APPOINTMENT_STATES.has(appointment.estado)
+    appointment.fecha < today &&
+    FINAL_APPOINTMENT_STATES.has(appointment.estado) &&
+    (!historicalPeriods || historicalPeriods.some((period) =>
+      appointment.fecha >= period.inicio && appointment.fecha <= period.fin
+    ))
   );
   const completed = finalAppointments.filter((appointment) => appointment.estado === "realizada");
   const attendanceRate = finalAppointments.length
     ? completed.length / finalAppointments.length
-    : 0.75;
+    : null;
   const paymentsByAppointment = new Map();
   for (const payment of state.cobros || []) {
-    if (!payment.citaId) continue;
+    if (!payment.citaId || payment.fecha > historyEnd) continue;
     paymentsByAppointment.set(
       payment.citaId,
       (paymentsByAppointment.get(payment.citaId) || 0) + (Number(payment.monto) || 0)
@@ -215,21 +242,37 @@ function attendanceAndCollectionRates(state, today) {
       );
       return total + received;
     }, 0) / collectable.reduce((total, appointment) => total + Number(appointment.valor), 0)
-    : 0.8;
+    : null;
   return {
     attendanceRate,
     collectionRate,
-    sampleSize: finalAppointments.length
+    sampleSize: finalAppointments.length,
+    collectionSampleSize: collectable.length
   };
 }
 
-export function crearCompromisosFuturos(state, ranges, today) {
+export function crearCompromisosFuturos(
+  state,
+  ranges,
+  today,
+  { historicalPeriods = null, historyEnd = today } = {}
+) {
   const byPeriod = ranges.map(() => ({
     recurringExpenses: [],
     pendingExpenses: [],
     appointments: []
   }));
-  if (!ranges.length) return { byPeriod, attendance: attendanceAndCollectionRates(state, today) };
+  if (!ranges.length) {
+    return {
+      byPeriod,
+      attendance: attendanceAndCollectionRates(
+        state,
+        today,
+        historicalPeriods,
+        historyEnd
+      )
+    };
+  }
   const overallStart = ranges[0].start;
   const overallEnd = ranges.at(-1).end;
 
@@ -255,10 +298,11 @@ export function crearCompromisosFuturos(state, ranges, today) {
   const recurrenceOccurrences = new Map();
   const agregarOcurrenciaProgramada = (schedule, date, index) => {
     const metadata = expenseMetadata(state, schedule);
-    const historyMedian = schedule.tipoImporte === "variable"
-      ? paidRecurringMedian(state, schedule.id)
+    const history = schedule.tipoImporte === "variable"
+      ? paidRecurringAmounts(state, schedule.id, historyEnd)
       : 0;
-    const amount = Math.round(historyMedian || Number(schedule.valor) || 0);
+    const fallbackAmount = Math.max(0, Number(schedule.valor) || 0);
+    const amount = Math.round(history?.median ?? fallbackAmount);
     const key = `${schedule.id}:${date}`;
     if (recurrenceOccurrences.has(key)) return;
     recurrenceOccurrences.set(key, true);
@@ -270,6 +314,8 @@ export function crearCompromisosFuturos(state, ranges, today) {
       scheduleFrequency: schedule.frecuencia,
       date,
       amount,
+      minimumAmount: Math.round(history?.minimum ?? fallbackAmount),
+      maximumAmount: Math.round(history?.maximum ?? fallbackAmount),
       source: "programacion_recurrente",
       variable: schedule.tipoImporte === "variable"
     });
@@ -317,7 +363,12 @@ export function crearCompromisosFuturos(state, ranges, today) {
     }
   }
 
-  const attendance = attendanceAndCollectionRates(state, today);
+  const attendance = attendanceAndCollectionRates(
+    state,
+    today,
+    historicalPeriods,
+    historyEnd
+  );
   const patientsById = new Map((state.pacientes || []).map((patient) => [patient.id, patient]));
   const servicesById = new Map((state.servicios || []).map((service) => [service.id, service]));
   const receivedByAppointment = new Map();
@@ -333,6 +384,7 @@ export function crearCompromisosFuturos(state, ranges, today) {
     if (
       appointment.fecha < overallStart ||
       appointment.fecha > overallEnd ||
+      appointment.fecha < today ||
       !ACTIVE_APPOINTMENT_STATES.has(appointment.estado)
     ) continue;
     const index = rangeIndex(ranges, appointment.fecha);
@@ -354,9 +406,10 @@ export function crearCompromisosFuturos(state, ranges, today) {
       serviceSummary: serviceSummary || "Sin servicio",
       status: appointment.estado,
       outstanding: Math.round(amount),
-      expectedCollection: Math.round(
-        amount * attendance.attendanceRate * attendance.collectionRate
-      )
+      expectedCollection: Number.isFinite(attendance.attendanceRate) &&
+        Number.isFinite(attendance.collectionRate)
+        ? Math.round(amount * attendance.attendanceRate * attendance.collectionRate)
+        : null
     });
   }
   return { byPeriod, attendance };

@@ -447,7 +447,7 @@ test("projection queries sync the user's latest state and formula previews stay 
         revision += 1;
         return { revision };
       },
-      fetchRemoteProjections: async (periods, horizon) => ({ periods, horizon }),
+      fetchRemoteProjections: async (periods, horizon, reference) => ({ periods, horizon, reference }),
       previewRemoteExpenseFormula: async () => ({ amount: 30000 })
     }
   });
@@ -459,14 +459,22 @@ test("projection queries sync the user's latest state and formula previews stay 
     estado: "cerrado"
   }));
 
-  const projections = await almacen.fetchProjections(1, 2);
+  const reference = {
+    start: "2026-02-01",
+    end: "2026-02-28",
+    option: "1m",
+    mode: "calendario",
+    interval: 1,
+    anchor: "2026-02-01"
+  };
+  const projections = await almacen.fetchProjections(1, 2, reference);
   const preview = await almacen.previewExpenseFormula("cantidad * precio", {
     cantidad: 3,
     precio: 10000
   });
 
   assert.equal(stateSent.periodosFinancieros[0].id, "period-1");
-  assert.deepEqual(projections, { periods: 1, horizon: 2 });
+  assert.deepEqual(projections, { periods: 1, horizon: 2, reference });
   assert.deepEqual(preview, { amount: 30000 });
 });
 

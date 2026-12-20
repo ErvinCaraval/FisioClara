@@ -11,7 +11,7 @@ function median(values) {
 function fitRobustTrend(values) {
   const center = median(values);
   const mad = median(values.map((value) => Math.abs(value - center)));
-  const scale = Math.max(mad * 1.4826, Math.abs(center) * 0.05, 100);
+  const scale = Math.max(mad * 1.4826, Number.EPSILON * Math.max(1, Math.abs(center)));
   const winsorLimit = scale * 2.5;
   const adjusted = values.map((value) =>
     Math.max(center - winsorLimit, Math.min(center + winsorLimit, value))
@@ -32,15 +32,18 @@ function fitRobustTrend(values) {
   const slope = median(slopes);
   const intercept = median(adjusted.map((value, index) => value - slope * index));
   const residuals = adjusted.map((value, index) => value - (intercept + slope * index));
-  const trendNoise = Math.max(
-    median(residuals.map((residual) => Math.abs(residual - median(residuals)))) * 1.4826,
-    Math.abs(center) * 0.03,
-    100
-  );
+  const residualCenter = median(residuals);
+  const trendNoise = median(
+    residuals.map((residual) => Math.abs(residual - residualCenter))
+  ) * 1.4826;
   const trendSignal = Math.abs(slope) * Math.max(1, count - 1);
+  const reliabilityNoise = Math.max(
+    trendNoise,
+    Number.EPSILON * Math.max(1, Math.abs(center))
+  );
   const trendReliability = count < 3
     ? 0
-    : Math.min(1, trendSignal / (trendSignal + trendNoise)) * Math.min(1, (count - 1) / 3);
+    : Math.min(1, trendSignal / (trendSignal + reliabilityNoise)) * Math.min(1, (count - 1) / 3);
 
   return {
     center,
@@ -48,7 +51,8 @@ function fitRobustTrend(values) {
     recentLevel,
     trendLevel: intercept + slope * (count - 1),
     slope,
-    trendReliability
+    trendReliability,
+    trendNoise
   };
 }
 
@@ -106,30 +110,34 @@ export function pronosticarSerie(values, horizon, periodDays) {
     Math.max(1, observations.length);
   const meanAbsoluteError = oneStepErrors.length
     ? oneStepErrors.reduce((sum, error) => sum + error, 0) / oneStepErrors.length
-    : model.scale;
-  const relativeError = meanAbsoluteError / Math.max(average, 100);
+    : null;
+  const relativeError = Number.isFinite(meanAbsoluteError)
+    ? meanAbsoluteError / Math.max(average, Number.EPSILON)
+    : null;
   const forecasts = Array.from({ length: horizon }, (_, index) => {
     const offset = index + 1;
     const value = Math.round(predictDaily(model, offset) * periodDays);
     const horizonErrors = backtestErrors[index];
     const errorDaily = horizonErrors.length
       ? conformalQuantile(horizonErrors)
-      : conformalQuantile(oneStepErrors) * Math.sqrt(offset) || model.scale * 1.28 * Math.sqrt(offset);
-    const margin = Math.max(
-      Math.round(errorDaily * periodDays),
-      Math.round(Math.abs(value) * (observations.length < 3 ? 0.25 : 0.08)),
-      1000
-    );
+      : oneStepErrors.length
+        ? conformalQuantile(oneStepErrors) * Math.sqrt(offset)
+        : model.trendNoise * Math.sqrt(offset);
+    const margin = Math.max(0, Math.round(errorDaily * periodDays));
+    const hasUncertaintyEvidence = horizonErrors.length > 0 ||
+      oneStepErrors.length > 0 ||
+      model.trendNoise > 0;
     return {
       value,
-      minimum: Math.max(0, value - margin),
-      maximum: Math.min(Number.MAX_SAFE_INTEGER, value + margin)
+      minimum: hasUncertaintyEvidence ? Math.max(0, value - margin) : null,
+      maximum: hasUncertaintyEvidence ? Math.min(Number.MAX_SAFE_INTEGER, value + margin) : null
     };
   });
 
   return {
     forecasts,
     validationCount: oneStepErrors.length,
+    meanAbsoluteError,
     relativeError,
     slopePerDay: model.slope,
     trendReliability: model.trendReliability,

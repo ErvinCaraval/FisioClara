@@ -1,4 +1,9 @@
-import { agregarDiasISO } from "../calendar.js";
+import {
+  agregarDiasISO,
+  agregarMesesClamped,
+  PERIODO_FRECUENCIA_POR_OPCION,
+  siguienteRecurrenteOcurrencia
+} from "../calendar.js";
 import {
   calcularMontoDiezmo,
   obtenerDiezmoConfiguracion,
@@ -31,14 +36,16 @@ function getCycle(frequency, date, range) {
   return primeroDiezmoIntervalo(frequency || "Mensual", date);
 }
 
-function allocateRuleByCycle(rule, range, dailyBases) {
+function allocateRuleByCycle(rule, range, dailyBases, frequencyOverride = null) {
   const groups = new Map();
   for (let day = 0; day < range.days; day += 1) {
     const date = agregarDiasISO(range.start, day);
     const configuration = configurationAt(rule, date);
     if (!ruleIsActive(rule, configuration, date)) continue;
-    const frequency = configuration.frecuencia || rule.frecuencia || "Mensual";
-    const naturalCycle = getCycle(frequency, date, range);
+    const frequency = frequencyOverride || configuration.frecuencia || rule.frecuencia || "Mensual";
+    const naturalCycle = frequencyOverride
+      ? { start: range.start, end: range.end }
+      : getCycle(frequency, date, range);
     const naturalConfiguration = configurationAt(rule, naturalCycle.end);
     const ruleEnd = naturalConfiguration.fechaFin || rule.fechaFin;
     const cycle = {
@@ -108,7 +115,12 @@ function projectTithe(state, range, income, expenses) {
   const rule = (state.apartados || []).find(isTithe);
   if (!rule) return { amount: 0, dailyAllocations: Array.from({ length: range.days }, () => 0) };
   const daily = financialDailyBases(income, expenses, range.days);
-  const allocation = allocateRuleByCycle(rule, range, daily.profitBeforeTithe);
+  const allocation = allocateRuleByCycle(
+    rule,
+    range,
+    daily.profitBeforeTithe,
+    PERIODO_FRECUENCIA_POR_OPCION[range.option] || null
+  );
   return { amount: allocation.amount, dailyAllocations: allocation.dailyAllocations };
 }
 
@@ -145,16 +157,23 @@ function projectSavings(state, range, income, expenses, titheDaily) {
   };
 }
 
-function sumCommitments(items, variableMultiplier) {
+function commitmentAmount(item, variableStrategy) {
+  if (!item.variable) return item.amount;
+  if (variableStrategy === "high") return item.maximumAmount ?? item.amount;
+  if (variableStrategy === "low") return item.minimumAmount ?? item.amount;
+  return item.amount;
+}
+
+function sumCommitments(items, variableStrategy) {
   return items.reduce((sum, item) => {
-    const multiplier = item.variable ? variableMultiplier : 1;
-    return sum + Math.round(item.amount * multiplier);
+    return sum + Math.round(commitmentAmount(item, variableStrategy));
   }, 0);
 }
 
-function addByCategory(target, items, multiplier = 1) {
+function addByCategory(target, items, variableStrategy = "base") {
   for (const item of items) {
-    target[item.category] = (target[item.category] || 0) + Math.round(item.amount * multiplier);
+    target[item.category] = (target[item.category] || 0) +
+      Math.round(commitmentAmount(item, variableStrategy));
   }
 }
 
@@ -194,9 +213,9 @@ function createScenario({
   pendingItems,
   categoryModels,
   offset,
-  variableMultiplier
+  variableStrategy
 }) {
-  const recurringExpenses = sumCommitments(recurringItems, variableMultiplier);
+  const recurringExpenses = sumCommitments(recurringItems, variableStrategy);
   const pendingExpenses = sumCommitments(pendingItems, 1);
   const expenses = nonRecurringExpense + recurringExpenses + pendingExpenses;
   const income = grossIncome - refunds;
@@ -217,7 +236,7 @@ function createScenario({
   const expensesByCategory = Object.fromEntries(
     categories.map((item) => [item.category, item.amount])
   );
-  addByCategory(expensesByCategory, recurringItems, variableMultiplier);
+  addByCategory(expensesByCategory, recurringItems, variableStrategy);
   addByCategory(expensesByCategory, pendingItems, 1);
   const expensesByType = {};
   const expensesByFrequency = {};
@@ -229,7 +248,7 @@ function createScenario({
   };
   categories.forEach((item) => addBreakdown(item, item.amount));
   recurringItems.forEach((item) =>
-    addBreakdown(item, Math.round(item.amount * (item.variable ? variableMultiplier : 1)))
+    addBreakdown(item, Math.round(commitmentAmount(item, variableStrategy)))
   );
   pendingItems.forEach((item) => addBreakdown(item, item.amount));
 
@@ -283,14 +302,14 @@ export function crearEscenariosPeriodo({
     prudente: createScenario({
       state,
       range,
-      grossIncome: gross.minimum,
-      refunds: refunds.maximum,
-      nonRecurringExpense: expenses.maximum,
+      grossIncome: gross.minimum ?? gross.value,
+      refunds: refunds.maximum ?? refunds.value,
+      nonRecurringExpense: expenses.maximum ?? expenses.value,
       recurringItems: index.recurringExpenses,
       pendingItems: index.pendingExpenses,
       categoryModels,
       offset,
-      variableMultiplier: 1.25
+      variableStrategy: "high"
     }),
     base: createScenario({
       state,
@@ -302,30 +321,158 @@ export function crearEscenariosPeriodo({
       pendingItems: index.pendingExpenses,
       categoryModels,
       offset,
-      variableMultiplier: 1
+      variableStrategy: "base"
     }),
     favorable: createScenario({
       state,
       range,
-      grossIncome: gross.maximum,
-      refunds: refunds.minimum,
-      nonRecurringExpense: expenses.minimum,
+      grossIncome: gross.maximum ?? gross.value,
+      refunds: refunds.minimum ?? refunds.value,
+      nonRecurringExpense: expenses.minimum ?? expenses.value,
       recurringItems: index.recurringExpenses,
       pendingItems: index.pendingExpenses,
       categoryModels,
       offset,
-      variableMultiplier: 0.8
+      variableStrategy: "low"
     })
   };
 }
 
-export function crearRangoFechas(fechaBase, days, horizon) {
-  return Array.from({ length: horizon }, (_, index) => {
-    const start = agregarDiasISO(fechaBase, 1 + index * days);
-    return {
-      start,
-      end: agregarDiasISO(start, days - 1),
-      days
-    };
-  });
+const FREQUENCY_BY_OPTION = {
+  "1d": "Diario",
+  "7d": "Semanal",
+  "15d": "Quincenal",
+  "1m": "Mensual",
+  "3m": "Trimestral",
+  "6m": "Semestral",
+  "1y": "Anual"
+};
+const MONTHS_BY_OPTION = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 };
+
+function daysBetween(start, end) {
+  return Math.round(
+    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
+  ) + 1;
+}
+
+function dateParts(date) {
+  return date.split("-").map(Number);
+}
+
+function naturalCalendarRange(option, start, weekStartDay = 1) {
+  const [year, month, day] = dateParts(start);
+  let end;
+  if (option === "1d") {
+    end = start;
+  } else if (option === "7d") {
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const firstWeekday = Number.isInteger(weekStartDay) && weekStartDay >= 0 && weekStartDay <= 6
+      ? weekStartDay
+      : 1;
+    const rangeStart = agregarDiasISO(start, -((weekday - firstWeekday + 7) % 7));
+    end = agregarDiasISO(rangeStart, 6);
+    start = rangeStart;
+  } else if (option === "15d") {
+    if (day === 1) end = `${year}-${String(month).padStart(2, "0")}-15`;
+    else if (day === 16) {
+      const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
+      end = agregarDiasISO(agregarMesesClamped(monthStart, 1), -1);
+    }
+    else return null;
+  } else if (MONTHS_BY_OPTION[option]) {
+    const months = MONTHS_BY_OPTION[option];
+    if (day !== 1 || (month - 1) % months !== 0) return null;
+    end = agregarDiasISO(agregarMesesClamped(start, months), -1);
+  } else {
+    return null;
+  }
+  return { start, end, days: daysBetween(start, end) };
+}
+
+function anchoredNextStart(start, reference) {
+  const frequency = FREQUENCY_BY_OPTION[reference.option];
+  if (!frequency) return null;
+  return siguienteRecurrenteOcurrencia(
+    frequency,
+    start,
+    reference.anchor || reference.start,
+    null,
+    "anclado",
+    Number(reference.interval) || 1
+  );
+}
+
+function matchesAnchoredRange(reference) {
+  const nextStart = anchoredNextStart(reference.start, reference);
+  return nextStart && agregarDiasISO(nextStart, -1) === reference.end;
+}
+
+function validDateRange(range) {
+  return range && range.start && range.end && range.start <= range.end;
+}
+
+export function crearRangoFechas(reference, days, horizon, options = {}) {
+  const anchor = typeof reference === "string"
+    ? { start: reference, end: reference, option: null, mode: "rango" }
+    : reference;
+  const rangeDays = daysBetween(anchor.start, anchor.end);
+  const defaultDays = anchor.start === anchor.end
+    ? Math.max(1, Number(days) || rangeDays)
+    : Math.max(1, rangeDays);
+  const naturalRange = naturalCalendarRange(
+    anchor.option,
+    anchor.start,
+    anchor.weekStartDay
+  );
+  const usesCalendar = anchor.mode === "calendario" ||
+    (anchor.mode === "rango" && naturalRange?.start === anchor.start && naturalRange.end === anchor.end);
+  const cadenceReference = anchor.mode === "rango"
+    ? { ...anchor, anchor: anchor.start }
+    : anchor;
+  const usesAnchored = (anchor.mode === "anclado" && matchesAnchoredRange(anchor)) ||
+    (anchor.mode === "rango" && matchesAnchoredRange(cadenceReference));
+  const rangeOptions = {
+    ...anchor,
+    ...options,
+    anchor: anchor.mode === "rango" ? anchor.start : anchor.anchor || anchor.start
+  };
+  const ranges = [];
+  let previous = { start: anchor.start, end: anchor.end };
+
+  for (let index = 0; index < horizon; index += 1) {
+    let next;
+    if (usesCalendar) {
+      const start = agregarDiasISO(previous.end, 1);
+      next = naturalCalendarRange(anchor.option, start, anchor.weekStartDay);
+      if (anchor.option === "15d" && !next) {
+        const [year, month, day] = dateParts(start);
+        const end = day === 16
+          ? agregarDiasISO(
+            agregarMesesClamped(`${year}-${String(month).padStart(2, "0")}-01`, 1),
+            -1
+          )
+          : `${year}-${String(month).padStart(2, "0")}-15`;
+        next = { start, end, days: daysBetween(start, end) };
+      }
+    } else if (usesAnchored) {
+      const start = anchoredNextStart(previous.start, rangeOptions);
+      const nextBoundary = start && anchoredNextStart(start, rangeOptions);
+      if (start && nextBoundary) {
+        const end = agregarDiasISO(nextBoundary, -1);
+        next = { start, end, days: daysBetween(start, end) };
+      }
+    }
+
+    if (!validDateRange(next)) {
+      const start = agregarDiasISO(previous.end, 1);
+      next = {
+        start,
+        end: agregarDiasISO(start, defaultDays - 1),
+        days: defaultDays
+      };
+    }
+    ranges.push(next);
+    previous = next;
+  }
+  return ranges;
 }

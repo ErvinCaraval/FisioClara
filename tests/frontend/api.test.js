@@ -58,9 +58,24 @@ test("expense formula preview and projection requests use the financial API endp
   );
 
   await previsualizarFormulaGastoRemota("cantidad * precio", { cantidad: 3, precio: 10000 });
-  await obtenerRemotoProyecciones(4, 2);
+  await obtenerRemotoProyecciones(4, 2, {
+    start: "2026-03-01",
+    end: "2026-03-31",
+    option: "1m",
+    mode: "calendario",
+    interval: 1,
+    anchor: "2026-03-01",
+    weekStartDay: 1
+  });
+  await obtenerRemotoProyecciones(4, 2, {
+    start: "2026-03-01",
+    end: "2026-03-31",
+    option: "1m",
+    mode: "rango",
+    interval: 1
+  });
 
-  const [formulaCall, projectionCall] = mockFetch.mock.calls;
+  const [formulaCall, projectionCall, projectionWithoutAnchorCall] = mockFetch.mock.calls;
   assert.equal(new URL(formulaCall.arguments[0], "http://localhost").pathname, "/api/expenses/formula/preview");
   assert.equal(formulaCall.arguments[1].method, "POST");
   assert.deepEqual(JSON.parse(formulaCall.arguments[1].body), {
@@ -72,6 +87,18 @@ test("expense formula preview and projection requests use the financial API endp
   assert.equal(projectionUrl.pathname, "/api/finance/projections");
   assert.equal(projectionUrl.searchParams.get("periods"), "4");
   assert.equal(projectionUrl.searchParams.get("horizon"), "2");
+  assert.equal(projectionUrl.searchParams.get("referenceStart"), "2026-03-01");
+  assert.equal(projectionUrl.searchParams.get("referenceEnd"), "2026-03-31");
+  assert.equal(projectionUrl.searchParams.get("referenceOption"), "1m");
+  assert.equal(projectionUrl.searchParams.get("weekStartDay"), "1");
+  const projectionWithoutAnchorUrl = new URL(
+    projectionWithoutAnchorCall.arguments[0],
+    "http://localhost"
+  );
+  assert.equal(
+    projectionWithoutAnchorUrl.searchParams.get("referenceAnchor"),
+    "2026-03-01"
+  );
 });
 
 test("closed-period deletion sends the selected IDs and revision with CSRF protection", async (t) => {

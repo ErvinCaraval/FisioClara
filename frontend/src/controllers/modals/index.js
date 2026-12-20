@@ -59,7 +59,8 @@ export function crearModalActions({ onRender: alRepresentar }) {
     openGastoRecurrenteModal: (identificador, periodContext = null) =>
       abrirGastoRecurrenteModal(identificador, { onRender: alRepresentar, periodContext }),
     openCategoriasGastosModal: () => abrirCategoriaManagerModal({ onRender: alRepresentar }),
-    openApartadoModal: (identificador) => abrirAhorrosReglaModal(identificador, { onRender: alRepresentar }),
+    openApartadoModal: (identificador, opciones = {}) =>
+      abrirAhorrosReglaModal(identificador, { ...opciones, onRender: alRepresentar }),
     openAporteApartadoModal: (identificador) => abrirAhorrosReglaContributionModal(identificador, { onRender: alRepresentar }),
     openBackupModal: () => abrirRespaldoPanel({ onRender: alRepresentar })
   };
