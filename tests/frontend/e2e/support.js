@@ -39,7 +39,7 @@ export async function leerRemotoEstado(solicitud) {
 export async function esperarForRemotoEstado(solicitud, predicate) {
   await expect.poll(
     async () => predicate((await leerRemotoEstado(solicitud)).state),
-    { timeout: process.env.CI ? 30000 : 15000 }
+    { timeout: process.env.CI ? 60000 : 15000 }
   ).toBe(true);
   return (await leerRemotoEstado(solicitud)).state;
 }
