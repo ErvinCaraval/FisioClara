@@ -277,9 +277,13 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
   };
   const viewportEscritorio = pagina.viewportSize() || { width: 1280, height: 720 };
   await pagina.setViewportSize({ width: 852, height: 900 });
+  const resumenIngresos = pagina.locator(".income-total-card");
+  const filtroIngresos = pagina.locator(".income-filter-row");
+  await expect(resumenIngresos).toBeVisible();
+  await expect(filtroIngresos).toBeVisible();
   const resumenYFiltroVistaEscritorio = await Promise.all([
-    pagina.locator(".income-total-card").boundingBox(),
-    pagina.locator(".income-filter-row").boundingBox()
+    resumenIngresos.boundingBox(),
+    filtroIngresos.boundingBox()
   ]);
   expect(
     Math.abs(resumenYFiltroVistaEscritorio[0].y - resumenYFiltroVistaEscritorio[1].y)
