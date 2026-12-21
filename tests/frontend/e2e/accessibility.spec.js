@@ -54,6 +54,7 @@ prueba("Los modales de cita y gasto cumplen las reglas automatizadas WCAG 2.2 A/
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="citas"]').click();
   await pagina.locator("#btnNewCitaAgenda").click();
+  await expect(pagina.locator(".modal-sheet")).toHaveCSS("opacity", "1");
   await verificarAccesibilidad(pagina, "Modal de cita");
   await pagina.locator("#modalBackdrop [data-close-modal]").click();
 
@@ -68,5 +69,6 @@ prueba("Los modales de cita y gasto cumplen las reglas automatizadas WCAG 2.2 A/
   await pagina.locator("#modalBackdrop [data-close-modal]").click();
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
   await pagina.locator("#btnAddOtroGasto").click();
+  await expect(pagina.locator(".modal-sheet")).toHaveCSS("opacity", "1");
   await verificarAccesibilidad(pagina, "Modal de gasto");
 });
