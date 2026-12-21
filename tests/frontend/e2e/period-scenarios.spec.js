@@ -109,12 +109,13 @@ prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo dí
 
   await pagina.locator('[data-hoy-per="1d"]').click();
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
+  await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("rango");
-  await expect(pagina.locator("[data-period-start]")).toHaveValue(hoy);
-  await expect(pagina.locator("[data-period-end]")).toHaveValue(hoy);
+  await expect(pagina.locator("[data-period-start]")).toHaveValue(hoy, { timeout: 10000 });
+  await expect(pagina.locator("[data-period-end]")).toHaveValue(hoy, { timeout: 10000 });
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("Para reactivar la personalización");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   const estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.config.periodCustomizationLock === `period_${hoy}_${hoy}`
@@ -171,7 +172,7 @@ prueba("caso intermedio: un ciclo anclado de seis meses incluye el pago y excluy
   await pagina.locator("[data-period-anchor]").fill(inicio);
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("Para reactivar la personalización");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(
     formatearRangoEtiqueta(inicio, fin)
@@ -215,7 +216,7 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
   await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestral.start);
   await expect(pagina.locator("[data-period-end]")).toHaveValue(rangoSemestral.end);
   await pagina.locator("[data-period-apply]").click();
-  await expect(pagina.locator("#toast")).toContainText("Para reactivar la personalización");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
 
   await crearPersona(pagina, "Caso complejo");

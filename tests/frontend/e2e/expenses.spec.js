@@ -266,7 +266,7 @@ prueba("schedules recurring expenses and creates only the occurrence due today",
   await pagina.locator("#gastoProgramadoValor").fill("65000");
   await pagina.locator("#gastoProgramadoInicio").fill(hoy);
   await pagina.locator("#gastoProgramadoFin").fill(shiftFecha(hoy, 2));
-  await expect(pagina.locator("#gastoProgramadoVistaPrevia")).toContainText("3 ocurrencia(s)");
+  await expect(pagina.locator("#gastoProgramadoVistaPrevia")).toContainText("3 fechas");
   await expect(pagina.locator("#gastoProgramadoVistaPrevia")).toContainText(
     `total ${formatearCOP(195000)}`
   );

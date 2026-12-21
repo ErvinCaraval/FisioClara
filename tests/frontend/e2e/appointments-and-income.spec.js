@@ -360,6 +360,8 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
     "Citas"
   ]);
   await pagina.locator("#incomeOriginFilter").selectOption("manual");
+  await expect(pagina.locator(".income-total-card")).toBeVisible();
+  await expect(pagina.locator(".income-filter-row")).toBeVisible();
   const resumenYFiltro = await Promise.all([
     pagina.locator(".income-total-card").boundingBox(),
     pagina.locator(".income-filter-row").boundingBox()

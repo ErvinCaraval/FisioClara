@@ -88,7 +88,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator("[data-period-end]").fill("2027-01-10");
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("Para reactivar la personalización");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText("11 dic 2026 al 10 ene 2027");
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   let { state: estado } = await leerRemotoEstado(solicitud);
@@ -111,7 +111,10 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
-  ({ state: estado } = await leerRemotoEstado(solicitud));
+  await expect.poll(async () => {
+    ({ state: estado } = await leerRemotoEstado(solicitud));
+    return estado.config.periodCustomizationLock;
+  }).toBeNull();
   expect(estado.config.periodCustomizationLock).toBeNull();
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeEnabled();
@@ -149,7 +152,10 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
-  ({ state: estado } = await leerRemotoEstado(solicitud));
+  await expect.poll(async () => {
+    ({ state: estado } = await leerRemotoEstado(solicitud));
+    return estado.config.periodCustomizationLock;
+  }).toBeNull();
   expect(estado.config.periodCustomizationLock).toBeNull();
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
 

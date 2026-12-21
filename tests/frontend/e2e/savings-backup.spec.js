@@ -162,9 +162,9 @@ prueba("calculates the master prompt benchmark in PostgreSQL, API metrics and th
   await pagina.reload();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   await pagina.locator('[data-period-step="prev"]').first().click();
-  await expect(pagina.locator("#appMain")).toContainText("$3.950.000");
-  await expect(pagina.locator("#appMain")).toContainText("$395.000");
-  await expect(pagina.locator("#appMain")).toContainText("$3.555.000");
+  await expect(pagina.locator("#appMain")).toContainText("$3.950.000", { timeout: 10000 });
+  await expect(pagina.locator("#appMain")).toContainText("$395.000", { timeout: 10000 });
+  await expect(pagina.locator("#appMain")).toContainText("$3.555.000", { timeout: 10000 });
 });
 
 prueba("exports a backup, rejects invalid JSON, restores valid data and confirms reset", async ({

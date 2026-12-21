@@ -1,0 +1,56 @@
+name: QA suite isolated
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [16, 17]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_DB: fisioclara_local_development
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/fisioclara_local_development
+      DATABASE_MIGRATIONS_URL: postgresql://postgres:postgres@127.0.0.1:5432/fisioclara_local_development
+      FISIOCLARA_INITIAL_ADMIN_EMAIL: ""
+      FISIOCLARA_SECURE_COOKIES: ""
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix backend ci
+          npm --prefix database ci
+          npm --prefix frontend ci
+          npx --prefix frontend playwright install --with-deps chromium firefox webkit
+      - name: Full local QA
+        run: npm run qa:everything
+      - name: Upload QA reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-suite-reports
+          path: tests/qa-suite/reports/
+          if-no-files-found: warn

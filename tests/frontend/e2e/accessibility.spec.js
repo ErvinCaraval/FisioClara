@@ -59,6 +59,14 @@ prueba("Los modales de cita y gasto cumplen las reglas automatizadas WCAG 2.2 A/
 
   await navegarA(pagina, "dinero");
   await pagina.locator('[data-din-tab="gastos"]').click();
+  await pagina.locator("#btnGestionarCategorias").click();
+  await pagina.locator("#btnNuevaCategoriaGasto").click();
+  await pagina.locator("#nombreCategoriaGasto").fill("Categoría accesibilidad QA");
+  await pagina.locator("#frecuenciaCategoriaGasto").selectOption({ label: "Mensual" });
+  await pagina.locator("#tipoCategoriaGasto").selectOption({ label: "Trabajo" });
+  await pagina.locator("#btnGuardarCategoriaGasto").click();
+  await pagina.locator("#modalBackdrop [data-close-modal]").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
   await pagina.locator("#btnAddOtroGasto").click();
   await verificarAccesibilidad(pagina, "Modal de gasto");
 });

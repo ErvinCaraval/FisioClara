@@ -1,0 +1,11 @@
+{
+  "type": "local-sustained-load",
+  "requests": 250,
+  "batches": 10,
+  "batchSize": 25,
+  "failures": 0,
+  "averageMs": 21.43,
+  "p95Ms": 38.99,
+  "thresholdP95Ms": 750,
+  "passed": true
+}
