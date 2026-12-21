@@ -390,6 +390,7 @@ export function crearAlmacen({
     if (sincronizacionEnFlight) {
       sincronizacionQueued = true;
       if (sincronizacionPromesa) await sincronizacionPromesa;
+      if (sincronizacionQueued) return flushRemotoSincronizacion();
       return sincronizacionEstado === "synced";
     }
 
