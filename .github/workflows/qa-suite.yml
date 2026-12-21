@@ -45,8 +45,39 @@ jobs:
           npm --prefix database ci
           npm --prefix frontend ci
           npx --prefix frontend playwright install --with-deps chromium firefox webkit
-      - name: Full local QA
-        run: npm run qa:everything
+      - name: Unit and regression
+        run: |
+          npm run qa:guard
+          npm run qa:unit
+          npm run qa:coverage
+          npm run qa:security
+          npm run qa:regression
+          npm run test:frontend
+          npm run test:backend
+      - name: Integration
+        run: npm run qa:integration
+      - name: E2E
+        run: npm run qa:e2e
+      - name: E2E matrix desktop and mobile
+        run: npm run qa:e2e:matrix
+      - name: Tablet matrix
+        run: npm run qa:e2e:tablet
+      - name: Visual regression
+        run: npm run qa:e2e:visual
+      - name: Local performance
+        run: npm run qa:performance
+      - name: Sustained local performance
+        run: npm run qa:performance:sustained
+      - name: Long local performance
+        run: npm run qa:performance:long
+      - name: Coverage and mutation
+        run: |
+          npm run qa:coverage
+          npm run qa:mutation
+      - name: Database baseline
+        run: npm run test:database
+      - name: Existing E2E baseline
+        run: npm run test:e2e
       - name: Upload QA reports
         if: always()
         uses: actions/upload-artifact@v4

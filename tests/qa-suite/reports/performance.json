@@ -2,8 +2,8 @@
   "type": "local-load",
   "requests": 100,
   "concurrent": 100,
-  "averageMs": 92.85,
-  "p95Ms": 118.15,
+  "averageMs": 99.83,
+  "p95Ms": 125.25,
   "thresholdP95Ms": 500,
   "passed": true
 }
