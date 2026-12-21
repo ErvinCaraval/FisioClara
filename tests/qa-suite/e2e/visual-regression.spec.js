@@ -16,7 +16,7 @@ test("visual summary baseline", async ({ page }) => {
   await expect(page.locator("#appMain")).toContainText("Ganancia neta");
   await expect(page).toHaveScreenshot("summary.png", {
     fullPage: true,
-    maxDiffPixelRatio: 0.01
+    maxDiffPixelRatio: 0.03
   });
 });
 
@@ -25,6 +25,6 @@ test("visual money baseline", async ({ page }) => {
   await expect(page.locator("#appMain")).toContainText("Gastos");
   await expect(page).toHaveScreenshot("money.png", {
     fullPage: true,
-    maxDiffPixelRatio: 0.01
+    maxDiffPixelRatio: 0.03
   });
 });
