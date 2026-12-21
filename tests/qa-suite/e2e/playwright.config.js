@@ -64,7 +64,7 @@ export default defineConfig({
       command: "NODE_ENV=test node tests/qa-suite/e2e/server.mjs",
       cwd: projectRoot,
       url: "http://127.0.0.1:4184/api/health",
-      reuseExistingServer: false,
+      reuseExistingServer: true,
       timeout: 30000,
       env: {
         HTTP_PROXY: "",
@@ -80,7 +80,7 @@ export default defineConfig({
       command: "FISIOCLARA_API_PROXY_TARGET=http://127.0.0.1:4184 npm --prefix frontend run dev -- --mode test --port 4183",
       cwd: projectRoot,
       url: "http://127.0.0.1:4183/",
-      reuseExistingServer: false,
+      reuseExistingServer: true,
       timeout: 30000,
       env: {
         HTTP_PROXY: "",

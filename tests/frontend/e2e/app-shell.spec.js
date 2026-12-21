@@ -121,7 +121,11 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
 
   await pagina.locator('[data-hoy-per="7d"]').click();
   await pagina.locator('[data-period-step="today"]').click();
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("14 al 20 dic 2026");
+  const rangoHoy = resolverPeriodoRango(
+    { opcion: "7d", modoPeriodo: "calendario" },
+    estado.meta.hoyISO
+  );
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoHoy.label);
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("anclado");
