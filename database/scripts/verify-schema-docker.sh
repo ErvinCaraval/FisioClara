@@ -88,6 +88,7 @@ docker exec "$CONTAINER_NAME" pg_dump \
     -e '/restrict [A-Za-z0-9]/d' \
     -e '/unrestrict [A-Za-z0-9]/d' \
     -e "/SELECT pg_catalog.set_config('search_path', '', false);/d" \
+    -e '/^SET transaction_timeout = 0;$/d' \
     -e 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' \
     -e 's/public\.//g' > "$TEMP_OUTPUT"
 

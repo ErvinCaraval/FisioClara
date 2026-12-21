@@ -926,6 +926,16 @@ test("savings contributions retain their closed-period association and survive p
       estado: "cerrado",
       cerradoEn: "2027-04-03T00:00:00.000Z"
     });
+    estado.cobros.push({
+      id: "cobro_periodo_ahorro",
+      fecha: "2027-03-15",
+      monto: 25000,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "",
+      esDevolucion: false,
+      periodoId: periodId
+    });
     estado.apartados.push({
       id: "apa_ahorro",
       nombre: "Ahorro para equipo de terapia",
@@ -984,13 +994,14 @@ test("savings contributions retain their closed-period association and survive p
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [periodId], expectedRevision: guardado.revision })
     });
-    assert.equal(eliminarRes.status, 200);
     const eliminado = await eliminarRes.json();
+    assert.equal(eliminarRes.status, 200, JSON.stringify(eliminado));
     const aporteConservado = eliminado.state.apartados
       .find((apartado) => apartado.id === "apa_ahorro")
       .entregas[0];
     assert.equal(aporteConservado.periodoId, undefined);
     assert.equal(aporteConservado.nombreRegla, "Ahorro para equipo de terapia");
+    assert.equal(eliminado.state.cobros.some((cobro) => cobro.id === "cobro_periodo_ahorro"), false);
     assert.deepEqual(eliminado.state.periodosFinancieros, []);
   } finally {
     await aplicacion.close();
