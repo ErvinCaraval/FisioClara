@@ -156,3 +156,52 @@ test("resuelve conflicto optimista fusionando altas independientes por identific
   assert.equal(store.getSyncInfo().revision, 3);
   assert.equal(store.getSyncInfo().status, "synced");
 });
+
+test("sincronización remota conserva una edición que llega al finalizar el guardado anterior", async () => {
+  const base = construirLimpioEstado("2026-04-15");
+  let remoteState = structuredClone(base);
+  let revision = 1;
+  let pushCount = 0;
+  const store = crearAlmacen({
+    storage: crearStorageInicializado(),
+    api: {
+      checkHealth: async () => true,
+      fetchRemoteState: async () => ({
+        revision,
+        isEmpty: false,
+        state: structuredClone(remoteState)
+      }),
+      pushRemoteState: async (state) => {
+        pushCount++;
+        remoteState = structuredClone(state);
+        revision++;
+        return { revision, state: structuredClone(remoteState) };
+      }
+    },
+    nowProvider: () => "2026-04-15"
+  });
+
+  assert.equal(await store.initRemoteSync(), true);
+  let scheduled = false;
+  store.subscribeSync(({ status }) => {
+    if (status !== "synced" || scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      store.getState().servicios.push({
+        id: "srv_late",
+        nombre: "Servicio posterior",
+        valor: 105000
+      });
+      store.saveState();
+    });
+  });
+
+  assert.equal(await store.retrySync(), true);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(pushCount, 2);
+  assert.equal(
+    remoteState.servicios.find((servicio) => servicio.id === "srv_late")?.valor,
+    105000
+  );
+});
