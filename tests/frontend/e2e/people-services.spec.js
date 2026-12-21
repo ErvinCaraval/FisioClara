@@ -26,10 +26,10 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator(`[data-edit-srv="${servicio.id}"]`).click();
   await pagina.locator("#srvVal").fill("105000");
   await pagina.locator("#btnSaveSrv").click();
-  await expect.poll(async () => {
-    const estado = await leerRemotoEstado(solicitud);
-    return estado.state.servicios.find((elemento) => elemento.id === servicio.id)?.valor;
-  }).toBe(105000);
+  const actualizado = await esperarForRemotoEstado(solicitud, (estado) =>
+    estado.servicios.find((elemento) => elemento.id === servicio.id)?.valor === 105000
+  );
+  expect(actualizado.servicios.find((elemento) => elemento.id === servicio.id)?.valor).toBe(105000);
 
   await pagina.locator(`[data-edit-srv="${servicio.id}"]`).click();
   await pagina.locator("#btnDelSrv").click();
