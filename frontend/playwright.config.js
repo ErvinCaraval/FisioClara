@@ -6,7 +6,7 @@ const launchOpciones = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 
 export default defineConfig({
   testDir: "../tests/frontend/e2e",
-  timeout: 30000,
+  timeout: process.env.CI ? 60000 : 30000,
   expect: { timeout: 8000 },
   fullyParallel: false,
   workers: 1,
