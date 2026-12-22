@@ -10,6 +10,12 @@ function estaVisible(elemento, enabled = false) {
     (!enabled || !elemento.disabled);
 }
 
+export function encontrarElementoVisible(selector, root = document, enabled = false) {
+  const selectores = Array.isArray(selector) ? selector : [selector];
+  const elementos = selectores.flatMap((item) => Array.from(root.querySelectorAll(item)));
+  return elementos.find((elemento) => estaVisible(elemento, enabled)) || null;
+}
+
 export function esperarElemento(selector, {
   root = document,
   timeout = 9000,
@@ -32,9 +38,7 @@ export function esperarElemento(selector, {
     };
 
     const comprobar = () => {
-      const selectores = Array.isArray(selector) ? selector : [selector];
-      const elementos = selectores.flatMap((item) => Array.from(root.querySelectorAll(item)));
-      const elemento = elementos.find((item) => estaVisible(item, enabled));
+      const elemento = encontrarElementoVisible(selector, root, enabled);
       if (elemento) finalizar(elemento);
     };
 
