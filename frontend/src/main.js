@@ -16,9 +16,10 @@ import { crearAlmacen, establecerPredeterminadoAlmacen } from "./core/store.js";
 import { avanzarPeriodoCerradoSeleccionado } from "./core/financial-periods.js";
 import { cargarTemplates } from "./core/templates.js";
 import { inicializarTema, toggleTema } from "./core/theme.js";
+import { registrarSesionPestana } from "./core/session-tabs.js";
 import { mostrarToast } from "./ui/toast.js";
 
-let canalSesionPestana = null;
+let cerrarCanalSesionPestana = null;
 
 function registrarServicioWorker() {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
@@ -57,21 +58,21 @@ function obtenerIdPestana() {
   return id;
 }
 
-function anunciarPestanaActiva(idPestana, elementosAuth) {
-  if (typeof BroadcastChannel !== "function") return;
-  canalSesionPestana?.close();
-  canalSesionPestana = new BroadcastChannel("fisioclara-session");
-  canalSesionPestana.addEventListener("message", (evento) => {
-    if (evento.data?.type !== "active-tab" || evento.data.tabId === idPestana) return;
-    establecerTokenCsrf(null);
-    elementosAuth.applicationRoot?.classList.add("hidden");
-    elementosAuth.authGate?.classList.remove("hidden");
-    if (elementosAuth.loginMessage) {
-      elementosAuth.loginMessage.textContent =
-        "La sesión se trasladó a otra pestaña. Inicia sesión aquí de nuevo si quieres continuar en esta.";
+function anunciarPestanaActiva(idPestana, userId, elementosAuth) {
+  cerrarCanalSesionPestana?.();
+  cerrarCanalSesionPestana = registrarSesionPestana({
+    tabId: idPestana,
+    userId,
+    onSessionReplaced: () => {
+      establecerTokenCsrf(null);
+      elementosAuth.applicationRoot?.classList.add("hidden");
+      elementosAuth.authGate?.classList.remove("hidden");
+      if (elementosAuth.loginMessage) {
+        elementosAuth.loginMessage.textContent =
+          "La sesión se trasladó a otra pestaña. Inicia sesión aquí de nuevo si quieres continuar en esta.";
+      }
     }
   });
-  canalSesionPestana.postMessage({ type: "active-tab", tabId: idPestana });
 }
 
 function actualizarSincronizacionInsignia({ status: estado, message: mensaje }) {
@@ -163,7 +164,7 @@ export async function bootstrapAplicacion() {
     establecerTokenCsrf(sesion.csrfToken);
     authGate?.classList.add("hidden");
     applicationRoot?.classList.remove("hidden");
-    anunciarPestanaActiva(idPestana, { authGate, applicationRoot, loginMessage });
+    anunciarPestanaActiva(idPestana, sesion.userId, { authGate, applicationRoot, loginMessage });
     if (authError && authErrors[authError]) mostrarToast(authErrors[authError]);
     const logoutButton = document.getElementById("btnLogout");
     logoutButton?.addEventListener("click", async () => {

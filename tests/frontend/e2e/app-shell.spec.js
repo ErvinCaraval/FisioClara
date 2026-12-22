@@ -50,6 +50,42 @@ pruebaSinBootstrap("unauthenticated visitors only see the Google login gate", as
   await expect(page.locator("#loginSetupMessage")).toContainText("no está configurado");
 });
 
+pruebaSinBootstrap("tabs only replace the session when the active account matches", async ({ page }) => {
+  async function abrirSesion(pagina, userId, tabId) {
+    await pagina.route("**/api/auth/session", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          authenticated: true,
+          configured: true,
+          email: `usuario-${userId}@example.com`,
+          name: `Usuario ${userId}`,
+          userId,
+          role: "usuario",
+          csrfToken: `csrf-${userId}`
+        })
+      })
+    );
+    await pagina.addInitScript((id) => {
+      sessionStorage.setItem("fisioclara-tab-id", id);
+    }, tabId);
+    await pagina.goto("/");
+    await expect(pagina.locator("#appMain")).toContainText("Ganancia neta");
+  }
+
+  await abrirSesion(page, 1, "a".repeat(32));
+  const otraCuenta = await page.context().newPage();
+  await abrirSesion(otraCuenta, 2, "b".repeat(32));
+  await expect(page.locator("#applicationRoot")).toBeVisible();
+
+  const mismaCuenta = await page.context().newPage();
+  await abrirSesion(mismaCuenta, 1, "c".repeat(32));
+  await expect(page.locator("#applicationRoot")).toBeHidden();
+  await expect(otraCuenta.locator("#applicationRoot")).toBeVisible();
+  await expect(mismaCuenta.locator("#applicationRoot")).toBeVisible();
+});
+
 prueba("main sections support direct URLs, reload, and browser history", async ({ page: pagina }) => {
   await pagina.goto("/");
   await expect(pagina).toHaveURL(/\/resumen$/);

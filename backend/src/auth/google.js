@@ -52,7 +52,7 @@ function redirigir(
     Location: `${rutaRetorno}?auth=${estado}${fragmentoConfiguracion}`,
     "Set-Cookie": [
       ...(sessionCookieName ? [cookieSesion(sessionCookieName, "", { secure: secureCookies, maxAge: 0 })] : []),
-      cookieSesion(stateCookieName, "", { secure: secureCookies, maxAge: 0 })
+      ...(stateCookieName ? [cookieSesion(stateCookieName, "", { secure: secureCookies, maxAge: 0 })] : [])
     ],
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer"
@@ -99,12 +99,16 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         configuracion.googleRedirectUri
       )
     : null;
-  const cookieNombre = configuracion.secureCookies
+  const cookieNombreLegado = configuracion.secureCookies
     ? "__Host-fisioclara-session"
     : "fisioclara-session";
-  const stateCookieName = configuracion.secureCookies
+  const cookieNombrePrefijo = `${cookieNombreLegado}-`;
+  const stateCookieNombreLegado = configuracion.secureCookies
     ? "__Host-fisioclara-oauth-state"
     : "fisioclara-oauth-state";
+  const stateCookiePrefijo = `${stateCookieNombreLegado}-`;
+  const nombreCookieSesion = (tabIdHash) => `${cookieNombrePrefijo}${tabIdHash}`;
+  const nombreCookieEstadoOAuth = (tabIdHash) => `${stateCookiePrefijo}${tabIdHash}`;
   const loginsPendientes = new Map();
   const estadosConsumidos = new Set();
   const secretoEstado = configuracion.oauthStateSecret || configuracion.googleClientSecret || "";
@@ -223,14 +227,28 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
     return stateless;
   }
 
+  function obtenerTokenSesion(req, tabIdHash) {
+    const nombreCookiePestana = nombreCookieSesion(tabIdHash);
+    const tokenPestana = leerCookie(req, nombreCookiePestana);
+    if (typeof tokenPestana === "string" && /^[A-Za-z0-9_-]{40,}$/.test(tokenPestana)) {
+      return { token: tokenPestana, cookieName: nombreCookiePestana };
+    }
+    const tokenLegado = leerCookie(req, cookieNombreLegado);
+    if (typeof tokenLegado === "string" && /^[A-Za-z0-9_-]{40,}$/.test(tokenLegado)) {
+      return { token: tokenLegado, cookieName: cookieNombreLegado };
+    }
+    return { token: "", cookieName: nombreCookiePestana };
+  }
+
   async function obtenerSesion(req) {
     if (!configuracion.authRequired) return { email: null, name: null };
-    const token = leerCookie(req, cookieNombre);
-    if (!token || !/^[A-Za-z0-9_-]{40,}$/.test(token)) return null;
     const idPestana = req.headers["x-fisioclara-tab-id"];
     if (typeof idPestana !== "string" || !PATRON_ID_PESTANA.test(idPestana)) return null;
+    const tabIdHash = hashToken(idPestana);
+    const { token } = obtenerTokenSesion(req, tabIdHash);
+    if (!token) return null;
     const tokenHash = hashToken(token);
-    return db.getAuthSession(tokenHash, hashToken(idPestana));
+    return db.getAuthSession(tokenHash, tabIdHash);
   }
 
   async function manejarSolicitud(req, res, url) {
@@ -307,6 +325,8 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         enviarJson(res, 400, { error: "No se pudo identificar esta pestaña. Recarga la aplicación e inténtalo de nuevo." });
         return true;
       }
+      const tabIdHash = hashToken(idPestana);
+      const stateCookieName = nombreCookieEstadoOAuth(tabIdHash);
       const { estado, authorizationUrl } = await prepararLogin({
         tabId: idPestana,
         rutaRetorno,
@@ -345,10 +365,19 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
       }
       const estado = url.searchParams.get("state") || "";
       const login = consumirLoginPendiente(estado);
-      if (!login || login.expira <= Date.now() || !compararTokens(leerCookie(req, stateCookieName), estado)) {
+      if (!login || login.expira <= Date.now()) {
+        redirigir(res, "error", null, configuracion.secureCookies);
+        return true;
+      }
+      const stateCookieName = nombreCookieEstadoOAuth(login.tabIdHash);
+      const stateToken =
+        leerCookie(req, stateCookieName) ||
+        leerCookie(req, stateCookieNombreLegado);
+      if (!compararTokens(stateToken, estado)) {
         redirigir(res, "error", stateCookieName, configuracion.secureCookies);
         return true;
       }
+      const sessionCookieName = nombreCookieSesion(login.tabIdHash);
       if (url.searchParams.has("error")) {
         redirigir(
           res,
@@ -391,7 +420,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
             stateCookieName,
             configuracion.secureCookies,
             login.rutaRetorno,
-            null,
+            sessionCookieName,
             login.adminSetupToken
           );
           return true;
@@ -418,7 +447,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
             stateCookieName,
             configuracion.secureCookies,
             login.rutaRetorno,
-            cookieNombre
+            sessionCookieName
           );
           return true;
         }
@@ -438,7 +467,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         res.writeHead(303, {
           Location: login.rutaRetorno,
           "Set-Cookie": [
-            cookieSesion(cookieNombre, tokenSesion, {
+            cookieSesion(sessionCookieName, tokenSesion, {
               secure: configuracion.secureCookies,
               maxAge: configuracion.sessionTtlSeconds
             }),
@@ -469,7 +498,12 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
 
     if (ruta === "/api/auth/logout" && req.method === "POST") {
       if (configuracion.authRequired) {
-        const token = leerCookie(req, cookieNombre);
+        const idPestana = req.headers["x-fisioclara-tab-id"];
+        if (typeof idPestana !== "string" || !PATRON_ID_PESTANA.test(idPestana)) {
+          enviarJson(res, 401, { error: "Esta sesión pertenece a otra pestaña o ya no está activa." });
+          return true;
+        }
+        const { token, cookieName } = obtenerTokenSesion(req, hashToken(idPestana));
         const sesion = await obtenerSesion(req);
         if (!sesion) {
           enviarJson(res, 401, { error: "Esta sesión pertenece a otra pestaña o ya no está activa." });
@@ -482,9 +516,18 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
         if (token && /^[A-Za-z0-9_-]{40,}$/.test(token)) {
           await db.deleteAuthSession(hashToken(token));
         }
+        res.writeHead(204, {
+          "Set-Cookie": cookieSesion(cookieName, "", {
+            secure: configuracion.secureCookies,
+            maxAge: 0
+          }),
+          "Cache-Control": "no-store"
+        });
+        res.end();
+        return true;
       }
       res.writeHead(204, {
-        "Set-Cookie": cookieSesion(cookieNombre, "", {
+        "Set-Cookie": cookieSesion(cookieNombreLegado, "", {
           secure: configuracion.secureCookies,
           maxAge: 0
         }),

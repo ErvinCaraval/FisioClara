@@ -41,9 +41,9 @@ PostgreSQL no se publica al host en producción. El Compose de desarrollo fija e
 ## Seguridad
 
 - Autenticación Google con PKCE, nonce, state y verificación de emisor.
-- Sesiones aleatorias almacenadas como hash; cookies `HttpOnly`, `SameSite=Lax` y `Secure` según entorno.
+- Sesiones aleatorias almacenadas como hash; cada pestaña usa su propia cookie `HttpOnly`, `SameSite=Lax` y `Secure` según entorno.
 - CSRF en mutaciones con `X-CSRF-Token`.
-- Identificador de pestaña vinculado a la sesión.
+- Identificador de pestaña vinculado a la sesión; las pestañas solo se notifican un reemplazo de sesión si corresponde a la misma cuenta.
 - Authorization por rol para administración.
 - Isolation por esquema y revisión optimista.
 - Límites de tasa en API y OAuth.

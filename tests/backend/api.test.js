@@ -1189,38 +1189,59 @@ test("authenticated Google users read and write only their own PostgreSQL tenant
         tabIdHash: hash(tabId)
       });
       return {
-        Cookie: `fisioclara-session=${token}`,
+        Cookie: `fisioclara-session-${hash(tabId)}=${token}`,
         "X-Fisioclara-Tab-ID": tabId,
         "X-CSRF-Token": csrfToken
       };
     };
     const credencialesA = await crearCredenciales(usuarioA.id, "a");
     const credencialesB = await crearCredenciales(usuarioB.id, "b");
+    const cookiesCompartidas = `${credencialesA.Cookie}; ${credencialesB.Cookie}`;
+    const solicitudA = { ...credencialesA, Cookie: cookiesCompartidas };
+    const solicitudB = { ...credencialesB, Cookie: cookiesCompartidas };
     const estadoInicialA = await (await fetch(`${aplicacion.url}/api/state`, {
-      headers: credencialesA
+      headers: solicitudA
     })).json();
     const estadoInicialB = await (await fetch(`${aplicacion.url}/api/state`, {
-      headers: credencialesB
+      headers: solicitudB
     })).json();
 
     const actualizadoA = structuredClone(estadoInicialA.state);
     actualizadoA.servicios[0].nombre = "Servicio privado de A";
     const escrituraA = await fetch(`${aplicacion.url}/api/state`, {
       method: "PUT",
-      headers: { ...credencialesA, "Content-Type": "application/json" },
+      headers: { ...solicitudA, "Content-Type": "application/json" },
       body: JSON.stringify({ state: actualizadoA, expectedRevision: estadoInicialA.revision })
     });
     assert.equal(escrituraA.status, 200);
 
     const estadoFinalA = await (await fetch(`${aplicacion.url}/api/state`, {
-      headers: credencialesA
+      headers: solicitudA
     })).json();
     const estadoFinalB = await (await fetch(`${aplicacion.url}/api/state`, {
-      headers: credencialesB
+      headers: solicitudB
     })).json();
     assert.equal(estadoFinalA.state.servicios[0].nombre, "Servicio privado de A");
     assert.equal(estadoFinalB.state.servicios[0].nombre, estadoInicialB.state.servicios[0].nombre);
     assert.equal(estadoFinalB.revision, estadoInicialB.revision);
+
+    const logoutA = await fetch(`${aplicacion.url}/api/auth/logout`, {
+      method: "POST",
+      headers: solicitudA
+    });
+    assert.equal(logoutA.status, 204);
+    assert.match(
+      logoutA.headers.get("set-cookie"),
+      new RegExp(`^fisioclara-session-${hash("a".repeat(32))}=;`)
+    );
+    const estadoAtrasLogout = await fetch(`${aplicacion.url}/api/state`, {
+      headers: solicitudA
+    });
+    const estadoBtrasLogout = await fetch(`${aplicacion.url}/api/state`, {
+      headers: solicitudB
+    });
+    assert.equal(estadoAtrasLogout.status, 401);
+    assert.equal(estadoBtrasLogout.status, 200);
   } finally {
     await aplicacion.close();
   }
@@ -1228,6 +1249,7 @@ test("authenticated Google users read and write only their own PostgreSQL tenant
 
 test("Google login uses one-time state, PKCE, and only identity scopes", async () => {
   const idPestana = "p".repeat(32);
+  const hashPestana = createHash("sha256").update(idPestana).digest("hex");
 
   const aplicacion = await inicioServidor(pruebaServidorOpciones({
     authRequired: true,
@@ -1259,7 +1281,18 @@ test("Google login uses one-time state, PKCE, and only identity scopes", async (
 
     const estado = destinoGoogle.searchParams.get("state");
     const stateCookie = respuesta.headers.get("set-cookie").split(";")[0];
-    assert.match(stateCookie, new RegExp(`^fisioclara-oauth-state=${estado}$`));
+    assert.equal(stateCookie, `fisioclara-oauth-state-${hashPestana}=${estado}`);
+
+    const otraPestana = "q".repeat(32);
+    const otraHashPestana = createHash("sha256").update(otraPestana).digest("hex");
+    const loginOtraPestana = await fetch(
+      `${aplicacion.url}/api/auth/google?tabId=${otraPestana}`,
+      { redirect: "manual" }
+    );
+    const estadoOtraPestana = new URL(loginOtraPestana.headers.get("location")).searchParams.get("state");
+    const cookieOtraPestana = loginOtraPestana.headers.get("set-cookie").split(";")[0];
+    assert.equal(cookieOtraPestana, `fisioclara-oauth-state-${otraHashPestana}=${estadoOtraPestana}`);
+    assert.notEqual(cookieOtraPestana.split("=")[0], stateCookie.split("=")[0]);
 
     const callbackSinCookie = await fetch(
       `${aplicacion.url}/api/auth/google/callback?state=${encodeURIComponent(estado)}&error=access_denied`,

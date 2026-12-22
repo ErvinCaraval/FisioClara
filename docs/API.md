@@ -6,8 +6,8 @@ Todas las respuestas son JSON excepto redirecciones y respuestas vacías de logo
 
 - Prefijo: `/api`.
 - Mutaciones autenticadas: cabecera `X-CSRF-Token`.
-- Sesiones: cookie `__Host-fisioclara-session` o nombre no-secure de desarrollo.
-- Pestaña: `X-Fisioclara-Tab-ID`.
+- Sesiones: cookie `HttpOnly` con nombre derivado del hash de `X-Fisioclara-Tab-ID`; en producción usa el prefijo `__Host-fisioclara-session-`.
+- Pestaña: `X-Fisioclara-Tab-ID`, usada para seleccionar y validar la sesión de esa pestaña.
 - Errores: `{ "error": "mensaje" }`.
 - Conflicto de revisión: HTTP 409 y `currentRevision`.
 
