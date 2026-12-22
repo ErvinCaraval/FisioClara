@@ -289,7 +289,9 @@ export async function manejarApiSolicitud({
   if (pathname === "/api/tithe/reconcile" && req.method === "POST") {
     const instantanea = await dbUsuario.readState();
     const resultado = conciliarDiezmoDeducciones(instantanea.state, instantanea.state.meta.hoyISO);
-    const guardado = await dbUsuario.writeState(instantanea.state, { expectedRevision: instantanea.revision });
+    const guardado = resultado.added > 0
+      ? await dbUsuario.writeState(instantanea.state, { expectedRevision: instantanea.revision })
+      : instantanea;
     enviarJson(res, 200, { ...resultado, revision: guardado.revision, state: guardado.state });
     return;
   }

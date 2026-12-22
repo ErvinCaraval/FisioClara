@@ -6,6 +6,7 @@ FisioClara está preparado para desplegarse **completo (frontend estático + API
 
 - `package.json` (raíz): declara Node 24 (`24.x`), dependencias de ejecución (`pg`, `google-auth-library`) y los scripts `build` / `vercel-build`.
 - `vercel.json`: configura la compilación de `frontend/dist/`, reescrituras SPA (`/resumen`, `/agenda`, `/dinero`, `/historial`, `/admin`), enrutamiento `/api/*` hacia `api/index.js`, cron diario de gastos recurrentes y encabezados de seguridad.
+- La función API se despliega en São Paulo (`gru1`) para quedar en la misma región que el proyecto Neon de producción (`aws-sa-east-1`).
 - `api/index.js`: único punto de entrada serverless de Vercel; delega completamente en `backend/src/vercel.js`.
 - `backend/src/vercel.js`: inicializa y reutiliza el pool PostgreSQL entre invocaciones calientes y resuelve automáticamente `GOOGLE_REDIRECT_URI` en despliegues HTTPS cuando no se especifica una URL fija.
 - `backend/src/auth/google.js`: cifra y autentica el parámetro `state` de OAuth con AES-256-GCM para funcionar de forma transparente entre distintas instancias serverless.

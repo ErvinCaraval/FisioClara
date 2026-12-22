@@ -65,22 +65,20 @@ test("almacén queda en modo local si el backend no responde", async () => {
   const store = crearAlmacen({
     storage: crearStorageInicializado(),
     api: {
-      checkHealth: async () => false,
+      checkHealth: async () => {
+        throw new Error("The health preflight should not run");
+      },
       fetchRemoteState: async () => {
         reads++;
-        return { revision: 1, state: construirLimpioEstado("2026-04-15") };
+        throw new Error("Backend unavailable");
       }
     },
     nowProvider: () => "2026-04-15"
   });
   assert.equal(await store.initRemoteSync(), false);
-  assert.equal(reads, 0);
-  assert.deepEqual(store.getSyncInfo(), {
-    status: "local",
-    message: "Modo local",
-    revision: null,
-    backendEnabled: false
-  });
+  assert.equal(reads, 1);
+  assert.equal(store.getSyncInfo().status, "offline");
+  assert.equal(store.getSyncInfo().backendEnabled, false);
 });
 
 test("sincronización remota reemplaza estado local por la instantánea del servidor", async () => {
