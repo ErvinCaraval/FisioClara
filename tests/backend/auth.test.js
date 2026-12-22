@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { crearAutenticacionGoogle } from "../../backend/src/auth/google.js";
 
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+const sessionCookie = (tabId, token) => `fisioclara-session-${hash(tabId)}=${token}`;
+const stateCookie = (tabId, state) => `fisioclara-oauth-state-${hash(tabId)}=${state}`;
 
 test("Google app sessions are bound to the requesting tab identifier", async () => {
   const token = "session-" + "x".repeat(48);
@@ -29,7 +31,7 @@ test("Google app sessions are bound to the requesting tab identifier", async () 
 
   const request = (tab) => ({
     headers: {
-      cookie: `fisioclara-session=${token}`,
+      cookie: tab ? sessionCookie(tab, token) : `fisioclara-session=${token}`,
       ...(tab ? { "x-fisioclara-tab-id": tab } : {})
     }
   });
@@ -39,8 +41,40 @@ test("Google app sessions are bound to the requesting tab identifier", async () 
   assert.equal(await auth.getSession(request(null)), null);
 });
 
+test("different tabs select their own session cookie even when the browser sends both", async () => {
+  const tabA = "a".repeat(32);
+  const tabB = "b".repeat(32);
+  const tokenA = `session-a-${"x".repeat(48)}`;
+  const tokenB = `session-b-${"y".repeat(48)}`;
+  const sesiones = new Map([
+    [`${hash(tokenA)}:${hash(tabA)}`, { userId: 1, email: "a@example.com" }],
+    [`${hash(tokenB)}:${hash(tabB)}`, { userId: 2, email: "b@example.com" }]
+  ]);
+  const auth = crearAutenticacionGoogle({
+    authRequired: true,
+    secureCookies: false,
+    googleClientId: "",
+    googleClientSecret: "",
+    googleRedirectUri: ""
+  }, {
+    getAuthSession: async (tokenHash, tabIdHash) => sesiones.get(`${tokenHash}:${tabIdHash}`) || null
+  });
+  const cookie = `${sessionCookie(tabA, tokenA)}; ${sessionCookie(tabB, tokenB)}`;
+
+  assert.equal((await auth.getSession({
+    headers: { cookie, "x-fisioclara-tab-id": tabA }
+  })).userId, 1);
+  assert.equal((await auth.getSession({
+    headers: { cookie, "x-fisioclara-tab-id": tabB }
+  })).userId, 2);
+  assert.equal(await auth.getSession({
+    headers: { cookie: sessionCookie(tabA, tokenA), "x-fisioclara-tab-id": tabB }
+  }), null);
+});
+
 test("Google OAuth rejects invalid state and handles provider cancellation without exchanging a code", async () => {
   let oauthOptions;
+  const tabId = "a".repeat(32);
   let tokenExchangeAttempts = 0;
   const oauth = {
     async generateCodeVerifierAsync() {
@@ -74,14 +108,14 @@ test("Google OAuth rejects invalid state and handles provider cancellation witho
     await auth.handleRequest(
       { method: "GET", headers: {} },
       response,
-      new URL(`https://app.example/api/auth/google?tabId=${"a".repeat(32)}`)
+      new URL(`https://app.example/api/auth/google?tabId=${tabId}`)
     );
     return oauthOptions.state;
   };
   const invalidState = await startLogin();
   const invalidStateResponse = makeResponse();
   await auth.handleRequest(
-    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${invalidState}` } },
+    { method: "GET", headers: { cookie: stateCookie(tabId, invalidState) } },
     invalidStateResponse,
     new URL("https://app.example/api/auth/google/callback?state=tampered&code=authorization-code")
   );
@@ -90,7 +124,7 @@ test("Google OAuth rejects invalid state and handles provider cancellation witho
   const cancelledState = await startLogin();
   const cancelledResponse = makeResponse();
   await auth.handleRequest(
-    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${cancelledState}` } },
+    { method: "GET", headers: { cookie: stateCookie(tabId, cancelledState) } },
     cancelledResponse,
     new URL(`https://app.example/api/auth/google/callback?state=${cancelledState}&error=access_denied`)
   );
@@ -165,7 +199,7 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
   const callbackRequest = {
     method: "GET",
     headers: {
-      cookie: `fisioclara-oauth-state=${state}`
+      cookie: stateCookie(tabId, state)
     }
   };
   const callbackResponse = makeResponse();
@@ -177,6 +211,8 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
 
   assert.equal(callbackResponse.statusCode, 303);
   assert.equal(callbackResponse.headers.Location, "/agenda");
+  assert.match(callbackResponse.headers["Set-Cookie"][0], new RegExp(`^fisioclara-session-${hash(tabId)}=`));
+  assert.match(callbackResponse.headers["Set-Cookie"][1], new RegExp(`^fisioclara-oauth-state-${hash(tabId)}=;`));
   assert.deepEqual(calls.map(([type]) => type), ["user", "tenant", "session"]);
   assert.deepEqual(calls[0][1], {
     googleSub: "independent-google-account",
@@ -251,7 +287,7 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
   const state = oauthOptions.state;
   const callback = response();
   await auth.handleRequest(
-    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${state}` } },
+    { method: "GET", headers: { cookie: stateCookie(tabId, state) } },
     callback,
     new URL(`https://app.example/api/auth/google/callback?state=${state}&code=authorization-code`)
   );
@@ -259,7 +295,7 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
   assert.equal(callback.statusCode, 303);
   assert.equal(callback.headers.Location, "/?auth=pending");
   assert.equal(callback.headers["Set-Cookie"].length, 2);
-  assert.match(callback.headers["Set-Cookie"][0], /^fisioclara-session=;/);
+  assert.match(callback.headers["Set-Cookie"][0], new RegExp(`^fisioclara-session-${hash(tabId)}=;`));
 });
 
 test("the one-time admin setup link is validated before OAuth and consumed after verified sign-in", async () => {
@@ -342,7 +378,7 @@ test("the one-time admin setup link is validated before OAuth and consumed after
   const state = oauthOptions.state;
   const callback = response();
   await auth.handleRequest(
-    { method: "GET", headers: { cookie: `fisioclara-oauth-state=${state}` } },
+    { method: "GET", headers: { cookie: stateCookie(tabId, state) } },
     callback,
     new URL(`https://app.example/api/auth/google/callback?state=${state}&code=authorization-code`)
   );
@@ -453,7 +489,7 @@ test("Google sign-in does not register identities with an unverified email", asy
   await auth.handleRequest(
     {
       method: "GET",
-      headers: { cookie: `fisioclara-oauth-state=${state}` }
+      headers: { cookie: stateCookie(tabId, state) }
     },
     callbackResponse,
     new URL(`https://app.example/api/auth/google/callback?state=${state}&code=authorization-code`)
@@ -533,7 +569,7 @@ test("Google OAuth state works across separate serverless instances using encryp
   await authInstanceB.handleRequest(
     {
       method: "GET",
-      headers: { cookie: `fisioclara-oauth-state=${oauthOptions.state}` }
+      headers: { cookie: stateCookie(tabId, oauthOptions.state) }
     },
     callbackResponse,
     new URL(`https://app.example/api/auth/google/callback?state=${oauthOptions.state}&code=code-123`)

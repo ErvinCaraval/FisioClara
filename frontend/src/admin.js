@@ -11,6 +11,7 @@ import {
 import { cargarTemplates, representarPlantilla } from "./core/templates.js";
 import { crearHistorialControlador } from "./controllers/history.js";
 import { inicializarTema, toggleTema } from "./core/theme.js";
+import { registrarSesionPestana } from "./core/session-tabs.js";
 import { confirmarDialog } from "./ui/modal.js";
 
 const ID_PESTANA_CLAVE = "fisioclara-tab-id";
@@ -21,7 +22,7 @@ const ETIQUETAS_ROL = { admin: "Administrador", usuario: "Usuario" };
 let usuarios = [];
 let userIdSeleccionado = null;
 let solicitudSeleccion = 0;
-let canalSesion = null;
+let cerrarCanalSesion = null;
 const historialSoloLectura = crearHistorialControlador({ store: {}, readOnly: true });
 
 /**
@@ -354,22 +355,33 @@ async function iniciarPortalAdmin() {
       login?.classList.remove("hidden");
       return;
     }
+    if (!Number.isSafeInteger(session.userId) || session.userId < 1) {
+      throw new Error("La sesión no contiene una identidad de usuario válida.");
+    }
     establecerTokenCsrf(session.csrfToken);
     logoutButton?.classList.remove("hidden");
+    cerrarCanalSesion?.();
+    cerrarCanalSesion = registrarSesionPestana({
+      tabId,
+      userId: session.userId,
+      onSessionReplaced: () => {
+        establecerTokenCsrf(null);
+        dashboard?.classList.add("hidden");
+        denied?.classList.add("hidden");
+        logoutButton?.classList.add("hidden");
+        login?.classList.remove("hidden");
+        if (loginMessage) {
+          loginMessage.textContent =
+            "La sesión se trasladó a otra pestaña. Inicia sesión aquí de nuevo si quieres continuar en esta.";
+        }
+      }
+    });
     if (session.role !== "admin") {
       denied?.classList.remove("hidden");
       return;
     }
-    if (!Number.isSafeInteger(session.userId) || session.userId < 1) {
-      throw new Error("La sesión no contiene una identidad de usuario válida.");
-    }
     await cargarTemplates();
     dashboard?.classList.remove("hidden");
-    if (typeof BroadcastChannel === "function") {
-      canalSesion?.close();
-      canalSesion = new BroadcastChannel("fisioclara-session");
-      canalSesion.postMessage({ type: "active-tab", tabId });
-    }
     enlazarPanel(session.userId);
     if (session.role === "admin") {
       void import("./onboarding/index.js")
