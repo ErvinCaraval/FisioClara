@@ -109,6 +109,9 @@ export function abrirPanel(html, alMount, {
   let cerrado = false;
   const montarEventos = (destinoAnteriorEnfoque) => {
     const manejarKeydown = (evento) => {
+      if (document.querySelector(
+        ".onboarding-help-backdrop, .onboarding-welcome-backdrop"
+      )) return;
       if (evento.key === "Escape") {
         evento.preventDefault();
         cerrar();
