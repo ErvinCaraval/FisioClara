@@ -8,18 +8,21 @@ import {
   comprobarSalud,
   conciliarRemotoDiezmo,
   eliminarRemotoPeriodosCerrados,
+  eliminarRemotoOnboardingProgreso,
   eliminarUsuarioAdmin,
   establecerIdPestana,
   establecerTokenCsrf,
   enviarRemotoEstado,
   obtenerHistorialFinancieroUsuarioAdmin,
   obtenerRemotoEstado,
+  obtenerRemotoOnboardingProgreso,
   obtenerRemotoMetricas,
   obtenerRemotoProyecciones,
   obtenerUsuariosAdmin,
   previsualizarFormulaGastoRemota,
   restaurarRemotoRespaldo,
-  restablecerRemotoEstado
+  restablecerRemotoEstado,
+  guardarRemotoOnboardingProgreso
 } from "../../../frontend/src/core/api.js";
 
 function respuestaJson(body, status = 200) {
@@ -57,6 +60,9 @@ test("cliente API serializa todos los endpoints y propaga encabezados de sesión
     await eliminarRemotoPeriodosCerrados(["period_1"], 3);
     await restaurarRemotoRespaldo({ pacientes: [] });
     await restablecerRemotoEstado();
+    await obtenerRemotoOnboardingProgreso();
+    await guardarRemotoOnboardingProgreso({ schemaVersion: 1 }, 2);
+    await eliminarRemotoOnboardingProgreso();
     await conciliarRemotoDiezmo();
     await obtenerRemotoMetricas("2026-01-01", "2026-01-31", "1m", "ocurrencia");
     await previsualizarFormulaGastoRemota("cantidad * precio", { cantidad: 2, precio: 10 });
@@ -77,9 +83,9 @@ test("cliente API serializa todos los endpoints y propaga encabezados de sesión
     await obtenerHistorialFinancieroUsuarioAdmin(4);
   });
 
-  assert.equal(requests.length, 15);
+  assert.equal(requests.length, 18);
   assert.deepEqual(
-    requests.slice(0, 6).map(({ url, options }) => [
+    requests.slice(0, 9).map(({ url, options }) => [
       urlAbsoluta(url).pathname,
       options.method
     ]),
@@ -89,6 +95,9 @@ test("cliente API serializa todos los endpoints y propaga encabezados de sesión
       ["/api/periods/closed/delete", "POST"],
       ["/api/backup/restore", "POST"],
       ["/api/state/reset", "POST"],
+      ["/api/onboarding/progress", "GET"],
+      ["/api/onboarding/progress", "PUT"],
+      ["/api/onboarding/progress", "DELETE"],
       ["/api/tithe/reconcile", "POST"]
     ]
   );
@@ -101,19 +110,19 @@ test("cliente API serializa todos los endpoints y propaga encabezados de sesión
   assert.equal(mutation.options.headers["X-CSRF-Token"], "csrf-qa");
   assert.equal(requests[0].options.headers["X-CSRF-Token"], undefined);
 
-  const metricsUrl = urlAbsoluta(requests[6].url);
+  const metricsUrl = urlAbsoluta(requests[9].url);
   assert.equal(metricsUrl.searchParams.get("basis"), "ocurrencia");
   assert.equal(metricsUrl.searchParams.get("period"), "1m");
-  const projectionUrl = urlAbsoluta(requests[8].url);
+  const projectionUrl = urlAbsoluta(requests[11].url);
   assert.equal(projectionUrl.searchParams.get("referenceMode"), "anclado");
   assert.equal(projectionUrl.searchParams.get("weekStartDay"), "0");
 
-  assert.equal(urlAbsoluta(requests[9].url).pathname, "/api/auth/logout");
-  assert.equal(urlAbsoluta(requests[10].url).pathname, "/api/admin/users");
-  assert.equal(urlAbsoluta(requests[11].url).pathname, "/api/admin/users/user%2F1");
-  assert.equal(urlAbsoluta(requests[12].url).pathname, "/api/admin/users/2/role");
-  assert.equal(urlAbsoluta(requests[13].url).pathname, "/api/admin/users/3");
-  assert.equal(urlAbsoluta(requests[14].url).pathname, "/api/admin/users/4/financial-history");
+  assert.equal(urlAbsoluta(requests[12].url).pathname, "/api/auth/logout");
+  assert.equal(urlAbsoluta(requests[13].url).pathname, "/api/admin/users");
+  assert.equal(urlAbsoluta(requests[14].url).pathname, "/api/admin/users/user%2F1");
+  assert.equal(urlAbsoluta(requests[15].url).pathname, "/api/admin/users/2/role");
+  assert.equal(urlAbsoluta(requests[16].url).pathname, "/api/admin/users/3");
+  assert.equal(urlAbsoluta(requests[17].url).pathname, "/api/admin/users/4/financial-history");
   establecerTokenCsrf(null);
 });
 

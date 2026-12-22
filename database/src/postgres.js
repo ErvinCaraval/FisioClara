@@ -353,6 +353,112 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
   }
 
+  function verificarRolOnboarding(role) {
+    if (!["usuario", "admin"].includes(role)) {
+      throw new Error("El rol de onboarding no es válido.");
+    }
+  }
+
+  async function leerOnboardingProgreso(userId, role) {
+    verificarRolOnboarding(role);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw new Error("El identificador del usuario no es válido.");
+    }
+    const resultado = await grupoConexiones.query(
+      `SELECT progress, revision, updated_at
+       FROM onboarding_progress
+       WHERE user_id = $1 AND role = $2`,
+      [userId, role]
+    );
+    const fila = resultado.rows[0];
+    return fila
+      ? {
+          progress: fila.progress,
+          revision: fila.revision,
+          updatedAt: fila.updated_at.toISOString()
+        }
+      : { progress: null, revision: 0, updatedAt: null };
+  }
+
+  async function escribirOnboardingProgreso(userId, role, progress, expectedRevision) {
+    verificarRolOnboarding(role);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw new Error("El identificador del usuario no es válido.");
+    }
+    if (!progress || typeof progress !== "object" || Array.isArray(progress)) {
+      throw new Error("El progreso de onboarding no es válido.");
+    }
+    if (
+      expectedRevision !== null &&
+      (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
+    ) {
+      throw new Error("La revisión esperada de onboarding no es válida.");
+    }
+
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      const existente = await cliente.query(
+        `SELECT revision
+         FROM onboarding_progress
+         WHERE user_id = $1 AND role = $2
+         FOR UPDATE`,
+        [userId, role]
+      );
+      const actualRevision = existente.rows[0]?.revision ?? 0;
+      const revisionCoincide = existente.rowCount
+        ? expectedRevision === actualRevision
+        : expectedRevision === null;
+      if (!revisionCoincide) {
+        const error = new Error("El progreso de onboarding cambió en otra pestaña o dispositivo.");
+        error.statusCode = 409;
+        error.currentRevision = actualRevision;
+        throw error;
+      }
+
+      const resultado = existente.rowCount
+        ? await cliente.query(
+            `UPDATE onboarding_progress
+             SET progress = $3::jsonb,
+                 revision = revision + 1,
+                 updated_at = NOW()
+             WHERE user_id = $1 AND role = $2
+             RETURNING progress, revision, updated_at`,
+            [userId, role, JSON.stringify(progress)]
+          )
+        : await cliente.query(
+            `INSERT INTO onboarding_progress (user_id, role, progress, revision, updated_at)
+             VALUES ($1, $2, $3::jsonb, 1, NOW())
+             RETURNING progress, revision, updated_at`,
+            [userId, role, JSON.stringify(progress)]
+          );
+      await cliente.query("COMMIT");
+      const fila = resultado.rows[0];
+      return {
+        progress: fila.progress,
+        revision: fila.revision,
+        updatedAt: fila.updated_at.toISOString()
+      };
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function eliminarOnboardingProgreso(userId, role) {
+    verificarRolOnboarding(role);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw new Error("El identificador del usuario no es válido.");
+    }
+    await grupoConexiones.query(
+      "DELETE FROM onboarding_progress WHERE user_id = $1 AND role = $2",
+      [userId, role]
+    );
+    return { progress: null, revision: 0, updatedAt: null };
+  }
+
   async function leerEstado(esquemaUsuarioActual = null) {
     const cliente = await grupoConexiones.connect();
     try {
@@ -1401,6 +1507,12 @@ export async function crearBaseDatos(baseDatosUrl, {
         await asegurarEstadoUsuario(userId);
         return listarActividadUsuario(schema, options);
       },
+      readOnboardingProgress: async (role) =>
+        leerOnboardingProgreso(userId, role),
+      writeOnboardingProgress: async (role, progress, expectedRevision) =>
+        escribirOnboardingProgreso(userId, role, progress, expectedRevision),
+      deleteOnboardingProgress: async (role) =>
+        eliminarOnboardingProgreso(userId, role),
       health: salud
     };
   }
@@ -1425,6 +1537,10 @@ export async function crearBaseDatos(baseDatosUrl, {
     updateGoogleUserRole: actualizarRolUsuarioGoogle,
     deleteGoogleUser: eliminarUsuarioGoogle,
     ensureUserState: asegurarEstadoUsuario,
+    readOnboardingProgress: (role) => leerOnboardingProgreso(1, role),
+    writeOnboardingProgress: (role, progress, expectedRevision) =>
+      escribirOnboardingProgreso(1, role, progress, expectedRevision),
+    deleteOnboardingProgress: (role) => eliminarOnboardingProgreso(1, role),
     forUser: paraUsuario,
     createAuthSession: crearSesionAutenticacion,
     getAuthSession: obtenerSesionAutenticacion,

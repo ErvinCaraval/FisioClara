@@ -80,6 +80,10 @@ async function collectTemplates() {
 function transformModulo(identificador, origen, resolverImport) {
   let codigo = origen;
 
+  codigo = codigo.replace(/\bimport\(\s*["']([^"']+)["']\s*\)/g, (_, specRuta) =>
+    `__import(${JSON.stringify(resolverImport(identificador, specRuta))})`
+  );
+
   // Replace static namespace imports (import * as foo from "...")
   codigo = codigo.replace(
     /^import\s+\*\s+as\s+(\w+)\s+from\s*["']([^"']+)["'];?\s*$/gm,
@@ -158,6 +162,12 @@ async function paqueteJs(entradaRelRuta, templatesMapear) {
       await visit(depAbs);
     }
 
+    const dynamicImportRegex = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+    while ((coincidencia = dynamicImportRegex.exec(origen))) {
+      const depAbs = path.resolve(path.dirname(absRuta), coincidencia[1]);
+      await visit(depAbs);
+    }
+
     const transformed = transformModulo(identificador, origen, (desdeIdentificador, specRuta) => {
       const desdeAbs = path.join(ROOT, desdeIdentificador);
       const depAbs = path.resolve(path.dirname(desdeAbs), specRuta);
@@ -188,6 +198,9 @@ ${moduloEntries}
     if (!factory) throw new Error("Missing bundled module: " + id);
     factory(__require, exports);
     return exports;
+  }
+  function __import(id) {
+    return Promise.resolve().then(() => __require(id));
   }
   const __templates = __require(${JSON.stringify(templatesIdentificador)});
   __templates.registrarPrecompilado(${JSON.stringify(templatesMapear)});

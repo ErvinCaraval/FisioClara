@@ -4,6 +4,7 @@ import { evaluarFormulaGasto } from "../finance/expense-formula.js";
 import { crearProyeccionesFinancieras } from "../finance/projections.js";
 import { validarEstadoPayload } from "../validation.js";
 import { validarConfiguracionPeriodo } from "../validation/structure.js";
+import { validarOnboardingProgress } from "../validation/onboarding.js";
 import { esAuthorized } from "../http/authorization.js";
 import { leerJsonCuerpo } from "../http/request-body.js";
 import { enviarJson } from "../http/response.js";
@@ -79,6 +80,46 @@ export async function manejarApiSolicitud({
   const procesarGastosUsuario = procesarGastosRecurrentes
     ? () => procesarGastosRecurrentes(sesion?.userId)
     : null;
+
+  if (pathname === "/api/onboarding/progress" && req.method === "GET") {
+    const role = sesion?.role || "usuario";
+    enviarJson(res, 200, await dbUsuario.readOnboardingProgress(role));
+    return;
+  }
+
+  if (pathname === "/api/onboarding/progress" && req.method === "PUT") {
+    const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
+    if (
+      !cuerpo ||
+      typeof cuerpo !== "object" ||
+      Array.isArray(cuerpo) ||
+      Object.keys(cuerpo).some((clave) => !["progress", "expectedRevision"].includes(clave))
+    ) {
+      throw errorSolicitud("La solicitud de progreso de onboarding no es válida.");
+    }
+    const role = sesion?.role || "usuario";
+    const userId = sesion?.userId || 1;
+    const expectedRevision = cuerpo.expectedRevision ?? null;
+    if (
+      expectedRevision !== null &&
+      (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
+    ) {
+      throw errorSolicitud("La revisión esperada de onboarding no es válida.");
+    }
+    validarOnboardingProgress(cuerpo.progress, userId, role);
+    enviarJson(
+      res,
+      200,
+      await dbUsuario.writeOnboardingProgress(role, cuerpo.progress, expectedRevision)
+    );
+    return;
+  }
+
+  if (pathname === "/api/onboarding/progress" && req.method === "DELETE") {
+    const role = sesion?.role || "usuario";
+    enviarJson(res, 200, await dbUsuario.deleteOnboardingProgress(role));
+    return;
+  }
 
   if (pathname === "/api/state" && req.method === "GET") {
     const instantanea = procesarGastosUsuario

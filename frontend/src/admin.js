@@ -371,6 +371,22 @@ async function iniciarPortalAdmin() {
       canalSesion.postMessage({ type: "active-tab", tabId });
     }
     enlazarPanel(session.userId);
+    if (session.role === "admin") {
+      void import("./onboarding/index.js")
+        .then(({ iniciarOnboarding }) =>
+          iniciarOnboarding({
+            root: document.getElementById("adminOnboardingRoot"),
+            userId: session.userId,
+            role: "admin",
+            checklistEnabled: false,
+            navigate: () => {},
+            getState: () => ({})
+          })
+        )
+        .catch((error) => {
+          console.warn("No se pudo iniciar el onboarding administrativo.", error);
+        });
+    }
   } catch (error) {
     if (loginMessage) {
       loginMessage.textContent = error.message || "No se pudo cargar la consola administrativa.";

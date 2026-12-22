@@ -40,6 +40,7 @@ test("rutas HTTP críticas permanecen implementadas", async () => {
     "/api/periods/closed/delete",
     "/api/backup/restore",
     "/api/state/reset",
+    "/api/onboarding/progress",
     "/api/metrics",
     "/api/expenses/formula/preview",
     "/api/finance/projections",

@@ -505,6 +505,21 @@ CREATE TABLE gastos_recurrentes_ocurrencias (
 
 
 --
+-- Name: onboarding_progress; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE onboarding_progress (
+    user_id integer NOT NULL,
+    role text NOT NULL,
+    progress jsonb NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT onboarding_progress_revision_check CHECK ((revision > 0)),
+    CONSTRAINT onboarding_progress_role_check CHECK ((role = ANY (ARRAY['usuario'::text, 'admin'::text])))
+);
+
+
+--
 -- Name: opciones_periodo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -994,6 +1009,14 @@ ALTER TABLE ONLY gastos_recurrentes
 
 
 --
+-- Name: onboarding_progress onboarding_progress_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY onboarding_progress
+    ADD CONSTRAINT onboarding_progress_pkey PRIMARY KEY (user_id, role);
+
+
+--
 -- Name: opciones_periodo opciones_periodo_etiqueta_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1280,6 +1303,13 @@ CREATE INDEX idx_entregas_apartado_periodo ON entregas_apartado USING btree (per
 --
 
 CREATE INDEX idx_gastos_recurrentes_categoria ON gastos_recurrentes USING btree (categoria_id);
+
+
+--
+-- Name: idx_onboarding_progress_updated; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_onboarding_progress_updated ON onboarding_progress USING btree (updated_at DESC);
 
 
 --
@@ -1635,6 +1665,14 @@ ALTER TABLE ONLY gastos_recurrentes
 
 
 --
+-- Name: onboarding_progress onboarding_progress_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY onboarding_progress
+    ADD CONSTRAINT onboarding_progress_user_id_fkey FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE;
+
+
+--
 -- Name: otros_gastos otros_gastos_categoria_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1732,7 +1770,8 @@ VALUES
   ('20270108_normalize_recurring_expense_occurrences'),
   ('20270109_normalize_payment_relations'),
   ('20270110_normalize_expense_formula_storage'),
-  ('20270111_require_income_or_expense_for_period_closure')
+  ('20270111_require_income_or_expense_for_period_closure'),
+  ('20270112_add_onboarding_progress')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)
