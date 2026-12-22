@@ -77,6 +77,56 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
 });
 
+prueba("cerrar ayuda no cierra el modal que estaba abierto", async ({ page: pagina }) => {
+  await pagina.evaluate(() => {
+    Object.keys(localStorage)
+      .filter((clave) => clave.startsWith("fisioclara_onboarding_v1"))
+      .forEach((clave) => localStorage.removeItem(clave));
+  });
+  await pagina.evaluate(async () => {
+    await fetch("/api/onboarding/progress", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    });
+  });
+  await pagina.reload();
+  await pagina.evaluate(async () => {
+    const { abrirPanel } = await import("/src/ui/modal.js");
+    const { iniciarOnboarding } = await import("/src/onboarding/index.js");
+    window.__modalPrueba = abrirPanel(
+      '<div class="modal-head"><h3>Formulario de prueba</h3></div><button type="button" data-close-modal>Cerrar formulario</button>',
+      null,
+      { dismissOnBackdrop: false }
+    );
+    await iniciarOnboarding({
+      root: document.getElementById("onboardingRoot"),
+      helpButton: document.getElementById("btnHeaderHelp"),
+      userId: 1,
+      role: "usuario",
+      navigate: () => {},
+      getState: () => ({
+        servicios: [],
+        pacientes: [],
+        citas: [],
+        cobros: [],
+        periodosFinancieros: []
+      })
+    });
+  });
+
+  await expect(pagina.locator(".onboarding-welcome")).toBeVisible();
+  await pagina.getByRole("button", { name: "Omitir" }).click();
+  await expect(pagina.locator("#modalBackdrop")).not.toHaveClass(/hidden/);
+  await pagina.locator("#btnHeaderHelp").click();
+  await expect(pagina.locator(".onboarding-help-panel")).toBeVisible();
+  await pagina.keyboard.press("Escape");
+  await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
+  await expect(pagina.locator("#modalBackdrop")).not.toHaveClass(/hidden/);
+  await pagina.keyboard.press("Escape");
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+});
+
 prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: pagina }) => {
   for (const [width, height] of [[320, 568], [360, 800], [768, 900], [1280, 900]]) {
     await pagina.setViewportSize({ width, height });
@@ -760,6 +810,86 @@ prueba("los primeros pasos abren la práctica sin guardar los datos", async ({ p
   await expect(pagina.locator("#srvNom")).toBeVisible();
   await expect(pagina.locator(".onboarding-tour-practice-note"))
     .toContainText("no se guarda ningún dato");
+  await pagina.evaluate(() => window.__onboarding?.destroy());
+});
+
+prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente", async ({ page: pagina }) => {
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await pagina.evaluate(async () => {
+    const { crearOnboardingService } = await import(
+      "/src/onboarding/core/onboarding-service.js"
+    );
+    const progreso = new Map();
+    const progressStore = {
+      load: async () => {},
+      getTour: (id) => progreso.get(id) || { status: "pending" },
+      startTour: (id, version) => progreso.set(id, { status: "active", version }),
+      completeTour: (id, version) => progreso.set(id, { status: "completed", version }),
+      skipTour: (id, version) => progreso.set(id, { status: "skipped", version }),
+      shouldShowWelcome: () => false,
+      markWelcomeStarted: () => {},
+      snoozeWelcome: () => {},
+      dismissWelcome: () => {},
+      getProgress: () => ({}),
+      reset: () => {},
+      dismissGuide: () => {},
+      isGuideDismissed: () => false
+    };
+    window.__onboarding = crearOnboardingService({
+      root: document.getElementById("onboardingRoot"),
+      role: "usuario",
+      navigate: async (tab, subtab) => {
+        const path = tab === "hoy" ? "/resumen" : `/${tab}`;
+        if (location.pathname !== path) {
+          history.pushState({ tab, subtab }, "", path);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
+        if (subtab) {
+          const selector = tab === "agenda"
+            ? `[data-ag-tab="${subtab}"]`
+            : `[data-din-tab="${subtab}"]`;
+          document.querySelector(selector)?.click();
+          await new Promise((resolve) => window.setTimeout(resolve, 150));
+        }
+      },
+      getState: () => ({
+        servicios: [],
+        pacientes: [],
+        citas: [],
+        cobros: [],
+        periodosFinancieros: [],
+        categoriasGastos: [],
+        otrosGastos: [],
+        apartados: []
+      }),
+      progressStore
+    });
+    await window.__onboarding.init();
+  });
+
+  await pagina.locator("#btnHeaderHelp").click();
+  await pagina.locator(".onboarding-checklist-item").nth(6).click();
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Gastos");
+
+  const recorridos = [
+    { titulo: "Abre Gastos", pasos: 6 },
+    { titulo: "Abre Apartados", pasos: 5 },
+    { titulo: "Abre Apartados", pasos: 9 },
+    { titulo: "Elige el período", pasos: 4 }
+  ];
+  for (const recorrido of recorridos) {
+    await expect(pagina.locator(".onboarding-tour-title")).toHaveText(recorrido.titulo);
+    for (let paso = 1; paso <= recorrido.pasos; paso += 1) {
+      await expect(pagina.locator(".onboarding-tour")).toBeVisible();
+      await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+      if (paso < recorrido.pasos) {
+        await expect(pagina.locator(".onboarding-progress"))
+          .toHaveText(new RegExp(`^${paso + 1} de ${recorrido.pasos}$`));
+      }
+    }
+  }
+  await expect(pagina.locator(".onboarding-tour")).toHaveCount(0);
   await pagina.evaluate(() => window.__onboarding?.destroy());
 });
 

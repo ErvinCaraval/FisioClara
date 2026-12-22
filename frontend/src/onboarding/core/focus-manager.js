@@ -32,8 +32,14 @@ export function crearFocusManager(container, {
   }
 
   function manejarKeydown(evento) {
+    const overlaySuperior = document.querySelector(
+      ".onboarding-help-backdrop, .onboarding-welcome-backdrop"
+    );
+    if (overlaySuperior && !overlaySuperior.contains(container)) return;
+
     if (evento.key === "Escape" && typeof onEscape === "function") {
       evento.preventDefault();
+      evento.stopImmediatePropagation();
       onEscape();
       return;
     }

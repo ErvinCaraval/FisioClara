@@ -27,6 +27,7 @@ export function crearOnboardingService({
   let pausedByModal = false;
   let pausedByHelp = false;
   let activeStepModal = false;
+  let completingTour = false;
   let destroyed = false;
 
   function obtenerTourInicial() {
@@ -92,20 +93,25 @@ export function crearOnboardingService({
     });
   }
 
-  function completarTour() {
-    if (!activeTour) return;
-    progressStore.completeTour(activeTour.id, activeTour.version);
-    cerrarTour();
-    if (checklistSequenceIndex === null) return;
-    const siguienteIndice = checklistSequenceIndex + 1;
-    if (siguienteIndice >= CHECKLIST.length) {
-      checklistSequenceIndex = null;
-      return;
+  async function completarTour() {
+    if (!activeTour || completingTour) return;
+    completingTour = true;
+    try {
+      progressStore.completeTour(activeTour.id, activeTour.version);
+      cerrarTour();
+      if (checklistSequenceIndex === null) return;
+      const siguienteIndice = checklistSequenceIndex + 1;
+      if (siguienteIndice >= CHECKLIST.length) {
+        checklistSequenceIndex = null;
+        return;
+      }
+      checklistSequenceIndex = siguienteIndice;
+      const siguienteTourId = CHECKLIST[siguienteIndice]?.tourId;
+      if (siguienteTourId) await iniciarTour(siguienteTourId, { force: true });
+      else checklistSequenceIndex = null;
+    } finally {
+      completingTour = false;
     }
-    checklistSequenceIndex = siguienteIndice;
-    const siguienteTourId = CHECKLIST[siguienteIndice]?.tourId;
-    if (siguienteTourId) void iniciarTour(siguienteTourId, { force: true });
-    else checklistSequenceIndex = null;
   }
 
   function omitirTour() {
