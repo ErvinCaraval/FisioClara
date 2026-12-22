@@ -67,6 +67,10 @@ function anunciarPestanaActiva(idPestana, userId, elementosAuth) {
       establecerTokenCsrf(null);
       elementosAuth.applicationRoot?.classList.add("hidden");
       elementosAuth.authGate?.classList.remove("hidden");
+      if (elementosAuth.headerUserName) {
+        elementosAuth.headerUserName.textContent = "";
+        elementosAuth.headerUserName.classList.add("hidden");
+      }
       if (elementosAuth.loginMessage) {
         elementosAuth.loginMessage.textContent =
           "La sesión se trasladó a otra pestaña. Inicia sesión aquí de nuevo si quieres continuar en esta.";
@@ -162,9 +166,22 @@ export async function bootstrapAplicacion() {
       throw new Error("La sesión no contiene una identidad de usuario válida.");
     }
     establecerTokenCsrf(sesion.csrfToken);
+    const headerUserName = document.getElementById("headerUserName");
+    const nombreUsuario = typeof sesion.name === "string" ? sesion.name.trim() : "";
+    if (headerUserName && nombreUsuario) {
+      headerUserName.textContent = nombreUsuario;
+      headerUserName.title = nombreUsuario;
+      headerUserName.setAttribute("aria-label", `Cuenta activa: ${nombreUsuario}`);
+      headerUserName.classList.remove("hidden");
+    }
     authGate?.classList.add("hidden");
     applicationRoot?.classList.remove("hidden");
-    anunciarPestanaActiva(idPestana, sesion.userId, { authGate, applicationRoot, loginMessage });
+    anunciarPestanaActiva(idPestana, sesion.userId, {
+      authGate,
+      applicationRoot,
+      headerUserName,
+      loginMessage
+    });
     if (authError && authErrors[authError]) mostrarToast(authErrors[authError]);
     const logoutButton = document.getElementById("btnLogout");
     logoutButton?.addEventListener("click", async () => {

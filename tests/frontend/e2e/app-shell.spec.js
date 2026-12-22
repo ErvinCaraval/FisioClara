@@ -75,9 +75,13 @@ pruebaSinBootstrap("tabs only replace the session when the active account matche
   }
 
   await abrirSesion(page, 1, "a".repeat(32));
+  await expect(page.locator("#headerUserName")).toHaveText("Usuario 1");
+  await expect(page.locator("#headerUserName")).not.toContainText("@");
   const otraCuenta = await page.context().newPage();
   await abrirSesion(otraCuenta, 2, "b".repeat(32));
   await expect(page.locator("#applicationRoot")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#headerUserName")).toBeVisible();
 
   const mismaCuenta = await page.context().newPage();
   await abrirSesion(mismaCuenta, 1, "c".repeat(32));
