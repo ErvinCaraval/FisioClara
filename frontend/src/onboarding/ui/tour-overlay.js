@@ -1,4 +1,5 @@
 import { crearFocusManager } from "../core/focus-manager.js";
+import { encontrarElementoVisible } from "../core/target-resolver.js";
 
 function crearElemento(tag, clase, texto = "") {
   const elemento = document.createElement(tag);
@@ -165,7 +166,16 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     }
     if (typeof MutationObserver === "function") {
       mutationObserver = new MutationObserver(() => {
-        if (!target.isConnected) onSkip?.();
+        if (target?.isConnected) return;
+        const replacement = encontrarElementoVisible(step?.selectors || step?.selector);
+        if (!replacement) {
+          spotlight.hidden = true;
+          return;
+        }
+        target = replacement;
+        spotlight.hidden = false;
+        resizeObserver?.observe(target);
+        actualizar();
       });
       mutationObserver.observe(document.body, { childList: true, subtree: true });
     }

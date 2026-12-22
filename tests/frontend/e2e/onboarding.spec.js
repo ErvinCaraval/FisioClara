@@ -77,6 +77,59 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
 });
 
+prueba("elegir un paso de ayuda mantiene el recorrido abierto si la vista vuelve a renderizarse", async ({ page: pagina }) => {
+  await pagina.evaluate(async () => {
+    const { crearOnboardingService } = await import(
+      "/src/onboarding/core/onboarding-service.js"
+    );
+    const progressStore = {
+      load: async () => {},
+      getTour: () => ({ status: "pending" }),
+      startTour: () => {},
+      completeTour: () => {},
+      skipTour: () => {},
+      shouldShowWelcome: () => false,
+      markWelcomeStarted: () => {},
+      snoozeWelcome: () => {},
+      dismissWelcome: () => {},
+      getProgress: () => ({}),
+      reset: () => {},
+      dismissGuide: () => {},
+      isGuideDismissed: () => false
+    };
+    window.__onboarding = crearOnboardingService({
+      root: document.getElementById("onboardingRoot"),
+      role: "usuario",
+      navigate: () => {},
+      getState: () => ({
+        servicios: [],
+        pacientes: [],
+        citas: [],
+        cobros: [],
+        periodosFinancieros: []
+      }),
+      progressStore
+    });
+    await window.__onboarding.init();
+    window.__onboarding.openHelp();
+  });
+
+  await pagina.locator(".onboarding-checklist-item").first().click();
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
+  await pagina.locator(".summary-toolbar").evaluate((target) => {
+    target.replaceWith(target.cloneNode(true));
+  });
+  await expect(pagina.locator(".onboarding-tooltip")).toBeVisible();
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("La personalización en la pantalla real");
+  await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
+  await expect(pagina.locator(".onboarding-tour")).toHaveCount(0);
+  await pagina.evaluate(() => window.__onboarding?.destroy());
+});
+
 prueba("cerrar ayuda no cierra el modal que estaba abierto", async ({ page: pagina }) => {
   await pagina.evaluate(() => {
     Object.keys(localStorage)
