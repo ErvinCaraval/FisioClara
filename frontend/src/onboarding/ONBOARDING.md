@@ -1,0 +1,83 @@
+# Onboarding de FisioClara
+
+## Arquitectura
+
+El módulo se carga de forma diferida desde `main.js` y `admin.js`. Solo se inicia con una sesión configurada y un `userId` válido.
+
+- `index.js`: punto de entrada y composición de dependencias.
+- `config/tours.js`: recorridos declarativos, versionados por rol.
+- `config/contextual-guides.js`: ayudas puntuales y llamadas a acción en empty states.
+- `config/checklist.js`: primeros pasos calculados desde configuración real o recorridos practicados.
+- `core/progress-store.js`: fuente remota por usuario y rol con caché local offline.
+- `core/onboarding-service.js`: único servicio central para iniciar, pausar, omitir, reiniciar y consultar tours.
+- `core/target-resolver.js`: espera objetivos reales, navega a rutas y evita bloquear si faltan.
+- `core/focus-manager.js`: foco inicial, trampa de teclado y devolución del foco.
+- `ui/*`: bienvenida, spotlight, panel de ayuda, guías contextuales y checklist.
+- `onboarding.css`: estilos que reutilizan los tokens existentes.
+
+No se agregó ninguna dependencia nueva.
+
+## Crear un tour nuevo
+
+Agrega una entrada al rol correspondiente en `config/tours.js`. Cada paso puede indicar ruta, subpestaña, selector, posición y si es opcional.
+
+```js
+{
+  id: "mi-tour",
+  version: 1,
+  title: "Mi recorrido",
+  route: "dinero",
+  steps: [
+    {
+      route: "dinero",
+      subtab: "ingresos",
+      selector: "#btnAddManualIncome",
+      title: "Registra ingresos",
+      description: "Crea un ingreso manual desde esta acción.",
+      action: "Registrar ingreso",
+      placement: "bottom"
+    }
+  ]
+}
+```
+
+Después agrega el `tour.id` al centro de ayuda. El panel lee automáticamente `obtenerTours(role)`.
+
+Para volver a mostrar un tour a usuarios que ya lo vieron, incrementa `version`. El almacenamiento compara la versión guardada con la configuración actual.
+
+## Reiniciar progreso en desarrollo
+
+El servidor guarda el progreso en `onboarding_progress`, separado por `user_id` y `role`.
+El navegador conserva una copia local con la clave:
+
+```text
+fisioclara_onboarding_v1:<userId>:<role>
+```
+
+Para reiniciar solo la caché local:
+
+```js
+Object.keys(localStorage)
+  .filter((key) => key.startsWith("fisioclara_onboarding_v1"))
+  .forEach((key) => localStorage.removeItem(key));
+location.reload();
+```
+
+Para reiniciar progreso remoto y local, usa `service.resetProgress()` desde el servicio que devuelve `iniciarOnboarding`.
+
+## Decisiones de diseño
+
+- El backend usa `GET`, `PUT` y `DELETE /api/onboarding/progress`.
+- PostgreSQL guarda `progress` como JSONB con revisión optimista, separado por usuario y rol.
+- `localStorage` es una caché offline, no la fuente principal.
+- Si el servidor no responde, el onboarding continúa con la caché y reintenta al siguiente cambio.
+- Los conflictos de revisión se resuelven fusionando tours, guías y checklist por fecha.
+- La clave local incluye `userId` y `role`, evitando que una cuenta reutilice el progreso de otra.
+- Los componentes están escritos con DOM nativo para respetar el stack actual.
+- El módulo se carga con `import()` diferido y el bundler propio fue adaptado para resolver imports dinámicos.
+- El spotlight escucha scroll, resize y cambios de tamaño del target.
+- En móvil el tooltip se convierte en bottom sheet con safe-area.
+- Los recorridos son de solo lectura: el overlay bloquea los controles de la aplicación y muestra ejemplos sin guardar datos.
+- El checklist distingue entre pasos «Practicados» y pasos ya «Configurados» en los datos reales.
+- Los errores de onboarding se registran en consola y no bloquean la aplicación.
+- Los textos visibles están en español y usan los tokens existentes.

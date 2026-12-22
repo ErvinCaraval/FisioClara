@@ -132,6 +132,38 @@ export function restablecerRemotoEstado() {
 }
 
 /**
+ * Obtiene el progreso de onboarding del usuario autenticado.
+ * @returns {Promise<{progress: Object|null, revision: number, updatedAt: string|null}>}
+ */
+export function obtenerRemotoOnboardingProgreso() {
+  return solicitudJson("./api/onboarding/progress", { method: "GET" });
+}
+
+/**
+ * Guarda el progreso de onboarding con control optimista de revisión.
+ * @param {Object} progreso Progreso normalizado.
+ * @param {number|null} esperadoRevision Revisión actual esperada.
+ * @returns {Promise<{progress: Object, revision: number, updatedAt: string}>}
+ */
+export function guardarRemotoOnboardingProgreso(progreso, esperadoRevision) {
+  return solicitudJson("./api/onboarding/progress", {
+    method: "PUT",
+    body: JSON.stringify({ progress: progreso, expectedRevision: esperadoRevision })
+  });
+}
+
+/**
+ * Elimina el progreso remoto de onboarding del usuario autenticado.
+ * @returns {Promise<{progress: null, revision: number, updatedAt: null}>}
+ */
+export function eliminarRemotoOnboardingProgreso() {
+  return solicitudJson("./api/onboarding/progress", {
+    method: "DELETE",
+    body: "{}"
+  });
+}
+
+/**
  * Ejecuta la reconciliación de deducciones de diezmo pendientes en el servidor.
  * @returns {Promise<object>} Estado actualizado y detalle de la conciliación.
  */

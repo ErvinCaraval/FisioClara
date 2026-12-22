@@ -388,6 +388,23 @@ export async function bootstrapAplicacion() {
 
   registrarServicioWorker();
   void almacen.initRemoteSync();
+
+  if (sesion.configured && Number.isSafeInteger(sesion.userId) && sesion.userId > 0) {
+    void import("./onboarding/index.js")
+      .then(({ iniciarOnboarding }) =>
+        iniciarOnboarding({
+          root: document.getElementById("onboardingRoot"),
+          userId: sesion.userId,
+          role: sesion.role,
+          checklistEnabled: true,
+          navigate: router.navigate,
+          getState: () => almacen.getState()
+        })
+      )
+      .catch((error) => {
+        console.warn("No se pudo iniciar el onboarding.", error);
+      });
+  }
 }
 
 if (typeof document !== "undefined") {

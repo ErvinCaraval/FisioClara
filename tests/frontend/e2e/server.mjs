@@ -10,6 +10,7 @@ const aplicacion = await inicioServidor({
   httpsKeyFile: "",
   httpsCertFile: ""
 });
+await aplicacion.db.ensureAuthorizedGoogleUser("e2e@example.com");
 console.log(`Playwright test server ready at ${aplicacion.url}`);
 
 let shutdownPromise;

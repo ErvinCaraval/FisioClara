@@ -1,7 +1,5 @@
 import { expect, prueba as base } from "./playwright-api.js";
 
-const APLICACION_ORIGEN = "http://127.0.0.1:4176";
-
 export const prueba = base.extend({
   appFailures: [
     async ({ page: pagina, request: solicitud }, usar) => {
@@ -10,7 +8,8 @@ export const prueba = base.extend({
       expect(restablecer.ok()).toBeTruthy();
       pagina.on("pageerror", (error) => failures.push(`pageerror: ${error.message}`));
       pagina.on("response", (respuesta) => {
-        if (respuesta.url().startsWith(APLICACION_ORIGEN) && respuesta.status() >= 500) {
+        const origenPagina = new URL(pagina.url()).origin;
+        if (new URL(respuesta.url()).origin === origenPagina && respuesta.status() >= 500) {
           failures.push(`HTTP ${respuesta.status()}: ${respuesta.url()}`);
         }
       });

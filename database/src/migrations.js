@@ -40,7 +40,8 @@ export const migrationVersions = [
   "20270108_normalize_recurring_expense_occurrences",
   "20270109_normalize_payment_relations",
   "20270110_normalize_expense_formula_storage",
-  "20270111_require_income_or_expense_for_period_closure"
+  "20270111_require_income_or_expense_for_period_closure",
+  "20270112_add_onboarding_progress"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,
