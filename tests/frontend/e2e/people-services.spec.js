@@ -2,6 +2,11 @@ import { expect } from "./playwright-api.js";
 import { prueba, navegarA, leerRemotoEstado, esperarForRemotoEstado } from "./support.js";
 
 prueba("creates, edits and deletes a service with persisted pricing and duration", async ({ page: pagina, request: solicitud }) => {
+  const esperarSincronizacion = () => expect(pagina.locator("#btnHeaderSync")).toHaveClass(
+    /sync-pill-synced/,
+    { timeout: process.env.CI ? 60000 : 15000 }
+  );
+
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="servicios"]').click();
   await pagina.locator("#btnAddServicio").click();
@@ -11,6 +16,8 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator("#srvDur").fill("45");
   await pagina.locator("#srvLug").fill("Consultorio");
   await pagina.locator("#btnSaveSrv").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+  await esperarSincronizacion();
 
   const created = await esperarForRemotoEstado(solicitud, (estado) =>
     estado.servicios.some((servicio) => servicio.nombre === "Terapia Playwright")
@@ -26,6 +33,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator(`[data-edit-srv="${servicio.id}"]`).click();
   await pagina.locator("#srvVal").fill("105000");
   await pagina.locator("#btnSaveSrv").click();
+  await esperarSincronizacion();
   const actualizado = await esperarForRemotoEstado(solicitud, (estado) =>
     estado.servicios.find((elemento) => elemento.id === servicio.id)?.valor === 105000
   );
@@ -34,6 +42,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator(`[data-edit-srv="${servicio.id}"]`).click();
   await pagina.locator("#btnDelSrv").click();
   await pagina.locator("#btnDelSrv").click();
+  await esperarSincronizacion();
   await expect.poll(async () => {
     const estado = await leerRemotoEstado(solicitud);
     return estado.state.servicios.some((elemento) => elemento.id === servicio.id);
@@ -48,6 +57,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator("#npNom").fill("Paciente con servicio");
   await pagina.locator(`[data-person-service="${restante.state.servicios[0].id}"]`).check();
   await pagina.locator("#btnSavePac").click();
+  await esperarSincronizacion();
   const pacienteEstado = await esperarForRemotoEstado(solicitud, (estado) =>
     estado.pacientes.some((paciente) => paciente.nombre === "Paciente con servicio")
   );
@@ -60,6 +70,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator("#btnDelSrv").click();
   await expect(pagina.locator("#btnDelSrv")).toContainText("Confirmar eliminación");
   await pagina.locator("#btnDelSrv").click();
+  await esperarSincronizacion();
 
   await expect.poll(async () => {
     const estado = await leerRemotoEstado(solicitud);
@@ -73,6 +84,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
   await pagina.locator(`[data-edit-persona="${paciente.id}"]`).first().click();
   await expect(pagina.locator("#npServices")).toContainText("Puedes guardar esta persona sin asignarle uno");
   await pagina.locator("#btnSavePac").click();
+  await esperarSincronizacion();
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
 });
 
