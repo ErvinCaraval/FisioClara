@@ -80,7 +80,7 @@ Para reiniciar progreso remoto y local, usa `service.resetProgress()` desde el s
 - Los componentes están escritos con DOM nativo para respetar el stack actual.
 - El módulo se carga con `import()` diferido y el bundler propio fue adaptado para resolver imports dinámicos.
 - El spotlight escucha scroll, resize y cambios de tamaño del target.
-- En móvil el tooltip se convierte en bottom sheet con safe-area.
+- En móvil el tooltip es compacto, se ancla arriba o abajo según la posición del objetivo y respeta las safe areas; escritorio conserva el posicionamiento actual.
 - Los recorridos son de solo lectura: el overlay bloquea los controles de la aplicación y muestra ejemplos sin guardar datos.
 - El checklist distingue entre pasos «Practicados» y pasos ya «Configurados» en los datos reales.
 - Los errores de onboarding se registran en consola y no bloquean la aplicación.
