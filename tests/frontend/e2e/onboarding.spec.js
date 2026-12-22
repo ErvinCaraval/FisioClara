@@ -665,7 +665,7 @@ prueba("onboarding de categorías explica gastos recurrentes sin guardarlos", as
   await pagina.evaluate(() => window.__onboarding?.destroy());
 });
 
-prueba("todos los recorridos muestran cada paso con la aplicación vacía", async ({ page: pagina, request: solicitud }, testInfo) => {
+prueba("todos los recorridos muestran los pasos disponibles sin modificar datos", async ({ page: pagina, request: solicitud }, testInfo) => {
   testInfo.setTimeout(180000);
   const obtenerConteos = (estado) =>
     Object.fromEntries(
@@ -733,7 +733,7 @@ prueba("todos los recorridos muestran cada paso con la aplicación vacía", asyn
     });
     await window.__onboarding.init();
     for (const tour of window.__onboarding.getTours()) {
-      for (const step of tour.steps) step.timeout = 1500;
+      for (const step of tour.steps) step.timeout ||= 1500;
     }
   });
 
@@ -747,13 +747,23 @@ prueba("todos los recorridos muestran cada paso con la aplicación vacía", asyn
 
   for (const tour of tours) {
     await pagina.evaluate((tourId) => window.__onboarding.restartTour(tourId), tour.id);
+    let previousStep = 0;
     for (let index = 0; index < tour.steps.length; index += 1) {
-      await expect(pagina.locator(".onboarding-tour")).toBeVisible();
-      await expect(pagina.locator(".onboarding-progress")).toHaveText(
-        `${index + 1} de ${tour.steps.length}`
+      await expect(
+        pagina.locator(".onboarding-tour"),
+        `El recorrido ${tour.id} debe mantener visible su ayuda`
+      ).toBeVisible();
+      const progressText = await pagina.locator(".onboarding-progress").textContent();
+      const [, currentStepText, totalStepsText] = progressText.match(/^(\d+) de (\d+)$/) || [];
+      const currentStep = Number(currentStepText);
+      expect(Number(totalStepsText)).toBe(tour.steps.length);
+      expect(currentStep).toBeGreaterThan(previousStep);
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText(
+        tour.steps[currentStep - 1]
       );
-      await expect(pagina.locator(".onboarding-tour-title")).toHaveText(tour.steps[index]);
+      previousStep = currentStep;
       await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+      if (currentStep === tour.steps.length) break;
     }
     await expect(pagina.locator(".onboarding-tour")).toHaveCount(0);
     await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
@@ -1075,7 +1085,11 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
 
   await pagina.locator("#adminHelpButton").click();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
-  await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(14);
+  await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(24);
+  await expect(pagina.locator(".onboarding-tour-group")).toHaveCount(5);
+  await expect(pagina.locator(".onboarding-tour-group").first()).toContainText(
+    "Resumen y configuración"
+  );
   const toursDisponibles = await pagina.evaluate(() =>
     window.__onboarding.getTours().map(({ id }) => id)
   );

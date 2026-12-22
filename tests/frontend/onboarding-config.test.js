@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CHECKLIST } from "../../frontend/src/onboarding/config/checklist.js";
+import { obtenerTours } from "../../frontend/src/onboarding/config/tours.js";
+
+const toursOriginales = [
+  "configurar-diezmo",
+  "resumen",
+  "primer-periodo",
+  "periodo-personalizado",
+  "agenda-citas",
+  "agenda-personas",
+  "agenda-servicios",
+  "dinero-ingresos",
+  "dinero-gastos",
+  "dinero-registrar-gasto",
+  "dinero-apartados",
+  "dinero-resumen",
+  "dinero-proyecciones",
+  "historial"
+];
+
+const toursNuevos = [
+  "periodo-dialogo",
+  "agenda-editar-citas",
+  "agenda-editar-personas",
+  "agenda-editar-servicios",
+  "dinero-cobros-devoluciones",
+  "dinero-programar-gastos",
+  "dinero-editar-gastos",
+  "dinero-aportes",
+  "cierre-historial-seguro",
+  "cuenta-respaldo-seguro"
+];
+
+test("los nuevos recorridos preservan los IDs existentes y los primeros pasos", () => {
+  const tours = obtenerTours("usuario");
+  const ids = new Set(tours.map(({ id }) => id));
+  const checklistIds = CHECKLIST.map(({ tourId }) => tourId);
+
+  assert.equal(tours.length, 24);
+  assert.ok(toursOriginales.every((id) => ids.has(id)));
+  assert.ok(toursNuevos.every((id) => ids.has(id)));
+  assert.deepEqual(checklistIds, [
+    "periodo-personalizado",
+    "agenda-servicios",
+    "agenda-personas",
+    "agenda-citas",
+    "dinero-ingresos",
+    "dinero-gastos",
+    "dinero-registrar-gasto",
+    "configurar-diezmo",
+    "dinero-apartados",
+    "primer-periodo"
+  ]);
+});
+
+test("los recorridos condicionales tienen grupo y fallback seguro", () => {
+  const tours = obtenerTours("usuario");
+  const grupos = new Set(tours.map(({ group }) => group));
+
+  assert.deepEqual([...grupos], [
+    "Dinero",
+    "Resumen y configuración",
+    "Cierre e Historial",
+    "Agenda",
+    "Cuenta y seguridad"
+  ]);
+
+  for (const id of toursNuevos) {
+    const tour = tours.find((item) => item.id === id);
+    assert.ok(tour.steps.length > 0, `${id} debe tener pasos`);
+    assert.ok(
+      tour.steps.some((step) => step.example),
+      `${id} debe funcionar sin datos de práctica`
+    );
+  }
+
+  assert.equal(obtenerTours("admin").map(({ id }) => id).join(","), "administracion");
+});
+
+test("los recorridos no activan automáticamente controles de eliminación", () => {
+  const controlesDeEliminacion = new Set([
+    "#btnEliminarCita",
+    "#btnDeletePac",
+    "#btnDelSrv",
+    "#btnDelCobro",
+    "#btnDelAp"
+  ]);
+  const pasos = obtenerTours("usuario").flatMap(({ steps }) => steps);
+
+  for (const step of pasos) {
+    if (controlesDeEliminacion.has(step.selector)) {
+      assert.equal(step.openSelector, undefined, `${step.selector} no debe activarse automáticamente`);
+    }
+  }
+});

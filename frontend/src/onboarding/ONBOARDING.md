@@ -20,12 +20,14 @@ No se agregó ninguna dependencia nueva.
 ## Crear un tour nuevo
 
 Agrega una entrada al rol correspondiente en `config/tours.js`. Cada paso puede indicar ruta, subpestaña, selector, posición y si es opcional.
+Asigna `group` para que aparezca ordenado dentro del centro de ayuda. Para controles que solo existen si hay datos previos, usa un `timeout` corto y un paso de ejemplo como alternativa; el recorrido no debe crear registros reales para hacerlos aparecer.
 
 ```js
 {
   id: "mi-tour",
   version: 1,
   title: "Mi recorrido",
+  group: "Dinero",
   route: "dinero",
   steps: [
     {
@@ -44,6 +46,8 @@ Agrega una entrada al rol correspondiente en `config/tours.js`. Cada paso puede 
 Después agrega el `tour.id` al centro de ayuda. El panel lee automáticamente `obtenerTours(role)`.
 
 Para volver a mostrar un tour a usuarios que ya lo vieron, incrementa `version`. El almacenamiento compara la versión guardada con la configuración actual.
+
+Los recorridos pueden abrir formularios no destructivos para enseñar sus campos, pero nunca deben activar Guardar, Aplicar, Eliminar, Restablecer ni Aceptar en una confirmación. Los botones de eliminación con doble clic solo se resaltan y explican: automatizar el primer clic permitiría que volver atrás y avanzar ejecutase el segundo. Si una acción abre una confirmación de práctica sin iniciar una mutación, la guía debe cerrarla mediante Cancelar antes de navegar a otra sección.
 
 ## Reiniciar progreso en desarrollo
 
