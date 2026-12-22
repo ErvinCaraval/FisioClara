@@ -72,8 +72,7 @@ export function crearHelpPanel({
 
   const toursSection = crearElemento("section", "onboarding-help-section");
   const toursTitle = crearElemento("h3", "", "Recorridos");
-  const toursList = crearElemento("div", "onboarding-tour-list");
-  toursSection.append(toursTitle, toursList);
+  toursSection.append(toursTitle);
 
   const faqSection = crearElemento("section", "onboarding-help-section");
   const faqTitle = crearElemento("h3", "", "Preguntas frecuentes");
@@ -174,19 +173,60 @@ export function crearHelpPanel({
     checklistList.append(button);
   });
 
+  const toursByGroup = new Map();
   availableTours.forEach((tour) => {
-    const status = progressStore.getTour(tour.id, tour.version).status;
-    const button = crearElemento("button", "onboarding-tour-card");
-    button.type = "button";
-    const name = crearElemento("strong", "", tour.title);
-    const state = crearElemento("span", "", status === "completed"
-      ? "Practicado"
-      : status === "skipped"
-        ? "Omitido"
-        : "Disponible");
-    button.append(name, state);
-    button.addEventListener("click", () => onRestartTour?.(tour.id));
-    toursList.append(button);
+    const group = tour.group || "Otros recorridos";
+    const tours = toursByGroup.get(group) || [];
+    tours.push(tour);
+    toursByGroup.set(group, tours);
+  });
+  const groupOrder = [
+    "Resumen y configuración",
+    "Agenda",
+    "Dinero",
+    "Cierre e Historial",
+    "Cuenta y seguridad",
+    "Administración",
+    "Otros recorridos"
+  ];
+  const orderedGroups = [...toursByGroup.entries()].sort(([left], [right]) => {
+    const leftIndex = groupOrder.indexOf(left);
+    const rightIndex = groupOrder.indexOf(right);
+    return (leftIndex < 0 ? groupOrder.length : leftIndex) -
+      (rightIndex < 0 ? groupOrder.length : rightIndex);
+  });
+
+  orderedGroups.forEach(([group, tours], index) => {
+    const groupDetails = document.createElement("details");
+    groupDetails.className = "onboarding-tour-group";
+    groupDetails.open = index === 0;
+    const groupSummary = document.createElement("summary");
+    const groupName = crearElemento("strong", "", group);
+    const groupCount = crearElemento(
+      "span",
+      "onboarding-tour-group-count",
+      `${tours.length} ${tours.length === 1 ? "recorrido" : "recorridos"}`
+    );
+    groupSummary.append(groupName, groupCount);
+
+    const toursList = crearElemento("div", "onboarding-tour-list");
+    tours.forEach((tour) => {
+      const status = progressStore.getTour(tour.id, tour.version).status;
+      const button = crearElemento("button", "onboarding-tour-card");
+      button.type = "button";
+      const name = crearElemento("strong", "", tour.title);
+      const state = crearElemento("span", "", status === "completed"
+        ? "Practicado"
+        : status === "skipped"
+          ? "Omitido"
+          : "Disponible");
+      button.append(name, state);
+      button.addEventListener("click", () => onRestartTour?.(tour.id));
+      toursList.append(button);
+    });
+
+    groupDetails.append(groupSummary, toursList);
+    toursSection.append(groupDetails);
   });
 
   let cerrado = false;

@@ -3,6 +3,7 @@ const usuarioTours = [
     id: "configurar-diezmo",
     version: 2,
     title: "Configurar el diezmo",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero · Apartados",
     steps: [
@@ -66,6 +67,7 @@ const usuarioTours = [
     id: "resumen",
     version: 2,
     title: "Recorrido del resumen",
+    group: "Resumen y configuración",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
@@ -209,6 +211,7 @@ const usuarioTours = [
     id: "primer-periodo",
     version: 2,
     title: "Crear y cerrar el primer período",
+    group: "Cierre e Historial",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -277,6 +280,7 @@ const usuarioTours = [
     id: "periodo-personalizado",
     version: 2,
     title: "Crear un período personalizado",
+    group: "Resumen y configuración",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
@@ -328,6 +332,7 @@ const usuarioTours = [
     id: "agenda-citas",
     version: 3,
     title: "Agenda · Citas",
+    group: "Agenda",
     route: "agenda",
     routeLabel: "Agenda",
     steps: [
@@ -618,6 +623,7 @@ const usuarioTours = [
     id: "agenda-personas",
     version: 3,
     title: "Agenda · Personas",
+    group: "Agenda",
     route: "agenda",
     routeLabel: "Agenda",
     steps: [
@@ -726,6 +732,7 @@ const usuarioTours = [
     id: "agenda-servicios",
     version: 3,
     title: "Agenda · Servicios",
+    group: "Agenda",
     route: "agenda",
     routeLabel: "Agenda",
     steps: [
@@ -816,6 +823,7 @@ const usuarioTours = [
     id: "dinero-ingresos",
     version: 3,
     title: "Dinero · Ingresos",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1005,6 +1013,7 @@ const usuarioTours = [
     id: "dinero-gastos",
     version: 3,
     title: "Dinero · Gastos",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1138,6 +1147,7 @@ const usuarioTours = [
     id: "dinero-registrar-gasto",
     version: 2,
     title: "Dinero · Registrar gasto",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1245,6 +1255,7 @@ const usuarioTours = [
     id: "dinero-apartados",
     version: 3,
     title: "Dinero · Apartados",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1352,6 +1363,7 @@ const usuarioTours = [
     id: "dinero-resumen",
     version: 2,
     title: "Dinero · Análisis",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1403,6 +1415,7 @@ const usuarioTours = [
     id: "dinero-proyecciones",
     version: 3,
     title: "Dinero · Proyecciones",
+    group: "Dinero",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
@@ -1511,6 +1524,7 @@ const usuarioTours = [
     id: "historial",
     version: 3,
     title: "Recorrido del historial",
+    group: "Cierre e Historial",
     route: "historial",
     routeLabel: "Historial",
     steps: [
@@ -1604,6 +1618,1127 @@ const usuarioTours = [
         }
       }
     ]
+  },
+  {
+    id: "periodo-dialogo",
+    version: 1,
+    title: "Resumen · Configurar el período",
+    group: "Resumen y configuración",
+    route: "hoy",
+    routeLabel: "Resumen",
+    steps: [
+      {
+        selector: "[data-period-customize]",
+        title: "Abre la configuración",
+        description: "El diálogo permite ajustar solo la frecuencia seleccionada. Si está bloqueado, no agregues datos ni cierres períodos para practicar.",
+        action: "Revisar el acceso",
+        placement: "bottom",
+        example: {
+          title: "Práctica segura",
+          details: [
+            "Abrir el diálogo no guarda cambios",
+            "Si el período está bloqueado, continúa; no necesitas desbloquearlo"
+          ]
+        }
+      },
+      {
+        openSelector: "[data-period-customize]",
+        selector: "[data-period-mode]",
+        timeout: 700,
+        routeLabel: "Resumen · Personalizar período",
+        title: "Elige cómo delimitarlo",
+        description: "Calendario usa límites naturales; ciclo desde una fecha repite intervalos; rango exacto define ambas fechas.",
+        action: "Revisar los modos",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-period-interval]",
+        timeout: 700,
+        routeLabel: "Resumen · Ciclo desde una fecha",
+        title: "Define el intervalo",
+        description: "Este campo aparece al elegir un ciclo anclado. Indica cada cuántos días se repite.",
+        action: "Revisar el intervalo",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-period-anchor]",
+        timeout: 700,
+        routeLabel: "Resumen · Ciclo desde una fecha",
+        title: "Define la fecha inicial",
+        description: "La fecha ancla inicia el primer ciclo; los ciclos siguientes no se solapan.",
+        action: "Revisar la fecha inicial",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-period-start]",
+        timeout: 700,
+        routeLabel: "Resumen · Rango exacto",
+        title: "Elige el inicio del rango",
+        description: "La fecha Desde se incluye en el período.",
+        action: "Revisar la fecha inicial",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-period-end]",
+        timeout: 700,
+        routeLabel: "Resumen · Rango exacto",
+        title: "Elige el final del rango",
+        description: "La fecha Hasta también se incluye. Revisa que el rango corresponda a la frecuencia.",
+        action: "Revisar la fecha final",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-period-apply]",
+        timeout: 700,
+        routeLabel: "Resumen · Personalizar período",
+        title: "Aplicar guarda la configuración",
+        description: "No pulses Aplicar durante la práctica: el cambio afecta el período real seleccionado.",
+        action: "Revisar sin aplicar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".summary-toolbar",
+        title: "Salir sin guardar",
+        description: "Al avanzar, la guía cierra el diálogo sin aplicar cambios.",
+        action: "Continuar sin guardar",
+        placement: "bottom",
+        example: {
+          title: "Si no viste los campos",
+          details: [
+            "Los campos de ciclo y rango solo aparecen en su modo correspondiente",
+            "Un período bloqueado impide abrir el diálogo; no cambies datos para habilitarlo"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "agenda-editar-citas",
+    version: 1,
+    title: "Agenda · Editar citas",
+    group: "Agenda",
+    route: "agenda",
+    routeLabel: "Agenda · Citas",
+    steps: [
+      {
+        route: "agenda",
+        subtab: "citas",
+        selectors: [".agenda-appointments", ".agenda-tabs"],
+        title: "Selecciona una cita",
+        description: "Abre una cita existente para revisar sus opciones. Si la agenda está vacía, el ejemplo final explica el flujo sin crear una cita.",
+        action: "Revisar la agenda",
+        placement: "top",
+        example: {
+          title: "No se crean citas durante esta guía",
+          details: ["La edición solo está disponible si ya existe una cita."]
+        }
+      },
+      {
+        openSelector: "[data-edit-cita]",
+        selector: "#citEstado",
+        timeout: 700,
+        routeLabel: "Agenda · Editar cita",
+        title: "Cambia el estado",
+        description: "En edición puedes actualizar el estado de la cita. No guardes durante la práctica.",
+        action: "Revisar estado",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#citEditScope",
+        timeout: 700,
+        routeLabel: "Agenda · Editar serie",
+        title: "Elige a cuáles citas aplicar cambios",
+        description: "En una serie puedes modificar solo esta cita, esta y las siguientes o todas las citas de la serie.",
+        action: "Revisar el alcance",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#citLugar",
+        timeout: 700,
+        routeLabel: "Agenda · Editar cita",
+        title: "Actualiza lugar y dirección",
+        description: "El lugar se conserva en la cita; cambiarlo no modifica los pagos existentes.",
+        action: "Revisar el lugar",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#citNota",
+        timeout: 700,
+        routeLabel: "Agenda · Editar cita",
+        title: "Agrega una nota administrativa",
+        description: "La nota es opcional. Evita incluir diagnósticos u otros datos clínicos.",
+        action: "Revisar la nota",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnIcsCita",
+        timeout: 700,
+        routeLabel: "Agenda · Editar cita",
+        title: "Descarga para tu calendario",
+        description: "El archivo ICS permite añadir la cita a una aplicación de calendario.",
+        action: "Revisar la descarga sin activarla",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: "#btnEliminarCita",
+        timeout: 700,
+        routeLabel: "Agenda · Editar cita",
+        title: "La eliminación requiere confirmación",
+        description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
+        action: "Revisar sin activar la eliminación",
+        placement: "top",
+        modal: true,
+        example: {
+          title: "Antes de confirmar una eliminación",
+          details: [
+            "En una serie, afecta solo a esa fecha",
+            "Los cobros registrados se conservan",
+            "Avanzar cierra la ficha sin eliminar la cita"
+          ]
+        }
+      },
+      {
+        selectors: [".agenda-appointments", ".agenda-tabs"],
+        routeLabel: "Agenda · Editar cita",
+        title: "Termina sin guardar",
+        description: "Al continuar, el modal de edición se cierra sin aplicar cambios.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Si no había citas",
+          details: [
+            "La guía omite los controles de edición que no existen",
+            "Crea una cita solo cuando quieras usar la aplicación; no es requisito para practicar"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "agenda-editar-personas",
+    version: 1,
+    title: "Agenda · Editar personas",
+    group: "Agenda",
+    route: "agenda",
+    routeLabel: "Agenda · Personas",
+    steps: [
+      {
+        route: "agenda",
+        subtab: "personas",
+        selectors: [".agenda-people", ".agenda-tabs"],
+        title: "Selecciona una persona",
+        description: "La edición requiere una ficha existente. Si no tienes personas, revisa el ejemplo y continúa sin crear datos.",
+        action: "Revisar Personas",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-edit-persona]",
+        selector: "#npPag",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "Revisa el pagador habitual",
+        description: "Indica quién suele pagar; si paga la misma persona, conserva esa opción.",
+        action: "Revisar el pagador",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#npDir",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "Actualiza la dirección frecuente",
+        description: "Es opcional y ayuda a completar citas a domicilio.",
+        action: "Revisar la dirección",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#npNota",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "Revisa la nota administrativa",
+        description: "Usa este campo para instrucciones administrativas, no para información clínica.",
+        action: "Revisar la nota",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#npServices",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "Administra servicios asignados",
+        description: "Solo los servicios marcados podrán seleccionarse al agendar una cita para esta persona.",
+        action: "Revisar servicios",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#npActivo",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "Activa o suspende la ficha",
+        description: "Cambiar el estado no borra el historial. No cambies ni guardes la ficha durante la práctica.",
+        action: "Revisar el estado",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnDeletePac",
+        timeout: 700,
+        routeLabel: "Agenda · Editar persona",
+        title: "La eliminación requiere confirmación",
+        description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
+        action: "Revisar sin activar la eliminación",
+        placement: "top",
+        modal: true,
+        example: {
+          title: "Efecto de la confirmación final",
+          details: [
+            "Eliminar una persona también elimina sus citas asociadas",
+            "Los ingresos ya cobrados se conservan",
+            "La guía cierra la ficha sin ejecutar la segunda confirmación"
+          ]
+        }
+      },
+      {
+        selectors: [".agenda-people", ".agenda-tabs"],
+        routeLabel: "Agenda · Personas",
+        title: "Cierra sin guardar",
+        description: "Avanzar cierra el formulario sin modificar la ficha.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Si no había personas",
+          details: ["No se crea ni elimina ningún registro para completar este recorrido."]
+        }
+      }
+    ]
+  },
+  {
+    id: "agenda-editar-servicios",
+    version: 1,
+    title: "Agenda · Editar servicios",
+    group: "Agenda",
+    route: "agenda",
+    routeLabel: "Agenda · Servicios",
+    steps: [
+      {
+        route: "agenda",
+        subtab: "servicios",
+        selectors: [".agenda-services", ".agenda-tabs"],
+        title: "Selecciona un servicio",
+        description: "La edición requiere un servicio existente. Si el catálogo está vacío, continúa con el ejemplo seguro.",
+        action: "Revisar Servicios",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-edit-srv]",
+        selector: "#srvNom",
+        timeout: 700,
+        routeLabel: "Agenda · Editar servicio",
+        title: "Actualiza el nombre",
+        description: "El nombre identifica el servicio en las fichas y citas. No guardes durante la práctica.",
+        action: "Revisar el nombre",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#srvVal",
+        timeout: 700,
+        routeLabel: "Agenda · Editar servicio",
+        title: "Revisa la tarifa",
+        description: "Las citas anteriores conservan el valor que tenían al crearse.",
+        action: "Revisar la tarifa",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#srvDom",
+        timeout: 700,
+        routeLabel: "Agenda · Editar servicio",
+        title: "Revisa el recargo a domicilio",
+        description: "El recargo se suma al valor base cuando corresponda.",
+        action: "Revisar el recargo",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#srvDur",
+        timeout: 700,
+        routeLabel: "Agenda · Editar servicio",
+        title: "Revisa la duración",
+        description: "La duración determina el espacio ocupado al crear citas nuevas.",
+        action: "Revisar la duración",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnDelSrv",
+        timeout: 700,
+        routeLabel: "Agenda · Editar servicio",
+        title: "La eliminación requiere confirmación",
+        description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
+        action: "Revisar sin activar la eliminación",
+        placement: "top",
+        modal: true,
+        example: {
+          title: "Efecto de la confirmación final",
+          details: [
+            "Se quita el servicio de las personas asignadas",
+            "Las citas anteriores conservan su fecha y valor",
+            "La guía no ejecuta la segunda confirmación"
+          ]
+        }
+      },
+      {
+        selectors: [".agenda-services", ".agenda-tabs"],
+        routeLabel: "Agenda · Servicios",
+        title: "Cierra sin guardar",
+        description: "La guía cierra el modal al continuar y no cambia el catálogo.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Si no había servicios",
+          details: ["No se crea ni elimina ningún servicio durante este recorrido."]
+        }
+      }
+    ]
+  },
+  {
+    id: "dinero-cobros-devoluciones",
+    version: 1,
+    title: "Dinero · Cobros y devoluciones",
+    group: "Dinero",
+    route: "dinero",
+    routeLabel: "Dinero · Ingresos",
+    steps: [
+      {
+        route: "dinero",
+        subtab: "ingresos",
+        selector: ".income-payments",
+        title: "Abre un cobro existente",
+        description: "El formulario de cobro requiere un movimiento existente. Si no hay cobros, continúa; el ejemplo final no crea datos.",
+        action: "Revisar cobros",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-edit-ingreso]",
+        selector: "#cobFecha",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "Revisa la fecha del movimiento",
+        description: "La fecha debe pertenecer a un período abierto para editar el cobro.",
+        action: "Revisar la fecha",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#cobMonto",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "Revisa el monto recibido",
+        description: "Un cobro con devoluciones no puede quedar por debajo del monto ya devuelto.",
+        action: "Revisar el monto",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "[data-medio]",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "Clasifica el medio de pago",
+        description: "El medio permite analizar cómo se recibieron los ingresos.",
+        action: "Revisar el medio",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#cobPagador",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "Revisa quién pagó",
+        description: "El pagador identifica el origen del cobro.",
+        action: "Revisar el pagador",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnDevCobro",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "La devolución es otro movimiento",
+        description: "Solo aparece cuando el cobro tiene saldo reembolsable y pertenece a un período abierto.",
+        action: "Revisar la opción sin activarla",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: "#btnDelCobro",
+        timeout: 700,
+        routeLabel: "Dinero · Editar cobro",
+        title: "La eliminación requiere confirmación",
+        description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
+        action: "Revisar sin activar la eliminación",
+        placement: "top",
+        modal: true
+      },
+      {
+        openSelector: "#btnDevCobro",
+        selector: "#devFecha",
+        timeout: 700,
+        routeLabel: "Dinero · Devolución",
+        title: "Registra la fecha real de devolución",
+        description: "El movimiento negativo se asigna al período abierto seleccionado.",
+        action: "Revisar la fecha sin guardar",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#devMonto",
+        timeout: 700,
+        routeLabel: "Dinero · Devolución",
+        title: "No superes el saldo disponible",
+        description: "El máximo permitido es el valor que aún queda por devolver.",
+        action: "Revisar el monto",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnGuardarDev",
+        timeout: 700,
+        routeLabel: "Dinero · Devolución",
+        title: "No confirmes durante la práctica",
+        description: "Confirmar registra la devolución. No pulses este botón.",
+        action: "Revisar sin confirmar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".income-payments",
+        routeLabel: "Dinero · Ingresos",
+        title: "Sin cobros disponibles",
+        description: "Si no se abrió un formulario, no hay un cobro elegible en el período seleccionado. No necesitas crear uno para practicar.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Ejemplo de devolución",
+          details: [
+            "Cobro recibido: $100.000",
+            "Devolución parcial: $25.000, con fecha real",
+            "El saldo restante para devolver es $75.000",
+            "La guía no guarda ni devuelve dinero"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "dinero-programar-gastos",
+    version: 1,
+    title: "Dinero · Programar gastos",
+    group: "Dinero",
+    route: "dinero",
+    routeLabel: "Dinero · Gastos",
+    steps: [
+      {
+        route: "dinero",
+        subtab: "gastos",
+        selector: ".expense-management-actions",
+        title: "Se requiere una categoría",
+        description: "Las programaciones usan una categoría existente. Si el botón está deshabilitado, continúa con el ejemplo: no hace falta crear una categoría.",
+        action: "Revisar la sección",
+        placement: "bottom"
+      },
+      {
+        openSelector: "#btnProgramarGasto",
+        selector: "#gastoProgramadoNombre",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Identifica la programación",
+        description: "Usa un nombre claro, por ejemplo, arriendo del consultorio.",
+        action: "Revisar el nombre",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoCategoria",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Asigna una categoría",
+        description: "La frecuencia de la categoría condiciona las opciones de programación.",
+        action: "Revisar categoría",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoFrecuencia",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Define la frecuencia",
+        description: "Elige cada cuánto se genera una ocurrencia.",
+        action: "Revisar frecuencia",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoIntervalo",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Define el intervalo",
+        description: "Indica cada cuántas frecuencias se repite la programación.",
+        action: "Revisar el intervalo",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoTipoImporte",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Elige el tipo de monto",
+        description: "Fijo mantiene el mismo valor; variable permite actualizar el importe en cada ocurrencia.",
+        action: "Revisar el tipo de monto",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoValor",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Establece el monto por ocurrencia",
+        description: "La calculadora puede ayudarte a obtenerlo; aplicar el cálculo no registra un pago.",
+        action: "Revisar el monto",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoInicio",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Define cuándo comienza",
+        description: "La programación genera ocurrencias a partir de esta fecha.",
+        action: "Revisar la fecha inicial",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoFin",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Define cuándo termina",
+        description: "El límite Hasta restringe las ocurrencias de la programación.",
+        action: "Revisar la fecha final",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#gastoProgramadoVistaPrevia",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "Revisa las ocurrencias",
+        description: "La vista previa permite comprobar las fechas antes de guardar.",
+        action: "Revisar la vista previa",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnGuardarGastoProgramado",
+        timeout: 700,
+        routeLabel: "Dinero · Gasto recurrente",
+        title: "No guardes la programación",
+        description: "Guardar crea ocurrencias pendientes. No pulses el botón durante esta práctica.",
+        action: "Revisar sin guardar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".expense-schedules",
+        routeLabel: "Dinero · Gastos",
+        title: "Editar o pausar una programación",
+        description: "Una programación existente se puede editar, pausar o reanudar. Eliminarla no equivale a registrar un pago.",
+        action: "Revisar programaciones",
+        placement: "top",
+        example: {
+          title: "Ejemplo, no se guarda",
+          details: [
+            "Arriendo: mensual, monto fijo, del 1 de enero al 31 de diciembre",
+            "Pausar evita nuevas ocurrencias; reanudar continúa la programación",
+            "Editar o eliminar requiere una programación existente"
+          ]
+        }
+      },
+      {
+        selector: "[data-toggle-gasto-programado]",
+        timeout: 700,
+        routeLabel: "Dinero · Gastos recurrentes",
+        title: "Pausar o reanudar",
+        description: "Este control alterna el estado de la programación. La guía lo resalta, pero no lo activa.",
+        action: "Revisar el control sin cambiar su estado",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-edit-gasto-programado]",
+        selector: "#gastoProgramadoNombre",
+        timeout: 700,
+        routeLabel: "Dinero · Editar programación",
+        title: "Edita una programación existente",
+        description: "Abre una programación para revisar sus campos y ocurrencias sin guardar cambios.",
+        action: "Revisar la edición",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnEliminarGastoProgramado",
+        timeout: 700,
+        routeLabel: "Dinero · Editar programación",
+        title: "Eliminar requiere confirmación",
+        description: "La eliminación requiere confirmar y afecta la programación. No pulses este botón.",
+        action: "Revisar sin eliminar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".expense-schedules",
+        routeLabel: "Dinero · Gastos",
+        title: "Sin programaciones existentes",
+        description: "Si no apareció el formulario de edición, no hay programaciones guardadas. No necesitas crear una para practicar.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "La guía no cambia programaciones",
+          details: [
+            "Pausar y reanudar sí cambian el estado, por eso solo se señalan",
+            "Editar no se guarda y eliminar no se confirma",
+            "Al avanzar se cierra el formulario abierto"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "dinero-editar-gastos",
+    version: 1,
+    title: "Dinero · Registrar y editar gastos",
+    group: "Dinero",
+    route: "dinero",
+    routeLabel: "Dinero · Gastos",
+    steps: [
+      {
+        route: "dinero",
+        subtab: "gastos",
+        selector: ".expense-management-actions",
+        title: "Registra un gasto sin guardarlo",
+        description: "El formulario necesita una categoría. Si el botón está deshabilitado, consulta el ejemplo y sigue sin crear datos.",
+        action: "Revisar el acceso al formulario",
+        placement: "bottom"
+      },
+      {
+        openSelector: "#btnAddOtroGasto",
+        selector: "#registroGastoCategoria",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar gasto",
+        title: "Elige una categoría",
+        description: "Al seleccionar una categoría aparecen los campos de frecuencia, fechas, monto y estado del pago.",
+        action: "Revisar el selector",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#registroGastoCampos",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar gasto",
+        title: "Los campos dependen de la categoría",
+        description: "La guía no selecciona ni registra datos. En el uso real, completa los campos requeridos para la frecuencia elegida.",
+        action: "Revisar los campos",
+        placement: "bottom",
+        modal: true,
+        example: {
+          title: "Campos del registro",
+          details: [
+            "Frecuencia y monto por gasto",
+            "Fechas Desde/Hasta; el rango se muestra antes de registrar",
+            "Estado Pagado o Pendiente; si está pagado, indica la fecha real",
+            "Nota opcional y calculadora de gastos"
+          ]
+        }
+      },
+      {
+        selector: ".expense-formula-editor > summary",
+        timeout: 700,
+        routeLabel: "Dinero · Calculadora",
+        title: "Calcula sin registrar",
+        description: "La calculadora evalúa una fórmula y permite copiar el resultado al monto; registrar el gasto es una acción separada.",
+        action: "Revisar la calculadora",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnRegistrarCategoria",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar gasto",
+        title: "No registres durante la práctica",
+        description: "Este botón guarda los movimientos del rango indicado. No lo pulses.",
+        action: "Revisar sin guardar",
+        placement: "top",
+        modal: true
+      },
+      {
+        openSelector: "[data-edit-otro-gasto]",
+        selector: "#otroGastoEstadoPago",
+        timeout: 700,
+        routeLabel: "Dinero · Editar gasto",
+        title: "Actualiza el estado del pago",
+        description: "Al editar, elige Pagado o Pendiente; al marcarlo pagado registra la fecha real.",
+        action: "Revisar el estado",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#otroGastoFechaPago",
+        timeout: 700,
+        routeLabel: "Dinero · Editar gasto",
+        title: "Indica la fecha real de pago",
+        description: "La fecha de pago puede ser distinta a la fecha de ocurrencia.",
+        action: "Revisar la fecha",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnEliminarOtroGasto",
+        timeout: 700,
+        routeLabel: "Dinero · Editar gasto",
+        title: "Eliminar está sujeto al período",
+        description: "Los movimientos de períodos cerrados no se pueden editar ni eliminar. No pulses Eliminar durante la práctica.",
+        action: "Revisar sin eliminar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: "[data-mark-otro-gasto-paid]",
+        timeout: 700,
+        routeLabel: "Dinero · Gastos pendientes",
+        title: "Registrar un pago real",
+        description: "Este control abre el formulario para indicar la fecha de pago. La guía no lo activa ni registra pagos.",
+        action: "Revisar el control sin marcar pagado",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-mark-otro-gasto-paid]",
+        selector: "#otroGastoFechaPago",
+        timeout: 700,
+        routeLabel: "Dinero · Marcar pagado",
+        title: "Indica la fecha efectiva",
+        description: "El importe se refleja como desembolso con la fecha real de pago.",
+        action: "Revisar la fecha sin guardar",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnGuardarOtroGasto",
+        timeout: 700,
+        routeLabel: "Dinero · Marcar pagado",
+        title: "No confirmes el pago",
+        description: "Confirmar actualiza el movimiento. La guía no guarda ni marca gastos como pagados.",
+        action: "Revisar sin confirmar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".expense-movements",
+        routeLabel: "Dinero · Gastos",
+        title: "Sin movimientos disponibles",
+        description: "Si no se abrió un modal de edición, no hay un gasto existente que editar. La práctica no crea datos.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Ejemplo de gasto pendiente",
+          details: [
+            "Ocurrencia: 20 de enero · monto: $120.000 · estado: Pendiente",
+            "Al pagar, registra la fecha real; entonces se refleja como desembolso",
+            "La práctica no cambia ningún gasto"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "dinero-aportes",
+    version: 1,
+    title: "Dinero · Registrar aportes",
+    group: "Dinero",
+    route: "dinero",
+    routeLabel: "Dinero · Apartados",
+    steps: [
+      {
+        route: "dinero",
+        subtab: "apartados",
+        selector: ".apartments-rules",
+        title: "Elige una regla existente",
+        description: "Un aporte se vincula a una regla de ahorro existente. Si no hay reglas, continúa con el ejemplo.",
+        action: "Revisar las reglas",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-record-ap]",
+        selector: "#aporteFecha",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar aporte",
+        title: "Indica la fecha real",
+        description: "Registra la fecha en que realmente separaste o entregaste el dinero.",
+        action: "Revisar la fecha",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#aporteMonto",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar aporte",
+        title: "Registra el monto aportado",
+        description: "El aporte no se cuenta como un gasto adicional.",
+        action: "Revisar el monto",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnGuardarAporte",
+        timeout: 700,
+        routeLabel: "Dinero · Registrar aporte",
+        title: "No guardes un aporte de práctica",
+        description: "Guardar registra dinero realmente separado. No pulses este botón.",
+        action: "Revisar sin guardar",
+        placement: "top",
+        modal: true
+      },
+      {
+        openSelector: '[data-edit-ap]:not([data-edit-ap="apa_diezmo"])',
+        selector: "#apNom",
+        timeout: 700,
+        routeLabel: "Dinero · Editar regla",
+        title: "Edita una regla de ahorro",
+        description: "Puedes actualizar nombre, tipo, monto, base de cálculo y destino. No guardes cambios durante la guía.",
+        action: "Revisar la regla",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnDelAp",
+        timeout: 700,
+        routeLabel: "Dinero · Editar regla",
+        title: "La eliminación requiere confirmación",
+        description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
+        action: "Revisar sin activar la eliminación",
+        placement: "top",
+        modal: true,
+        example: {
+          title: "Efecto de la confirmación final",
+          details: [
+            "Eliminar una regla también elimina sus aportes asociados",
+            "La guía no ejecuta la segunda confirmación"
+          ]
+        }
+      },
+      {
+        selector: ".apartments-rules",
+        routeLabel: "Dinero · Apartados",
+        title: "Si no había reglas disponibles",
+        description: "No se crea ni elimina una regla para completar el recorrido.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Ejemplo de aporte",
+          details: [
+            "Regla: ahorro para equipo · fecha real: 15 de enero · monto: $50.000",
+            "El aporte representa dinero efectivamente separado, no una regla ni un gasto"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "cierre-historial-seguro",
+    version: 1,
+    title: "Cierre e Historial · Confirmaciones",
+    group: "Cierre e Historial",
+    route: "dinero",
+    routeLabel: "Dinero · Proyecciones",
+    steps: [
+      {
+        route: "dinero",
+        subtab: "proyecciones",
+        selector: "[data-close-financial-period]",
+        title: "Revisa el cierre antes de continuar",
+        description: "El botón puede estar deshabilitado si el período no se puede cerrar. No crees movimientos para habilitarlo.",
+        action: "Revisar el control",
+        placement: "top",
+        example: {
+          title: "El cierre es irreversible",
+          details: [
+            "Archiva los movimientos del rango y elimina las citas incluidas",
+            "Revisa la fecha final, incluidas las fechas futuras, antes de aceptar",
+            "No cierres un período como parte de esta práctica"
+          ]
+        }
+      },
+      {
+        openSelector: "[data-close-financial-period]",
+        selector: "#modalConfirmMessage",
+        timeout: 700,
+        routeLabel: "Dinero · Confirmar cierre",
+        title: "Lee la confirmación, no la aceptes",
+        description: "La confirmación resume qué se archivará y las consecuencias para las citas. No pulses Aceptar.",
+        action: "Revisar el mensaje",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        openSelector: "#btnConfirmCancel",
+        selector: ".projection-controls",
+        timeout: 700,
+        routeLabel: "Dinero · Confirmar cierre",
+        title: "Cancela la práctica",
+        description: "Al avanzar, la guía activa Cancelar para cerrar la confirmación de práctica sin ejecutar el cierre.",
+        action: "Salir sin cerrar",
+        placement: "top",
+        modal: true
+      },
+      {
+        route: "historial",
+        selectors: [".history-overview", ".history-page"],
+        routeLabel: "Historial",
+        title: "Consulta el archivo",
+        description: "Después de un cierre real, el historial muestra resultados, períodos y movimientos archivados.",
+        action: "Revisar Historial",
+        placement: "bottom"
+      },
+      {
+        selector: ".history-movement-details > summary",
+        timeout: 700,
+        routeLabel: "Historial · Movimientos",
+        title: "Despliega los movimientos",
+        description: "Cada período permite expandir su detalle, incluidos aportes y movimientos archivados.",
+        action: "Revisar el detalle",
+        placement: "bottom"
+      },
+      {
+        selector: "[data-history-export-xlsx='all']",
+        timeout: 700,
+        routeLabel: "Historial · Descargas",
+        title: "Exporta sin eliminar",
+        description: "Excel descarga el historial completo; PDF usa la impresión del navegador.",
+        action: "Revisar la descarga sin activarla",
+        placement: "top"
+      },
+      {
+        openSelector: "[data-history-delete-all]",
+        selector: "#modalConfirmMessage",
+        timeout: 700,
+        routeLabel: "Historial · Eliminar archivo",
+        title: "Revisa la confirmación sin aceptar",
+        description: "Eliminar el historial afecta períodos y movimientos asociados. No pulses Aceptar.",
+        action: "Revisar el mensaje",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        openSelector: "#btnConfirmCancel",
+        selector: ".history-page",
+        timeout: 700,
+        routeLabel: "Historial · Eliminar archivo",
+        title: "Cancela la eliminación",
+        description: "Al avanzar, la guía activa Cancelar y cierra la confirmación sin eliminar períodos.",
+        action: "Salir sin eliminar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: ".history-page",
+        routeLabel: "Historial",
+        title: "Sin períodos cerrados",
+        description: "Si todavía no hay períodos, los controles de detalle y eliminación no aparecen. No necesitas crear cierres para completar la guía.",
+        action: "Finalizar la práctica",
+        placement: "top",
+        example: {
+          title: "Exporta antes de borrar",
+          details: [
+            "Descarga PDF o Excel si necesitas conservar una copia",
+            "Eliminar un período o el historial completo no se puede deshacer",
+            "La guía no cierra ni elimina períodos"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    id: "cuenta-respaldo-seguro",
+    version: 1,
+    title: "Cuenta · Respaldo y restablecimiento",
+    group: "Cuenta y seguridad",
+    route: "hoy",
+    routeLabel: "Resumen · Respaldo",
+    steps: [
+      {
+        openSelector: "#btnHeaderBackup",
+        selector: "#btnModalExportJson",
+        title: "Exporta una copia",
+        description: "El respaldo JSON conserva los datos actuales. Revisamos el control sin descargar archivos.",
+        action: "Ubicar exportación",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#backupFile",
+        routeLabel: "Resumen · Restaurar respaldo",
+        title: "Selecciona un archivo válido",
+        description: "La restauración reemplaza los datos actuales; primero valida el respaldo y conserva una copia.",
+        action: "Revisar la selección sin adjuntar archivos",
+        placement: "bottom",
+        modal: true
+      },
+      {
+        selector: "#btnModalRestoreJson",
+        routeLabel: "Resumen · Restaurar respaldo",
+        title: "Restaurar requiere un respaldo válido",
+        description: "El botón se habilita tras seleccionar un JSON válido. No selecciones ni restaures un archivo durante esta guía.",
+        action: "Revisar sin restaurar",
+        placement: "top",
+        modal: true
+      },
+      {
+        selector: "#btnModalResetData",
+        routeLabel: "Resumen · Restablecer datos",
+        title: "El restablecimiento es destructivo",
+        description: "Borra los datos guardados y restablece los catálogos iniciales. No pulses el botón; la confirmación se explica sin abrirla.",
+        action: "Revisar el riesgo",
+        placement: "top",
+        modal: true,
+        example: {
+          title: "Qué confirma el diálogo",
+          details: [
+            "Se borran personas, citas, cobros, gastos, categorías y servicios personalizados",
+            "La aplicación restaura los catálogos iniciales y la regla estándar de diezmo",
+            "La guía no abre ni acepta esta confirmación"
+          ]
+        }
+      },
+      {
+        selector: "#btnHeaderHelp",
+        routeLabel: "Resumen",
+        title: "Ayuda sin riesgo",
+        description: "Los recorridos enseñan los controles sin ejecutar acciones ni guardar datos.",
+        action: "Finalizar la práctica",
+        placement: "bottom"
+      }
+    ]
   }
 ];
 
@@ -1612,6 +2747,7 @@ const adminTours = [
     id: "administracion",
     version: 2,
     title: "Recorrido de administración",
+    group: "Administración",
     routeLabel: "Administración",
     steps: [
       {

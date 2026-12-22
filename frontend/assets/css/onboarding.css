@@ -344,6 +344,32 @@
   gap: 8px;
 }
 
+.onboarding-tour-group {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.onboarding-tour-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--text-main);
+  font-size: 13px;
+  list-style-position: inside;
+}
+
+.onboarding-tour-group-count {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .onboarding-checklist-item,
 .onboarding-tour-card {
   width: 100%;
