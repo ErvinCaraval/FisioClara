@@ -198,7 +198,7 @@ prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: 
     await pagina.reload();
     await pagina.evaluate(async () => {
       const { iniciarOnboarding } = await import("/src/onboarding/index.js");
-      await iniciarOnboarding({
+      window.__onboarding = await iniciarOnboarding({
         root: document.getElementById("onboardingRoot"),
         helpButton: document.getElementById("btnHeaderHelp"),
         userId: 1,
@@ -276,6 +276,49 @@ prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: 
     expect(tooltipBox.x + tooltipBox.width).toBeLessThanOrEqual(width);
     expect(tooltipBox.y).toBeGreaterThanOrEqual(0);
     expect(tooltipBox.y + tooltipBox.height).toBeLessThanOrEqual(height);
+    if (width <= 767) {
+      const mobileTooltip = await pagina.locator(".onboarding-tooltip").evaluate((tooltip) => {
+        const tooltipRect = tooltip.getBoundingClientRect();
+        const targetRect = document.querySelector(".onboarding-spotlight").getBoundingClientRect();
+        return {
+          height: tooltipRect.height,
+          overlapsTarget: tooltipRect.top < targetRect.bottom &&
+            tooltipRect.bottom > targetRect.top
+        };
+      });
+      expect(mobileTooltip.height / height).toBeLessThanOrEqual(0.34);
+      expect(mobileTooltip.overlapsTarget).toBe(false);
+      await pagina.evaluate(async () => {
+        await window.__onboarding.startTour("resumen", { force: true });
+      });
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Tu panorama");
+      await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige el período");
+      await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Personalizar el período");
+      const mobileControls = await pagina
+        .locator(".onboarding-tour-controls .btn-primary")
+        .evaluate((button) => {
+          const buttonRect = button.getBoundingClientRect();
+          const tooltip = button.closest(".onboarding-tooltip");
+          const tooltipRect = tooltip.getBoundingClientRect();
+          const hitTarget = document.elementFromPoint(
+            buttonRect.left + buttonRect.width / 2,
+            buttonRect.top + buttonRect.height / 2
+          );
+          return {
+            withinTooltip: buttonRect.top >= tooltipRect.top &&
+              buttonRect.bottom <= tooltipRect.bottom,
+            receivesTap: hitTarget === button || button.contains(hitTarget)
+          };
+        });
+      expect(mobileControls.withinTooltip).toBe(true);
+      expect(mobileControls.receivesTap).toBe(true);
+      await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Lee tus indicadores");
+    } else {
+      await expect(pagina.locator(".onboarding-tooltip")).not.toHaveClass(/is-mobile/);
+    }
     await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
 
     await pagina.locator("#btnHeaderHelp").click();
@@ -1331,6 +1374,82 @@ prueba("el período personalizado se practica sin cambiar la configuración real
   await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
   await expect(pagina.locator(".onboarding-progress-label"))
     .toContainText("1 de 10 practicados o configurados");
+  await pagina.evaluate(() => window.__onboarding?.destroy());
+});
+
+prueba("un primer paso completado queda practicado tras recargar", async ({ page: pagina }) => {
+  await pagina.evaluate(async () => {
+    localStorage.removeItem("fisioclara_onboarding_v1:1:usuario");
+    const respuesta = await fetch("/api/onboarding/progress", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!respuesta.ok) throw new Error("No se pudo reiniciar el progreso de onboarding de prueba.");
+  });
+  await pagina.reload();
+
+  const iniciarServicio = async () => pagina.evaluate(async () => {
+    const { iniciarOnboarding } = await import("/src/onboarding/index.js");
+    const navigate = async (tab, subtab) => {
+      const path = tab === "hoy" ? "/resumen" : `/${tab}`;
+      if (location.pathname !== path) {
+        history.pushState({ tab, subtab }, "", path);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+      if (subtab) {
+        const selector = tab === "agenda"
+          ? `[data-ag-tab="${subtab}"]`
+          : `[data-din-tab="${subtab}"]`;
+        document.querySelector(selector)?.click();
+        await new Promise((resolve) => window.setTimeout(resolve, 150));
+      }
+    };
+    window.__onboarding = await iniciarOnboarding({
+      root: document.getElementById("onboardingRoot"),
+      helpButton: document.getElementById("btnHeaderHelp"),
+      userId: 1,
+      role: "usuario",
+      navigate,
+      getState: () => ({
+        servicios: [],
+        pacientes: [],
+        citas: [],
+        cobros: [],
+        periodosFinancieros: [],
+        categoriasGastos: [],
+        otrosGastos: [],
+        apartados: []
+      })
+    });
+  });
+
+  await iniciarServicio();
+  await pagina.getByRole("button", { name: "Recordármelo después" }).click();
+  await pagina.evaluate(() => window.__onboarding.openHelp());
+  await pagina.locator(".onboarding-checklist-item").first().click();
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("La personalización en la pantalla real");
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("Ejemplo: configura una quincena");
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Servicios");
+  await pagina.evaluate(() => window.__onboarding.openHelp());
+  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
+  await expect.poll(async () => pagina.evaluate(async () => {
+    const respuesta = await fetch("/api/onboarding/progress");
+    const { progress } = await respuesta.json();
+    return progress?.tours?.["periodo-personalizado"]?.status;
+  })).toBe("completed");
+
+  await pagina.reload();
+  await iniciarServicio();
+  await pagina.evaluate(() => window.__onboarding.openHelp());
+  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
   await pagina.evaluate(() => window.__onboarding?.destroy());
 });
 

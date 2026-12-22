@@ -85,7 +85,9 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
   const next = crearElemento("button", "btn-sm btn-primary");
   next.type = "button";
   controls.append(skip, previous, next);
-  tooltip.append(progress, route, title, description, example, practiceNote, action, live, controls);
+  const content = crearElemento("div", "onboarding-tooltip-content");
+  content.append(progress, route, title, description, example, practiceNote, action, live);
+  tooltip.append(content, controls);
   overlay.append(spotlight, tooltip);
   root.append(overlay);
 
@@ -108,11 +110,15 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
 
     if (window.matchMedia("(max-width: 767px)").matches) {
       tooltip.classList.add("is-mobile");
+      tooltip.classList.toggle(
+        "is-mobile-top",
+        rect.top + rect.height / 2 > window.innerHeight / 2
+      );
       tooltip.style.left = "";
       tooltip.style.top = "";
       return;
     }
-    tooltip.classList.remove("is-mobile");
+    tooltip.classList.remove("is-mobile", "is-mobile-top");
     posicionTooltip(tooltip, rect, step?.placement || "bottom");
   };
 
