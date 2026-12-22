@@ -1678,7 +1678,9 @@ test("tithe reconciliation creates closed intervals once and preserves snapshots
 
     const segundo = await fetch(`${aplicacion.url}/api/tithe/reconcile`, { method: "POST", body: "{}" });
     assert.equal(segundo.status, 200);
-    assert.equal((await segundo.json()).added, 0);
+    const segundoDatos = await segundo.json();
+    assert.equal(segundoDatos.added, 0);
+    assert.equal(segundoDatos.revision, primeroDatos.revision);
 
     const persisted = await (await fetch(`${aplicacion.url}/api/state`)).json();
     const eneroDeduccion = persisted.state.apartados[0].deducciones.find(

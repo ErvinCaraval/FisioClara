@@ -610,19 +610,18 @@ export function crearAlmacen({
   }
 
   async function inicializarRemotoSincronizacion() {
-    if (!api || typeof api.checkHealth !== "function") return false;
-    const healthy = await api.checkHealth();
-    if (!healthy) {
+    if (!api || typeof api.fetchRemoteState !== "function") {
       servidorEnabled = false;
       establecerSincronizacionEstado("local", "Modo local");
       return false;
     }
 
-    servidorEnabled = true;
+    servidorEnabled = false;
     establecerSincronizacionEstado("syncing", "Conectando base de datos...");
 
     try {
       const remoto = await api.fetchRemoteState();
+      servidorEnabled = true;
       remotoRevision = remoto.revision;
 
       if (remoto.isEmpty && !esEstadoEfectivamenteVacio(estado)) {

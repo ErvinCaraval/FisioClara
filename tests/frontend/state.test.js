@@ -284,6 +284,7 @@ test("remote sync uploads existing local user data when server is empty and pull
   };
   let serializado = JSON.stringify(localDatos);
   let pushedPayload = null;
+  let healthChecks = 0;
 
   const almacenSubir = crearAlmacen({
     nowProvider: () => "2026-12-05",
@@ -294,7 +295,10 @@ test("remote sync uploads existing local user data when server is empty and pull
       }
     },
     api: {
-      checkHealth: async () => true,
+      checkHealth: async () => {
+        healthChecks += 1;
+        return true;
+      },
       fetchRemoteState: async () => ({ revision: 1, isEmpty: true, state: {} }),
       pushRemoteState: async (estado, esperadoRevision) => {
         pushedPayload = { state: estado, expectedRevision: esperadoRevision };
@@ -305,6 +309,7 @@ test("remote sync uploads existing local user data when server is empty and pull
 
   const conectado = await almacenSubir.initRemoteSync();
   assert.equal(conectado, true);
+  assert.equal(healthChecks, 0);
   assert.equal(pushedPayload.expectedRevision, 1);
   assert.equal(pushedPayload.state.pacientes[0].nombre, "Paciente Local");
   assert.equal(almacenSubir.getSyncInfo().status, "synced");
@@ -339,11 +344,14 @@ test("sync recovers local edits after the backend returns from startup unavailab
     nowProvider: () => "2026-12-05",
     api: {
       checkHealth: async () => disponible,
-      fetchRemoteState: async () => ({
-        revision,
-        isEmpty: !remoto,
-        state: remoto || {}
-      }),
+      fetchRemoteState: async () => {
+        if (!disponible) throw new Error("Backend unavailable");
+        return {
+          revision,
+          isEmpty: !remoto,
+          state: remoto || {}
+        };
+      },
       pushRemoteState: async (estado, revisionEsperada) => {
         if (revisionEsperada !== revision) {
           const error = new Error("Revision conflict");
