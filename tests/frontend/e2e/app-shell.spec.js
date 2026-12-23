@@ -260,18 +260,29 @@ prueba("period customization appears only in Summary global period controls", as
   const verificarPersonalizacionCentrada = async () => {
     const posiciones = await pagina.locator(".summary-toolbar").evaluate((toolbar) => {
       const periodos = toolbar.querySelector(".period-options-control").getBoundingClientRect();
-      const boton = toolbar.querySelector(".summary-period-customization [data-period-customize]").getBoundingClientRect();
+      const acciones = toolbar.querySelector(".summary-period-actions").getBoundingClientRect();
+      const personalizar = toolbar.querySelector("[data-period-customize]").getBoundingClientRect();
+      const revisar = toolbar.querySelector(".summary-period-review").getBoundingClientRect();
       return {
         periodosCentro: periodos.left + periodos.width / 2,
-        botonCentro: boton.left + boton.width / 2
+        accionesCentro: acciones.left + acciones.width / 2,
+        personalizarCentro: personalizar.left + personalizar.width / 2,
+        revisarCentro: revisar.left + revisar.width / 2,
+        botonesMismaFila: Math.abs(personalizar.top - revisar.top) < 2,
+        revisarAlLado: revisar.left >= personalizar.right
       };
     });
-    expect(Math.abs(posiciones.periodosCentro - posiciones.botonCentro)).toBeLessThan(2);
+    expect(Math.abs(posiciones.periodosCentro - posiciones.accionesCentro)).toBeLessThan(2);
+    expect(posiciones.botonesMismaFila).toBe(true);
+    expect(posiciones.revisarAlLado).toBe(true);
   };
   const personalizar = pagina.locator(".summary-period-customization [data-period-customize]");
   await expect(personalizar).toHaveCount(1);
   await expect(personalizar).toBeVisible();
   await verificarFilaCentrada(".summary-toolbar .period-options-row");
+  await pagina.locator('[data-hoy-per="1d"]').click();
+  await pagina.locator('.summary-period-navigation [data-period-step="prev"]').click();
+  await expect(pagina.locator(".summary-period-review")).toBeVisible();
   await verificarPersonalizacionCentrada();
 
   await pagina.locator('.nav-item[data-tab="agenda"]').click();

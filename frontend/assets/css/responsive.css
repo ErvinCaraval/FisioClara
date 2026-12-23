@@ -804,6 +804,21 @@
     width: 100%;
   }
 
+  .summary-period-review {
+    gap: 6px;
+    padding-right: 10px;
+    padding-left: 10px;
+    font-size: 12px;
+  }
+
+  .summary-period-review-label {
+    display: none;
+  }
+
+  .summary-period-review-short {
+    display: inline;
+  }
+
   .period-customize-row {
     margin-top: 10px;
   }

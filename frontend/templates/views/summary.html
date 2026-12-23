@@ -22,8 +22,17 @@
         </div>
       </div>
     </div>
-    <div class="summary-period-customization">
-      {{{periodCustomization}}}
+    <div class="summary-period-actions">
+      <div class="summary-period-customization">
+        {{{periodCustomization}}}
+      </div>
+      {{#showTodayButton}}
+      <button type="button" class="btn-sm btn-soft summary-period-review" data-period-step="today" aria-label="Ver el período actual del resumen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z"></path><path d="m9 14 2 2 4-4"></path></svg>
+        <span class="summary-period-review-label">Ver período actual</span>
+        <span class="summary-period-review-short" aria-hidden="true">Ver hoy</span>
+      </button>
+      {{/showTodayButton}}
     </div>
   </div>
 

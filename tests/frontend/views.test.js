@@ -1292,6 +1292,30 @@ test("summary fallback renders zero counters instead of undefined values", () =>
   assert.doesNotMatch(html, /undefined/);
 });
 
+test("summary offers a current-period review action beside period customization", () => {
+  const estado = construirEstadoFrontend("2026-12-05");
+  estado.config.selectorGlobal = {
+    ...estado.config.selectorGlobal,
+    opcion: "1m",
+    modoPeriodo: "calendario",
+    fechaReferencia: "2026-11-10"
+  };
+  const html = representarResumenVista(crearResumenModelo(estado));
+  const barraNavegacion = html.slice(
+    html.indexOf('<div class="summary-period-navigation">'),
+    html.indexOf('<div class="summary-toolbar')
+  );
+  const accionesPeriodo = html.slice(
+    html.indexOf('<div class="summary-period-actions">'),
+    html.indexOf("</div>\n  </div>\n\n  <section class=\"hero-card\"")
+  );
+
+  assert.doesNotMatch(barraNavegacion, /data-period-step="today"/);
+  assert.match(accionesPeriodo, /data-period-customize/);
+  assert.match(accionesPeriodo, /data-period-step="today"[^>]*aria-label="Ver el período actual del resumen"/);
+  assert.match(accionesPeriodo, /Ver período actual/);
+});
+
 test("summary period controls render before the backend metrics request completes", async () => {
   let resolverMetricas;
   const metricasPendientes = new Promise((resolve) => {
