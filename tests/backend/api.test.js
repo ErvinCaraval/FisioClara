@@ -614,11 +614,20 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
 
   try {
-    const saludRes = await fetch(`${aplicacion.url}/api/health`);
-    assert.equal(saludRes.status, 200);
-    const salud = await saludRes.json();
+    const shaAnterior = process.env.VERCEL_GIT_COMMIT_SHA;
+    process.env.VERCEL_GIT_COMMIT_SHA = "test-deployment-sha";
+    let salud;
+    try {
+      const saludRes = await fetch(`${aplicacion.url}/api/health`);
+      assert.equal(saludRes.status, 200);
+      salud = await saludRes.json();
+    } finally {
+      if (shaAnterior === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA;
+      else process.env.VERCEL_GIT_COMMIT_SHA = shaAnterior;
+    }
     assert.equal(salud.ok, true);
     assert.equal(salud.storage, "postgresql");
+    assert.equal(salud.deploymentSha, "test-deployment-sha");
 
     const inicialRes = await fetch(`${aplicacion.url}/api/state`);
     assert.equal(inicialRes.status, 200);

@@ -50,7 +50,12 @@ export async function manejarApiSolicitud({
 
   if (pathname === "/api/health" && req.method === "GET") {
     await db.health();
-    enviarJson(res, 200, { ok: true, storage: "postgresql" });
+    const deploymentSha = process.env.VERCEL_GIT_COMMIT_SHA;
+    enviarJson(res, 200, {
+      ok: true,
+      storage: "postgresql",
+      ...(deploymentSha ? { deploymentSha } : {})
+    });
     return;
   }
 
