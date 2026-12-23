@@ -1,6 +1,6 @@
 # API HTTP
 
-Todas las respuestas son JSON excepto redirecciones y respuestas vacías de logout.
+Todas las respuestas son JSON excepto redirecciones y respuestas vacías de logouthh.
 
 ## Convenciones
 
