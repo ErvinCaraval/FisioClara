@@ -36,3 +36,14 @@ Configura en **Project Settings -> Environment Variables**:
 3. Agrega en Google Cloud Console (`OAuth 2.0 Client ID`):
    - **Origen autorizado**: `https://tu-dominio.vercel.app`
    - **URI de redireccionamiento autorizado**: `https://tu-dominio.vercel.app/api/auth/google/callback`
+
+## Flujo automático por rama
+
+El repositorio `ErvinCaraval/FisioClara` está conectado a dos proyectos Vercel:
+
+- `development` despliega en `fisioclara-desarrollo` y usa la base de pruebas de Render.
+- `master` despliega en `fisioclara-api` y usa la base de producción de Neon.
+
+Al subir un commit a cualquiera de esas ramas, Vercel crea el despliegue y publica su estado en GitHub. GitHub Actions ejecuta `branch-validation.yml` y `database-schema.yml` en ambas ramas; la suite completa de QA se ejecuta en los pull requests y en `master`.
+
+Las variables de conexión permanecen configuradas en cada proyecto Vercel, no en GitHub. El backend aplica las migraciones pendientes al inicializarse usando el `DATABASE_MIGRATIONS_URL` de ese proyecto; así, cada rama apunta a su base asignada. Prueba primero en `development` y luego integra a `master` para producción.

@@ -89,6 +89,12 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     container.querySelector("[data-close-financial-period]")?.addEventListener("click", async () => {
       const contexto = modelo.periodContext;
       if (modelo.periodClosed) return;
+      if (modelo.periodOverlap) {
+        mostrarToast(
+          `No se puede cerrar: el rango se cruza con el período cerrado ${formatearFechaCorto(modelo.periodOverlap.inicio)}–${formatearFechaCorto(modelo.periodOverlap.fin)}.`
+        );
+        return;
+      }
       if (!periodoTieneIngresosOGastos(estado, contexto)) {
         mostrarToast("No se puede cerrar el período sin ingresos ni gastos. Registra al menos un ingreso o un gasto.");
         return;

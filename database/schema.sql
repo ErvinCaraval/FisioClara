@@ -179,7 +179,7 @@ CREATE TABLE app_state_meta (
     revision integer NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     demo_data_version integer DEFAULT 6 NOT NULL,
-    state_schema_version integer DEFAULT 13 NOT NULL,
+    state_schema_version integer DEFAULT 14 NOT NULL,
     CONSTRAINT app_state_meta_id_check CHECK ((id = 1)),
     CONSTRAINT app_state_meta_revision_check CHECK ((revision > 0))
 );
@@ -587,6 +587,27 @@ CREATE TABLE pacientes (
 
 
 --
+-- Name: period_customization_snapshots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE period_customization_snapshots (
+    id smallint NOT NULL,
+    period_option text NOT NULL,
+    selector_fecha_referencia date NOT NULL,
+    period_mode text NOT NULL,
+    period_interval smallint NOT NULL,
+    period_anchor_date date,
+    period_custom_start date,
+    period_custom_end date,
+    has_period_option_adjustment boolean DEFAULT false NOT NULL,
+    CONSTRAINT period_customization_snapshots_check CHECK ((((period_mode = 'calendario'::text) AND (period_anchor_date IS NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'anclado'::text) AND (period_anchor_date IS NOT NULL) AND (period_custom_start IS NULL) AND (period_custom_end IS NULL)) OR ((period_mode = 'rango'::text) AND (period_custom_start IS NOT NULL) AND (period_custom_end IS NOT NULL) AND (period_custom_start <= period_custom_end)))),
+    CONSTRAINT period_customization_snapshots_id_check CHECK ((id = 1)),
+    CONSTRAINT period_customization_snapshots_period_interval_check CHECK (((period_interval >= 1) AND (period_interval <= 32767))),
+    CONSTRAINT period_customization_snapshots_period_mode_check CHECK ((period_mode = ANY (ARRAY['calendario'::text, 'anclado'::text, 'rango'::text])))
+);
+
+
+--
 -- Name: periodicidad_period_configurations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -953,6 +974,14 @@ ALTER TABLE ONLY entregas_apartado
 
 
 --
+-- Name: periodos_financieros ex_periodos_financieros_no_overlap_closed; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY periodos_financieros
+    ADD CONSTRAINT ex_periodos_financieros_no_overlap_closed EXCLUDE USING gist (daterange(fecha_inicio, fecha_fin, '[]'::text) WITH &&) WHERE ((estado = 'cerrado'::text));
+
+
+--
 -- Name: formulas_gasto formulas_gasto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1086,6 +1115,14 @@ ALTER TABLE ONLY pacientes
 
 ALTER TABLE ONLY pacientes
     ADD CONSTRAINT pacientes_sort_order_key UNIQUE (sort_order);
+
+
+--
+-- Name: period_customization_snapshots period_customization_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY period_customization_snapshots
+    ADD CONSTRAINT period_customization_snapshots_pkey PRIMARY KEY (id);
 
 
 --
@@ -1705,6 +1742,14 @@ ALTER TABLE ONLY paciente_servicios
 
 
 --
+-- Name: period_customization_snapshots period_customization_snapshots_period_option_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY period_customization_snapshots
+    ADD CONSTRAINT period_customization_snapshots_period_option_fkey FOREIGN KEY (period_option) REFERENCES opciones_periodo(codigo);
+
+
+--
 -- Name: periodicidad_period_configurations periodicidad_period_configurations_module_key_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1771,7 +1816,9 @@ VALUES
   ('20270109_normalize_payment_relations'),
   ('20270110_normalize_expense_formula_storage'),
   ('20270111_require_income_or_expense_for_period_closure'),
-  ('20270112_add_onboarding_progress')
+  ('20270112_add_onboarding_progress'),
+  ('20270113_prevent_overlapping_closed_periods'),
+  ('20270114_persist_period_customization_restore')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

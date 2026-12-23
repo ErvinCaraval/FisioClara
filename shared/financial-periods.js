@@ -4,6 +4,21 @@ function movimientoPerteneceAlPeriodo(movimiento, periodo, fecha) {
 }
 
 /**
+ * Encuentra un período cerrado que comparte al menos un día con el rango indicado.
+ * @param {Array<object>} periodos Períodos financieros existentes.
+ * @param {{id: string, inicio: string, fin: string}} rango Rango inclusivo evaluado.
+ * @returns {object|null} Período superpuesto o `null`.
+ */
+export function buscarPeriodoCerradoSuperpuesto(periodos, rango) {
+  return (periodos || []).find((periodo) =>
+    periodo.estado === "cerrado" &&
+    periodo.id !== rango.id &&
+    periodo.inicio <= rango.fin &&
+    periodo.fin >= rango.inicio
+  ) || null;
+}
+
+/**
  * Determina si el período contiene al menos un ingreso o gasto asociado.
  * @param {object} estado Estado financiero normalizado de la aplicación.
  * @param {{id: string, inicio: string, fin: string}} periodo Rango inclusivo evaluado.

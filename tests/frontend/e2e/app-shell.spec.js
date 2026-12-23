@@ -172,26 +172,40 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
     estado.meta.hoyISO
   );
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoHoy.label);
+  let rangoAnclado = rangoHoy;
+  while (rangoAnclado.start <= "2027-01-10") {
+    await pagina.locator('[data-period-step="next"]').click();
+    rangoAnclado = resolverPeriodoRango(
+      { opcion: "7d", modoPeriodo: "calendario" },
+      rangoAnclado.nextStart
+    );
+  }
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await expect(pagina.locator("[data-period-config-panel]")).toBeVisible();
   await pagina.locator("[data-period-mode]").selectOption("anclado");
   await pagina.locator("[data-period-interval]").fill("2");
-  await pagina.locator("[data-period-anchor]").fill("2026-12-10");
+  await pagina.locator("[data-period-anchor]").fill(rangoAnclado.start);
   await pagina.locator("[data-period-apply]").click();
-  await expect(pagina.locator(".period-navigation-label").first()).toHaveText("10 al 23 dic 2026");
+  const periodoAnclado = resolverPeriodoRango({
+    opcion: "7d",
+    modoPeriodo: "anclado",
+    intervalo: 2,
+    fechaAncla: rangoAnclado.start
+  }, rangoAnclado.start);
+  await expect(pagina.locator(".period-navigation-label").first()).toHaveText(periodoAnclado.label);
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   ({ state: estado } = await leerRemotoEstado(solicitud));
   expect(estado.config.selectorGlobal).toMatchObject({
     opcion: "7d",
     modoPeriodo: "anclado",
     intervalo: 2,
-    fechaAncla: "2026-12-10",
+    fechaAncla: rangoAnclado.start,
     ajustesPorPeriodo: {
       "1m": { modoPeriodo: "rango", customStart: "2027-01-11", customEnd: "2027-02-10" },
-      "7d": { modoPeriodo: "anclado", intervalo: 2, fechaAncla: "2026-12-10" }
+      "7d": { modoPeriodo: "anclado", intervalo: 2, fechaAncla: rangoAnclado.start }
     }
   });
-  expect(estado.config.periodCustomizationLock).toBe("period_2026-12-10_2026-12-23");
+  expect(estado.config.periodCustomizationLock).toBe(`period_${periodoAnclado.start}_${periodoAnclado.end}`);
 
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);

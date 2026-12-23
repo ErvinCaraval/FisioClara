@@ -1,4 +1,3 @@
-import { PERIODO_CONTEXTO_LABELS } from "../config/constants.js";
 import { formatearFechaCorto } from "../core/periods.js";
 import { representarPersonalizacionPeriodo } from "../core/period-config.js";
 import { representarPlantilla } from "../core/templates.js";
@@ -17,13 +16,16 @@ export function representarResumenVista({
   selectedOption: seleccionadoOpcion,
   metrics: metricas,
   metricsUnavailable: metricasUnavailable = false,
+  contextLabel: etiquetaContexto = seleccionadoOpcion.label,
   periodCustomizationLockMessage: mensajeBloqueoPersonalizacion = "",
+  periodCustomizationRestoreAvailable: restauracionDisponible = false,
+  periodCustomizationRestoreLabel: etiquetaRestauracion = "Deshacer personalización",
   todayISO: hoyISO,
   todayAppointments: hoyCitas = [],
   todayOutsidePeriod: hoyFueraDelPeriodo = false,
   formatCOP: formatearCOP
 }) {
-  const contextoEtiqueta = PERIODO_CONTEXTO_LABELS[seleccionadoOpcion.id] || seleccionadoOpcion.label;
+  const contextoEtiqueta = etiquetaContexto;
   const provisionalDiezmo = Number(metricas.diezmoProvisional) || 0;
   const tieneProvisionalDiezmo = provisionalDiezmo > 0;
   const saldoEstimado = metricas.saldoEstimado ?? metricas.saldoDisponible;
@@ -50,7 +52,10 @@ export function representarResumenVista({
     ),
     periodCustomization: representarPersonalizacionPeriodo(configuracion, {
       locked: Boolean(mensajeBloqueoPersonalizacion),
-      referenceISO: hoyISO
+      referenceISO: hoyISO,
+      lockMessage: mensajeBloqueoPersonalizacion,
+      restoreAvailable: restauracionDisponible,
+      restoreLabel: etiquetaRestauracion
     }),
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,

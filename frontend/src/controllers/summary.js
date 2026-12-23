@@ -8,7 +8,8 @@ import { resolverPeriodoRango } from "../core/periods.js";
 import {
   bloquearPersonalizacionPeriodo,
   obtenerBloqueoPersonalizacionPeriodo,
-  obtenerContextoPeriodo
+  obtenerContextoPeriodo,
+  restaurarPersonalizacionPeriodo
 } from "../core/financial-periods.js";
 import {
   moverPeriodoConfigurado,
@@ -70,8 +71,8 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
     });
     vincularConfiguracionPeriodo(container, modelo.config, {
       locked: Boolean(modelo.periodCustomizationLockMessage),
-      onApply: () => {
-        bloquearPersonalizacionPeriodo(estado, modelo.config);
+      onApply: ({ previousConfiguration } = {}) => {
+        bloquearPersonalizacionPeriodo(estado, modelo.config, previousConfiguration);
         mostrarToast(
           obtenerBloqueoPersonalizacionPeriodo(estado, obtenerContextoPeriodo(estado)),
           { duration: 7000, variant: "period" }
@@ -79,6 +80,25 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
       },
       guardar: () => almacen.saveState({ notify: false }),
       representar: alRepresentar
+    });
+    container.querySelector("[data-period-restore]")?.addEventListener("click", () => {
+      const vuelveAlAnterior = Boolean(estado.config.periodCustomizationPrevious);
+      if (!restaurarPersonalizacionPeriodo(estado, obtenerContextoPeriodo(estado))) {
+        mostrarToast("No se puede restaurar: el período tiene movimientos o ya está cerrado.");
+        alRepresentar();
+        return;
+      }
+      almacen.saveState({ notify: false });
+      mostrarToast(
+        vuelveAlAnterior
+          ? "Se restauró la configuración anterior del período."
+          : "Se restableció el período de calendario.",
+        {
+        duration: 4500,
+        variant: "period"
+        }
+      );
+      alRepresentar();
     });
     container.querySelector("#btnHoyVerAgenda")?.addEventListener("click", () => {
       navegar("agenda", "citas");

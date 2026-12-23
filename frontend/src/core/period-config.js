@@ -78,7 +78,13 @@ export function mismosAjustesPorPeriodo(primero = {}, segundo = {}) {
  */
 export function representarPersonalizacionPeriodo(
   configuracion = {},
-  { locked = false, referenceISO } = {}
+  {
+    locked = false,
+    referenceISO,
+    lockMessage = "",
+    restoreAvailable = false,
+    restoreLabel = "Deshacer personalización"
+  } = {}
 ) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
   const rangoInicial = obtenerRangoCalendarioPersonalizado(
@@ -94,13 +100,15 @@ export function representarPersonalizacionPeriodo(
     interval: configuracion.intervalo || 1,
     anchorDate: configuracion.fechaAncla || "",
     rangeStart: configuracion.customStart || rangoInicial.start,
-    rangeEnd: configuracion.customEnd || rangoInicial.end
+    rangeEnd: configuracion.customEnd || rangoInicial.end,
+    lockMessage,
+    restoreAvailable,
+    restoreLabel
   });
 }
 
 /**
- * Obtiene el rango calendario natural para iniciar una personalización exacta vacía.
- * La selección sigue siendo inclusiva y puede extenderse más allá de esos límites sugeridos.
+ * Obtiene el rango calendario natural para inicializar los campos de un rango exacto vacío.
  * @param {object} configuracion Configuración activa (`opcion`, `weekStartDay`).
  * @param {string} referenciaISO Fecha desde la que resolver el período.
  * @returns {{start: string, end: string}} Límites naturales del período seleccionado.
@@ -221,8 +229,6 @@ export function vincularConfiguracionPeriodo(
     }
     actualizarValidezRango();
   };
-  let fechaAnclaRangoExacto =
-    configuracion.modoPeriodo === "rango" ? configuracion.fechaAncla || null : null;
   const actualizarValidezRango = () => {
     if (!inicioExacto || !finExacto) return;
     inicioExacto.max = "";
@@ -238,6 +244,8 @@ export function vincularConfiguracionPeriodo(
     inicioExacto.setCustomValidity?.(esValido ? "" : "La fecha inicial debe ser anterior o igual a la final.");
     finExacto.setCustomValidity?.(esValido ? "" : "La fecha final debe ser posterior o igual a la inicial.");
   };
+  let fechaAnclaRangoExacto =
+    configuracion.modoPeriodo === "rango" ? configuracion.fechaAncla || null : null;
   const actualizarFinSegunPeriodo = () => {
     if (modoEl.value === "rango" && inicioExacto && finExacto && esValidoISOFecha(inicioExacto.value)) {
       fechaAnclaRangoExacto = inicioExacto.value;
@@ -261,6 +269,7 @@ export function vincularConfiguracionPeriodo(
 
   guardarBtn.addEventListener("click", () => {
     const modo = modoEl.value;
+    const configuracionPrevia = structuredClone(configuracion);
     if (modo === "anclado") {
       const intervalo = Number(container.querySelector("[data-period-interval]")?.value);
       const fechaAncla = container.querySelector("[data-period-anchor]")?.value;
@@ -300,7 +309,7 @@ export function vincularConfiguracionPeriodo(
       });
     }
     guardarAjustePeriodo(configuracion);
-    onApply();
+    onApply({ previousConfiguration: configuracionPrevia });
     guardar();
     representar();
   });
@@ -319,21 +328,8 @@ export function moverPeriodoConfigurado(configuracion, configuracionReferencia, 
   if (configuracion.modoPeriodo === "rango") {
     const longitud = diferenciaDiasISO(configuracion.customStart, configuracion.customEnd) + 1;
     if (paso === "today") {
-      const opcionesCiclo = {
-        opcion: configuracion.opcion,
-        modoPeriodo: "anclado",
-        intervalo: 1,
-        fechaAncla: configuracion.fechaAncla || configuracion.customStart
-      };
-      const rangoExacto = resolverPeriodoRango(opcionesCiclo, configuracion.customStart);
-      if (rangoExacto.start === configuracion.customStart && rangoExacto.end === configuracion.customEnd) {
-        const rangoHoy = resolverPeriodoRango(opcionesCiclo, hoyISO);
-        configuracion.customStart = rangoHoy.start;
-        configuracion.customEnd = rangoHoy.end;
-      } else {
-        configuracion.customStart = hoyISO;
-        configuracion.customEnd = agregarDiasISO(hoyISO, longitud - 1);
-      }
+      configuracion.customStart = hoyISO;
+      configuracion.customEnd = agregarDiasISO(hoyISO, longitud - 1);
     } else if (paso === "prev") {
       configuracion.customStart = rango.prevStart;
       configuracion.customEnd = rango.prevEnd;

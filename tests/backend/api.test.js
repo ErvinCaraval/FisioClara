@@ -1794,6 +1794,94 @@ test("the API rejects closing an empty financial period but accepts one with a p
   }
 });
 
+test("the API persists a previous selector snapshot for safe customization recovery", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    estado.config.periodCustomizationPrevious =
+      structuredClone(estado.config.selectorGlobal);
+
+    const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+
+    assert.equal(respuesta.status, 200);
+    const guardado = await respuesta.json();
+    assert.deepEqual(
+      guardado.state.config.periodCustomizationPrevious,
+      estado.config.selectorGlobal
+    );
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("the API rejects closing a period that overlaps an already proposed closed period", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const mesId = "period_2026-12-01_2026-12-31";
+    const diaId = "period_2026-12-20_2026-12-20";
+    estado.periodosFinancieros.push(
+      {
+        id: mesId,
+        opcion: "1m",
+        etiqueta: "Diciembre 2026",
+        inicio: "2026-12-01",
+        fin: "2026-12-31",
+        estado: "cerrado",
+        cerradoEn: "2027-01-01T00:00:00.000Z"
+      },
+      {
+        id: diaId,
+        opcion: "1d",
+        etiqueta: "20 de diciembre",
+        inicio: "2026-12-20",
+        fin: "2026-12-20",
+        estado: "cerrado",
+        cerradoEn: "2027-01-02T00:00:00.000Z"
+      }
+    );
+    estado.cobros.push(
+      {
+        id: "cobro_mes",
+        fecha: "2026-12-10",
+        monto: 10000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: mesId
+      },
+      {
+        id: "cobro_dia",
+        fecha: "2026-12-20",
+        monto: 25000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: diaId
+      }
+    );
+
+    const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+
+    assert.equal(respuesta.status, 409);
+    assert.match((await respuesta.json()).error, /se cruza con otro período cerrado/);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("financial periods retain explicitly assigned movements and protect closed records", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
   try {

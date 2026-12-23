@@ -9,12 +9,15 @@ function periodoNavegacion(rango, configuracion, mostrarHoyBoton = false) {
 }
 
 function controlCierrePeriodo(modelo) {
+  const notaBloqueo = modelo.periodOverlap
+    ? `Se cruza con un período cerrado (${formatearRangoEtiqueta(modelo.periodOverlap.inicio, modelo.periodOverlap.fin)}).`
+    : "Sin ingresos ni gastos: registra al menos uno para cerrar.";
   return modelo.periodClosed
     ? `<div class="period-close-status" role="status">Período cerrado · ${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)} · <a href="/historial">Ver historial</a></div>`
-    : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period${modelo.periodCanClose ? "" : " disabled"}>
+    : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period${modelo.periodCanClose && !modelo.periodOverlap ? "" : " disabled"}>
         <span class="period-close-main">Cerrar período seleccionado</span>
         <span class="period-close-range">${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)}</span>
-        ${modelo.periodCanClose ? "" : '<span class="period-close-disabled-note">Sin ingresos ni gastos: registra al menos uno para cerrar.</span>'}
+        ${modelo.periodCanClose && !modelo.periodOverlap ? "" : `<span class="period-close-disabled-note">${notaBloqueo}</span>`}
       </button>`;
 }
 

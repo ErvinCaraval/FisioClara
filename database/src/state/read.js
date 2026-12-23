@@ -27,6 +27,7 @@ export async function leerEstadoInstantanea(cliente) {
   const [
     metaResultado,
     ajustesResultado,
+    personalizacionAnteriorResultado,
     periodicidadResultado,
     selectorPeriodosResultado,
     periodicidadPeriodosResultado,
@@ -55,6 +56,7 @@ export async function leerEstadoInstantanea(cliente) {
   ] = await cliente.query(`
     SELECT revision, updated_at, demo_data_version, state_schema_version FROM app_state_meta WHERE id = 1;
     SELECT * FROM application_settings WHERE id = 1;
+    SELECT * FROM period_customization_snapshots WHERE id = 1;
     SELECT * FROM periodicidades ORDER BY module_key;
     SELECT * FROM selector_period_configurations ORDER BY period_option;
     SELECT * FROM periodicidad_period_configurations ORDER BY module_key, period_option;
@@ -143,10 +145,50 @@ export async function leerEstadoInstantanea(cliente) {
   if (esAjustePeriodoPredeterminado(selectorAjusteActivo)) {
     delete ajustesSelectorPorPeriodo[selectorOpcion];
   }
+  const snapshotPersonalizacionAnterior = personalizacionAnteriorResultado.rows[0];
+  let selectorAnteriorPersonalizacion = null;
+  if (snapshotPersonalizacionAnterior) {
+    const opcionAnterior = snapshotPersonalizacionAnterior.period_option;
+    const ajustesAnteriores = { ...ajustesSelectorPorPeriodo };
+    if (snapshotPersonalizacionAnterior.has_period_option_adjustment) {
+      ajustesAnteriores[opcionAnterior] = {
+        modoPeriodo: snapshotPersonalizacionAnterior.period_mode,
+        intervalo: Number(snapshotPersonalizacionAnterior.period_interval),
+        fechaAncla: snapshotPersonalizacionAnterior.period_anchor_date
+          ? isoFecha(snapshotPersonalizacionAnterior.period_anchor_date)
+          : null,
+        customStart: snapshotPersonalizacionAnterior.period_custom_start
+          ? isoFecha(snapshotPersonalizacionAnterior.period_custom_start)
+          : null,
+        customEnd: snapshotPersonalizacionAnterior.period_custom_end
+          ? isoFecha(snapshotPersonalizacionAnterior.period_custom_end)
+          : null
+      };
+    } else {
+      delete ajustesAnteriores[opcionAnterior];
+    }
+    selectorAnteriorPersonalizacion = {
+      opcion: opcionAnterior,
+      fechaReferencia: isoFecha(snapshotPersonalizacionAnterior.selector_fecha_referencia),
+      modoPeriodo: snapshotPersonalizacionAnterior.period_mode,
+      intervalo: Number(snapshotPersonalizacionAnterior.period_interval),
+      ...(snapshotPersonalizacionAnterior.period_anchor_date
+        ? { fechaAncla: isoFecha(snapshotPersonalizacionAnterior.period_anchor_date) }
+        : {}),
+      ...(snapshotPersonalizacionAnterior.period_custom_start
+        ? { customStart: isoFecha(snapshotPersonalizacionAnterior.period_custom_start) }
+        : {}),
+      ...(snapshotPersonalizacionAnterior.period_custom_end
+        ? { customEnd: isoFecha(snapshotPersonalizacionAnterior.period_custom_end) }
+        : {}),
+      ajustesPorPeriodo: ajustesAnteriores
+    };
+  }
   const configuracion = {
     tipoEmpresa: ajustes?.tipo_empresa || "PN",
     recordatorios: [],
     periodCustomizationLock: ajustes?.period_customization_lock || null,
+    periodCustomizationPrevious: selectorAnteriorPersonalizacion,
     selectorGlobal: {
       opcion: selectorOpcion,
       fechaReferencia: ajustes?.selector_fecha_referencia

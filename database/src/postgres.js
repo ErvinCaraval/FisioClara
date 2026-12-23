@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
-import { periodoTieneIngresosOGastos } from "../../shared/financial-periods.js";
+import {
+  buscarPeriodoCerradoSuperpuesto,
+  periodoTieneIngresosOGastos
+} from "../../shared/financial-periods.js";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
 import { construirLimpioEstado } from "./state/defaults.js";
@@ -175,13 +178,44 @@ function verificarCierresPeriodosInmutables(
   }
 }
 
-async function verificarNuevosCierresPeriodosNoVacios(cliente, estado) {
+async function verificarNuevosCierresPeriodosNoVacios(
+  cliente,
+  estado,
+  periodosEliminables = new Set()
+) {
   const periodosExistentes = await cliente.query(
-    "SELECT id, estado FROM periodos_financieros"
+    `SELECT id, estado, fecha_inicio::text AS inicio, fecha_fin::text AS fin
+     FROM periodos_financieros`
   );
   const estadoPorPeriodo = new Map(
     periodosExistentes.rows.map((periodo) => [periodo.id, periodo.estado])
   );
+  const periodosCerrados = new Map(
+    periodosExistentes.rows
+      .filter((periodo) => periodo.estado === "cerrado" && !periodosEliminables.has(periodo.id))
+      .map((periodo) => [periodo.id, periodo])
+  );
+  for (const periodo of estado.periodosFinancieros || []) {
+    if (periodo.estado === "cerrado") periodosCerrados.set(periodo.id, periodo);
+  }
+  for (const periodo of estado.periodosFinancieros || []) {
+    if (
+      periodo.estado !== "cerrado" ||
+      estadoPorPeriodo.get(periodo.id) === "cerrado"
+    ) continue;
+    const periodoSuperpuesto = buscarPeriodoCerradoSuperpuesto(
+      [...periodosCerrados.values()],
+      periodo
+    );
+    if (periodoSuperpuesto) {
+      const error = new Error(
+        `No se puede cerrar este período porque se cruza con otro período cerrado (${periodoSuperpuesto.inicio} a ${periodoSuperpuesto.fin}).`
+      );
+      error.statusCode = 409;
+      error.code = "OVERLAPPING_FINANCIAL_PERIOD";
+      throw error;
+    }
+  }
   for (const periodo of estado.periodosFinancieros || []) {
     if (
       periodo.estado === "cerrado" &&
@@ -736,7 +770,11 @@ export async function crearBaseDatos(baseDatosUrl, {
         conflicto.currentRevision = actualRevision;
         throw conflicto;
       }
-      await verificarNuevosCierresPeriodosNoVacios(cliente, estado);
+      await verificarNuevosCierresPeriodosNoVacios(
+        cliente,
+        estado,
+        new Set(periodosEliminables)
+      );
       if (protegerPeriodosCerrados) {
         const estadoAnterior = await leerEstadoInstantanea(cliente);
         verificarCierresPeriodosInmutables(
@@ -753,6 +791,17 @@ export async function crearBaseDatos(baseDatosUrl, {
       return { revision: siguienteRevision, updatedAt: actualizadoEn.toISOString(), state: instantanea.state };
     } catch (error) {
       await cliente.query("ROLLBACK");
+      if (
+        error.code === "23P01" &&
+        error.constraint === "ex_periodos_financieros_no_overlap_closed"
+      ) {
+        const conflicto = new Error(
+          "No se puede cerrar este período porque sus fechas se cruzan con otro período ya cerrado."
+        );
+        conflicto.statusCode = 409;
+        conflicto.code = "OVERLAPPING_FINANCIAL_PERIOD";
+        throw conflicto;
+      }
       throw error;
     } finally {
       cliente.release();

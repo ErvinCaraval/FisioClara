@@ -61,7 +61,8 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
   const selector = configuracion.selectorGlobal || {};
   await cliente.query(
     `INSERT INTO application_settings
-       (id, tipo_empresa, selector_opcion, selector_fecha_referencia, period_customization_lock)
+       (id, tipo_empresa, selector_opcion, selector_fecha_referencia,
+        period_customization_lock)
        VALUES (1, $1, $2, $3, $4)
      ON CONFLICT (id) DO UPDATE SET
        tipo_empresa = EXCLUDED.tipo_empresa,
@@ -75,6 +76,29 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
       configuracion.periodCustomizationLock || null
     ]
   );
+  await cliente.query("DELETE FROM period_customization_snapshots WHERE id = 1");
+  const selectorAnterior = configuracion.periodCustomizationPrevious;
+  if (selectorAnterior) {
+    const ajusteAnterior = selectorAnterior.ajustesPorPeriodo?.[selectorAnterior.opcion];
+    const configuracionAnterior = ajusteAnterior || selectorAnterior;
+    await cliente.query(
+      `INSERT INTO period_customization_snapshots
+         (id, period_option, selector_fecha_referencia, period_mode, period_interval,
+          period_anchor_date, period_custom_start, period_custom_end,
+          has_period_option_adjustment)
+       VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        selectorAnterior.opcion,
+        selectorAnterior.fechaReferencia || estado.meta?.hoyISO || obtenerHoyISO(),
+        configuracionAnterior.modoPeriodo || "calendario",
+        configuracionAnterior.intervalo || 1,
+        configuracionAnterior.fechaAncla || null,
+        configuracionAnterior.customStart || null,
+        configuracionAnterior.customEnd || null,
+        Boolean(ajusteAnterior)
+      ]
+    );
+  }
   for (const [opcion, ajuste] of Object.entries(ajustesPeriodoPersistibles(selector))) {
     await cliente.query(
       `INSERT INTO selector_period_configurations

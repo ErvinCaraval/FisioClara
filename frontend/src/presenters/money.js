@@ -6,6 +6,7 @@ import { obtenerGastoFrecuencia, obtenerGastoTipo } from "../domain/expense-disp
 import { obtenerMontoRecibidoForCita } from "../domain/payments.js";
 import { mismosAjustesPorPeriodo } from "../core/period-config.js";
 import {
+  buscarPeriodoCerradoSuperpuesto,
   crearContextoPeriodo,
   movimientoPerteneceAlPeriodo,
   periodoTieneIngresosOGastos
@@ -467,6 +468,10 @@ function crearProyeccionesModelo(estado, {
     },
     periodContext: contextoPeriodo,
     periodClosed: periodosCerrados.some((periodo) => periodo.id === contextoPeriodo.id),
+    periodOverlap: buscarPeriodoCerradoSuperpuesto(
+      estado.periodosFinancieros,
+      contextoPeriodo
+    ),
     periodCanClose: periodoTieneIngresosOGastos(estado, contextoPeriodo),
     showTodayButton: estado.meta.hoyISO < rango.start || estado.meta.hoyISO > rango.end,
     periodOptions: PERIODO_OPCIONES,

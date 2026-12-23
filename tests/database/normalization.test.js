@@ -1021,7 +1021,7 @@ test("standalone schema.sql boots the final schema without rerunning migrations"
       dropSchemaOnClose: true
     });
     const instantanea = await baseDatos.readState();
-    assert.equal(instantanea.state.meta.schemaVersion, 13);
+    assert.equal(instantanea.state.meta.schemaVersion, 14);
     assert.equal(instantanea.state.pacientes.length, 0);
     assert.equal(instantanea.state.servicios.length, 1);
     assert.equal(instantanea.state.apartados.length, 1);
@@ -1133,7 +1133,8 @@ test("period options use one catalog and all period fields reference it", async 
       "fk_periodicidad_period_configurations_opcion_periodo",
       "fk_periodicidades_opcion_periodo",
       "fk_periodos_financieros_opcion_periodo",
-      "fk_selector_period_configurations_opcion_periodo"
+      "fk_selector_period_configurations_opcion_periodo",
+      "period_customization_snapshots_period_option_fkey"
     ]);
 
     await assert.rejects(
@@ -1157,6 +1158,62 @@ test("period options use one catalog and all period fields reference it", async 
   }
 });
 
+test("closed financial periods cannot overlap and customization recovery persists", async () => {
+  const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
+  try {
+    const periodoAnterior = await baseDatos.readState();
+    const estadoConRespaldo = structuredClone(periodoAnterior.state);
+    estadoConRespaldo.config.periodCustomizationPrevious =
+      structuredClone(estadoConRespaldo.config.selectorGlobal);
+    const guardado = await baseDatos.writeState(estadoConRespaldo, {
+      expectedRevision: periodoAnterior.revision
+    });
+    assert.deepEqual(
+      guardado.state.config.periodCustomizationPrevious,
+      estadoConRespaldo.config.selectorGlobal
+    );
+
+    await grupoConexiones.query(
+      `INSERT INTO periodos_financieros
+         (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado)
+       VALUES ('period_month', '1m', 'Diciembre', '2026-12-01', '2026-12-31', 'abierto')`
+    );
+    await grupoConexiones.query(
+      `INSERT INTO cobros
+         (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
+       VALUES ('payment_month', 1, 'period_month', '2026-12-10', 10000, 'Efectivo', 'Cliente', '')`
+    );
+    await grupoConexiones.query(
+      `UPDATE periodos_financieros
+       SET estado = 'cerrado', cerrado_en = NOW()
+       WHERE id = 'period_month'`
+    );
+    await grupoConexiones.query(
+      `INSERT INTO periodos_financieros
+         (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado)
+       VALUES ('period_day', '1d', '20 diciembre', '2026-12-20', '2026-12-20', 'abierto')`
+    );
+    await grupoConexiones.query(
+      `INSERT INTO cobros
+         (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
+       VALUES ('payment_day', 2, 'period_day', '2026-12-20', 25000, 'Efectivo', 'Cliente', '')`
+    );
+    await assert.rejects(
+      grupoConexiones.query(
+        `UPDATE periodos_financieros
+         SET estado = 'cerrado', cerrado_en = NOW()
+         WHERE id = 'period_day'`
+      ),
+      (error) =>
+        error.code === "23P01" &&
+        error.constraint === "ex_periodos_financieros_no_overlap_closed"
+    );
+  } finally {
+    await grupoConexiones.end();
+    await baseDatos.close();
+  }
+});
+
 test("new relational schemas default to the current application state version", async () => {
   const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
   try {
@@ -1166,7 +1223,7 @@ test("new relational schemas default to the current application state version", 
          AND table_name = 'app_state_meta'
          AND column_name = 'state_schema_version'`
     );
-    assert.equal(columna.rows[0].column_default, "13");
+    assert.equal(columna.rows[0].column_default, "14");
 
     await grupoConexiones.query(
       "UPDATE app_state_meta SET state_schema_version = 6 WHERE id = 1"

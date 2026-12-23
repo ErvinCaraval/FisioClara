@@ -41,7 +41,9 @@ export const migrationVersions = [
   "20270109_normalize_payment_relations",
   "20270110_normalize_expense_formula_storage",
   "20270111_require_income_or_expense_for_period_closure",
-  "20270112_add_onboarding_progress"
+  "20270112_add_onboarding_progress",
+  "20270113_prevent_overlapping_closed_periods",
+  "20270114_persist_period_customization_restore"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,

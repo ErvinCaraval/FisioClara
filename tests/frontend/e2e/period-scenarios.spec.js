@@ -137,6 +137,48 @@ prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo dí
   expect(metricas.totalGastos).toBe(0);
 });
 
+prueba("cambiar Desde ajusta Hasta al ciclo y permite restaurar una personalización vacía", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "hoy");
+  const { state: inicial } = await leerRemotoEstado(solicitud);
+  const inicio = inicial.meta.hoyISO;
+  const rangoEsperado = resolverPeriodoRango({
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: inicio
+  }, inicio);
+  const fin = rangoEsperado.end;
+
+  await pagina.locator('[data-hoy-per="1m"]').click();
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
+  await pagina.locator("[data-period-mode]").selectOption("rango");
+  await pagina.locator("[data-period-start]").fill(inicio);
+  await expect(pagina.locator("[data-period-end]")).toHaveValue(fin);
+  await pagina.locator("[data-period-apply]").click();
+
+  await expect(pagina.locator("[data-period-restore]")).toBeVisible();
+  await expect(pagina.locator(".hero-label")).toContainText(
+    formatearRangoEtiqueta(inicio, fin)
+  );
+  let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.selectorGlobal.customStart === inicio &&
+    remoto.config.selectorGlobal.customEnd === fin
+  );
+  expect(estado.config.periodCustomizationPrevious.modoPeriodo).toBe("calendario");
+
+  await pagina.locator("[data-period-restore]").click();
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.periodCustomizationLock === null &&
+    remoto.config.periodCustomizationPrevious === null &&
+    remoto.config.selectorGlobal.modoPeriodo === "calendario"
+  );
+  expect(estado.config.selectorGlobal.customStart ?? null).toBeNull();
+  expect(estado.config.selectorGlobal.customEnd ?? null).toBeNull();
+});
+
 prueba("caso intermedio: un ciclo anclado de seis meses incluye el pago y excluye el día siguiente", async ({
   page: pagina,
   request: solicitud
