@@ -1214,6 +1214,62 @@ test("closed financial periods cannot overlap and customization recovery persist
   }
 });
 
+test("period customization saves update only period settings and keep the rest of state intact", async () => {
+  const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
+  try {
+    const inicial = await baseDatos.readState();
+    const siguienteEstado = structuredClone(inicial.state);
+    const opcion = siguienteEstado.config.selectorGlobal.opcion;
+    const hoy = siguienteEstado.meta.hoyISO;
+    const configuracionAnterior = structuredClone(siguienteEstado.config.selectorGlobal);
+    siguienteEstado.config.selectorGlobal = {
+      ...siguienteEstado.config.selectorGlobal,
+      modoPeriodo: "rango",
+      intervalo: 1,
+      fechaAncla: hoy,
+      fechaReferencia: hoy,
+      customStart: hoy,
+      customEnd: hoy,
+      ajustesPorPeriodo: {
+        ...(siguienteEstado.config.selectorGlobal.ajustesPorPeriodo || {}),
+        [opcion]: {
+          modoPeriodo: "rango",
+          intervalo: 1,
+          fechaAncla: hoy,
+          customStart: hoy,
+          customEnd: hoy
+        }
+      }
+    };
+    siguienteEstado.config.periodCustomizationLock = `period_${hoy}_${hoy}`;
+    siguienteEstado.config.periodCustomizationPrevious = configuracionAnterior;
+
+    const guardado = await baseDatos.writeState(siguienteEstado, {
+      expectedRevision: inicial.revision,
+      protectClosedPeriods: true
+    });
+
+    assert.equal(guardado.periodConfigurationOnly, true);
+    assert.equal(guardado.revision, inicial.revision + 1);
+    assert.equal(guardado.state.config.periodCustomizationLock, `period_${hoy}_${hoy}`);
+    assert.equal(guardado.state.config.selectorGlobal.modoPeriodo, "rango");
+    assert.ok(guardado.state.config.periodCustomizationPrevious);
+
+    const persistido = await baseDatos.readState();
+    assert.equal(persistido.revision, guardado.revision);
+    assert.equal(persistido.state.config.selectorGlobal.customStart, hoy);
+    assert.equal(persistido.state.config.selectorGlobal.customEnd, hoy);
+    assert.deepEqual(persistido.state.categoriasGastos, inicial.state.categoriasGastos);
+    assert.deepEqual(persistido.state.servicios, inicial.state.servicios);
+    assert.deepEqual(persistido.state.citas, inicial.state.citas);
+    assert.deepEqual(persistido.state.cobros, inicial.state.cobros);
+    assert.deepEqual(persistido.state.otrosGastos, inicial.state.otrosGastos);
+  } finally {
+    await grupoConexiones.end();
+    await baseDatos.close();
+  }
+});
+
 test("new relational schemas default to the current application state version", async () => {
   const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
   try {

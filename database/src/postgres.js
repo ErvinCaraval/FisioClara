@@ -10,7 +10,10 @@ import { ejecutarMigrations } from "./migrations.js";
 import { construirLimpioEstado } from "./state/defaults.js";
 import { isoFecha } from "./state/mapping.js";
 import { leerEstadoInstantanea } from "./state/read.js";
-import { escribirEstadoInternal } from "./state/write.js";
+import {
+  escribirEstadoInternal,
+  escribirPersonalizacionPeriodoInternal
+} from "./state/write.js";
 
 function normalizarValorInmutable(valor) {
   if (valor === null || valor === undefined) return undefined;
@@ -29,6 +32,41 @@ function sonValoresInmutablesIguales(anterior, siguiente) {
   return isDeepStrictEqual(
     normalizarValorInmutable(anterior),
     normalizarValorInmutable(siguiente)
+  );
+}
+
+function cambioSoloPersonalizacionPeriodo(estadoAnterior, estadoSiguiente) {
+  const anteriorConfig = estadoAnterior.config || {};
+  const siguienteConfig = estadoSiguiente.config || {};
+  if (sonValoresInmutablesIguales(
+    [
+      anteriorConfig.selectorGlobal,
+      anteriorConfig.periodCustomizationLock,
+      anteriorConfig.periodCustomizationPrevious
+    ],
+    [
+      siguienteConfig.selectorGlobal,
+      siguienteConfig.periodCustomizationLock,
+      siguienteConfig.periodCustomizationPrevious
+    ]
+  )) {
+    return false;
+  }
+
+  function quitarPersonalizacionPeriodo(estado) {
+    const { config = {}, ...resto } = estado;
+    const {
+      selectorGlobal,
+      periodCustomizationLock,
+      periodCustomizationPrevious,
+      ...otraConfiguracion
+    } = config;
+    return { ...resto, config: otraConfiguracion };
+  }
+
+  return sonValoresInmutablesIguales(
+    quitarPersonalizacionPeriodo(estadoAnterior),
+    quitarPersonalizacionPeriodo(estadoSiguiente)
   );
 }
 
@@ -775,15 +813,43 @@ export async function crearBaseDatos(baseDatosUrl, {
         estado,
         new Set(periodosEliminables)
       );
+      let instantaneaAnterior = null;
       if (protegerPeriodosCerrados) {
-        const estadoAnterior = await leerEstadoInstantanea(cliente);
+        instantaneaAnterior = await leerEstadoInstantanea(cliente);
         verificarCierresPeriodosInmutables(
-          estadoAnterior.state,
+          instantaneaAnterior.state,
           estado,
           new Set(periodosEliminables)
         );
       }
       const siguienteRevision = actualRevision + 1;
+      if (
+        instantaneaAnterior &&
+        cambioSoloPersonalizacionPeriodo(instantaneaAnterior.state, estado)
+      ) {
+        const estadoActualizado = {
+          ...instantaneaAnterior.state,
+          config: {
+            ...instantaneaAnterior.state.config,
+            selectorGlobal: estado.config.selectorGlobal,
+            periodCustomizationLock: estado.config.periodCustomizationLock || null,
+            periodCustomizationPrevious: estado.config.periodCustomizationPrevious || null
+          }
+        };
+        const actualizadoEn = await escribirPersonalizacionPeriodoInternal(
+          cliente,
+          estadoActualizado,
+          siguienteRevision
+        );
+        if (verifyEstado) verifyEstado(estadoActualizado);
+        await cliente.query("COMMIT");
+        return {
+          revision: siguienteRevision,
+          updatedAt: actualizadoEn.toISOString(),
+          state: estadoActualizado,
+          periodConfigurationOnly: true
+        };
+      }
       const actualizadoEn = await escribirEstadoInternal(cliente, estado, siguienteRevision);
       const instantanea = await leerEstadoInstantanea(cliente);
       if (verifyEstado) verifyEstado(instantanea.state);

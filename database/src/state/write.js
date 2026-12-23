@@ -25,38 +25,7 @@ function ajustesPeriodoPersistibles(periodo) {
   };
 }
 
-/**
- * Reemplaza de forma transaccional el estado relacional completo del tenant activo.
- * @param {import("pg").PoolClient} cliente Conexión PostgreSQL dentro de una transacción activa.
- * @param {Object} estado Estado validado de la aplicación.
- * @param {number} revision Nueva revisión optimista a registrar en `app_state_meta`.
- * @returns {Promise<Date>} Marca de tiempo de actualización persistida.
- * @throws {Error} Si falla alguna restricción relacional o de integridad.
- * @sideeffect Reemplaza el estado de dominio, actualizando los períodos existentes de forma incremental.
- */
-export async function escribirEstadoInternal(cliente, estado, revision) {
-  const eliminarTables = [
-    "asignaciones_cobro", "cita_servicios", "paciente_servicios", "serie_cita_dias",
-    "configuraciones_apartado", "deducciones_apartado",
-    "entregas_apartado", "gastos_recurrentes_ocurrencias", "otros_gastos",
-    "gastos_recurrentes", "cobros", "citas",
-    "series_citas", "pacientes", "servicios", "categorias_gastos", "fuentes_ingresos", "apartados",
-    "auditoria", "periodicidad_period_configurations", "selector_period_configurations",
-    "periodicidades"
-  ];
-  for (const tabla of eliminarTables) await cliente.query(`DELETE FROM ${tabla}`);
-  const periodosFinancieros = estado.periodosFinancieros || [];
-  const idsPeriodos = periodosFinancieros.map((periodo) => periodo.id);
-  if (idsPeriodos.length) {
-    await cliente.query(
-      "DELETE FROM periodos_financieros WHERE NOT (id = ANY($1::text[]))",
-      [idsPeriodos]
-    );
-  } else {
-    await cliente.query("DELETE FROM periodos_financieros");
-  }
-
-  const actualizadoEn = new Date();
+async function escribirPersonalizacionPeriodo(cliente, estado) {
   const configuracion = estado.config || {};
   const selector = configuracion.selectorGlobal || {};
   await cliente.query(
@@ -99,6 +68,7 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
       ]
     );
   }
+  await cliente.query("DELETE FROM selector_period_configurations");
   for (const [opcion, ajuste] of Object.entries(ajustesPeriodoPersistibles(selector))) {
     await cliente.query(
       `INSERT INTO selector_period_configurations
@@ -110,6 +80,53 @@ export async function escribirEstadoInternal(cliente, estado, revision) {
       ]
     );
   }
+}
+
+export async function escribirPersonalizacionPeriodoInternal(cliente, estado, revision) {
+  const actualizadoEn = new Date();
+  await escribirPersonalizacionPeriodo(cliente, estado);
+  await cliente.query(
+    `UPDATE app_state_meta
+     SET revision = $1, updated_at = $2
+     WHERE id = 1`,
+    [revision, actualizadoEn]
+  );
+  return actualizadoEn;
+}
+
+/**
+ * Reemplaza de forma transaccional el estado relacional completo del tenant activo.
+ * @param {import("pg").PoolClient} cliente Conexión PostgreSQL dentro de una transacción activa.
+ * @param {Object} estado Estado validado de la aplicación.
+ * @param {number} revision Nueva revisión optimista a registrar en `app_state_meta`.
+ * @returns {Promise<Date>} Marca de tiempo de actualización persistida.
+ * @throws {Error} Si falla alguna restricción relacional o de integridad.
+ * @sideeffect Reemplaza el estado de dominio, actualizando los períodos existentes de forma incremental.
+ */
+export async function escribirEstadoInternal(cliente, estado, revision) {
+  const eliminarTables = [
+    "asignaciones_cobro", "cita_servicios", "paciente_servicios", "serie_cita_dias",
+    "configuraciones_apartado", "deducciones_apartado",
+    "entregas_apartado", "gastos_recurrentes_ocurrencias", "otros_gastos",
+    "gastos_recurrentes", "cobros", "citas",
+    "series_citas", "pacientes", "servicios", "categorias_gastos", "fuentes_ingresos", "apartados",
+    "auditoria", "periodicidad_period_configurations", "periodicidades"
+  ];
+  for (const tabla of eliminarTables) await cliente.query(`DELETE FROM ${tabla}`);
+  const periodosFinancieros = estado.periodosFinancieros || [];
+  const idsPeriodos = periodosFinancieros.map((periodo) => periodo.id);
+  if (idsPeriodos.length) {
+    await cliente.query(
+      "DELETE FROM periodos_financieros WHERE NOT (id = ANY($1::text[]))",
+      [idsPeriodos]
+    );
+  } else {
+    await cliente.query("DELETE FROM periodos_financieros");
+  }
+
+  const configuracion = estado.config || {};
+  const actualizadoEn = new Date();
+  await escribirPersonalizacionPeriodo(cliente, estado);
   for (const [clave, periodicidad] of Object.entries(configuracion.periodicidades || {})) {
     await cliente.query(
       `INSERT INTO periodicidades

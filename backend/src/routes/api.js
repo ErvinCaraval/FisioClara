@@ -143,13 +143,15 @@ export async function manejarApiSolicitud({
       candidatoEstado,
       candidatoEstado.periodosFinancieros
     );
-    await dbUsuario.writeState(candidatoEstado, {
+    const guardado = await dbUsuario.writeState(candidatoEstado, {
       expectedRevision: esperadoRevision,
       protectClosedPeriods: true
     });
-    const resultado = procesarGastosUsuario
-      ? await procesarGastosUsuario()
-      : await dbUsuario.readState();
+    const resultado = guardado.periodConfigurationOnly
+      ? guardado
+      : procesarGastosUsuario
+        ? await procesarGastosUsuario()
+        : guardado;
     enviarJson(res, 200, {
       revision: resultado.revision,
       updatedAt: resultado.updatedAt,

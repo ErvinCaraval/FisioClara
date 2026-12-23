@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { PAGO_METHODS } from "../../frontend/src/config/constants.js";
 import { crearAgendaControlador } from "../../frontend/src/controllers/agenda.js";
 import { crearHistorialControlador } from "../../frontend/src/controllers/history.js";
+import { crearResumenControlador } from "../../frontend/src/controllers/summary.js";
 import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/templates.js";
 import { crearAgendaModelo } from "../../frontend/src/presenters/agenda.js";
 import { crearMoneyModelo } from "../../frontend/src/presenters/money.js";
@@ -14,7 +15,10 @@ import {
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
 } from "../../frontend/src/core/financial-periods.js";
-import { normalizarEstado } from "../../frontend/src/core/migrations.js";
+import {
+  construirLimpioEstado as construirEstadoFrontend,
+  normalizarEstado
+} from "../../frontend/src/core/migrations.js";
 import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
 import { representarMoneyVista } from "../../frontend/src/views/money.js";
 import { representarResumenVista } from "../../frontend/src/views/summary.js";
@@ -1286,6 +1290,56 @@ test("summary fallback renders zero counters instead of undefined values", () =>
   assert.match(html, /0 cobros en el período/);
   assert.match(html, /0 \/ 0/);
   assert.doesNotMatch(html, /undefined/);
+});
+
+test("summary period controls render before the backend metrics request completes", async () => {
+  let resolverMetricas;
+  const metricasPendientes = new Promise((resolve) => {
+    resolverMetricas = resolve;
+  });
+  const estado = construirEstadoFrontend("2026-12-05");
+  estado.config.selectorGlobal = {
+    ...estado.config.selectorGlobal,
+    opcion: "1m",
+    modoPeriodo: "rango",
+    fechaReferencia: "2026-12-10",
+    customStart: "2026-12-10",
+    customEnd: "2027-01-10"
+  };
+  const container = {
+    ownerDocument: { createElement: () => ({ innerHTML: "", querySelector: () => null }) },
+    innerHTML: "",
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  const controlador = crearResumenControlador({
+    store: {
+      fetchMetrics: () => metricasPendientes,
+      saveState() {}
+    },
+    onRender() {}
+  });
+
+  controlador.render(container, estado);
+
+  assert.match(container.innerHTML, /data-period-customize/);
+  assert.match(container.innerHTML, /Actualizando cifras del período/);
+  assert.match(container.innerHTML, /10 dic 2026 al 10 ene 2027/);
+  assert.match(container.innerHTML, /hero-amount num">—/);
+
+  resolverMetricas({
+    ingresos: 100000,
+    totalGastos: 0,
+    gananciaAntesDiezmo: 100000,
+    diezmoMonto: 0,
+    saldoDisponible: 100000,
+    pendienteCobro: 0,
+    citasPendientesCobro: [],
+    cobrosCount: 1,
+    citasCount: 0,
+    citasRealizadasCount: 0
+  });
+  await new Promise((resolve) => setImmediate(resolve));
 });
 
 test("income view does not duplicate navigation to the Agenda section", () => {

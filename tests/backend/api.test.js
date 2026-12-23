@@ -60,6 +60,56 @@ test("authenticated API requests resolve the database from the verified session 
   assert.deepEqual(JSON.parse(res.body), instantanea);
 });
 
+test("period-only state saves return immediately without running recurring-expense processing", async () => {
+  const state = construirEstadoFrontend("2026-12-05");
+  const instantanea = {
+    revision: 2,
+    updatedAt: "2026-12-05T12:00:00.000Z",
+    state,
+    periodConfigurationOnly: true
+  };
+  let procesadorInvocado = false;
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+  const body = JSON.stringify({ state, expectedRevision: 1 });
+
+  await manejarApiSolicitud({
+    req: {
+      method: "PUT",
+      headers: {},
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(body);
+      }
+    },
+    res,
+    url: new URL("https://app.example/api/state"),
+    db: {
+      writeState: async () => instantanea
+    },
+    config: { authRequired: false, accessKey: "", maxBodyBytes: 1024 * 1024 },
+    auth: { handleRequest: async () => false },
+    procesarGastosRecurrentes: async () => {
+      procesadorInvocado = true;
+      throw new Error("No debe procesar gastos para un cambio exclusivo del período.");
+    }
+  });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(procesadorInvocado, false);
+  assert.deepEqual(JSON.parse(res.body), {
+    revision: instantanea.revision,
+    updatedAt: instantanea.updatedAt,
+    state
+  });
+});
+
 test("expense formula preview and financial projections use the authenticated backend", async () => {
   const tenantIds = [];
   const exactHistory = [

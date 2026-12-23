@@ -110,6 +110,7 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
       ? formatearRangoEtiqueta(rango.start, rango.end)
       : PERIODO_CONTEXTO_LABELS[seleccionadoOpcion.id] || seleccionadoOpcion.label,
     metrics: metricas,
+    metricsLoading: false,
     todayAppointments: hoyCitas,
     todayOutsidePeriod: !hoyEnPeriodo,
     formatCOP: formatearCOP

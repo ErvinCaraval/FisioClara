@@ -34,14 +34,41 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
     }
   }
 
-  async function representar(container, estado, esActualRepresentar = () => true) {
+  function actualizarMetricas(container, modelo) {
+    const documento = container.ownerDocument || document;
+    const actualizado = documento.createElement("div");
+    actualizado.innerHTML = representarResumenVista(modelo);
+    const regiones = [
+      [".hero-label", "innerHTML"],
+      [".hero-amount", "textContent"],
+      [".hero-sub", "textContent"],
+      [".hero-breakdown-rows", "innerHTML"],
+      [".summary-stats", "innerHTML"],
+      ["[data-summary-metrics-status]", "innerHTML"]
+    ];
+    for (const [selector, propiedad] of regiones) {
+      const destino = container.querySelector(selector);
+      const origen = actualizado.querySelector(selector);
+      if (destino && origen) destino[propiedad] = origen[propiedad];
+    }
+    const tarjetaGanancia = container.querySelector(".hero-card");
+    const tarjetaActualizada = actualizado.querySelector(".hero-card");
+    if (tarjetaGanancia && tarjetaActualizada) {
+      tarjetaGanancia.setAttribute(
+        "aria-label",
+        tarjetaActualizada.getAttribute("aria-label")
+      );
+    }
+  }
+
+  function representar(container, estado, esActualRepresentar = () => true) {
     const configuracion = estado.config.selectorGlobal;
     const referencia = configuracion.fechaReferencia || estado.meta.hoyISO;
     const rango = resolverPeriodoRango(configuracion, referencia);
-    const servidorMetricas = await cargarMetricas(rango.start, rango.end, configuracion.opcion);
-    if (!esActualRepresentar()) return;
-    const modelo = crearResumenModelo(estado, servidorMetricas);
-    modelo.metricsUnavailable = !servidorMetricas;
+    const puedeCargarMetricas = typeof almacen.fetchMetrics === "function";
+    const modelo = crearResumenModelo(estado);
+    modelo.metricsLoading = puedeCargarMetricas;
+    modelo.metricsUnavailable = !puedeCargarMetricas;
     container.innerHTML = representarResumenVista(modelo);
     vincularCarousels(container);
 
@@ -133,6 +160,15 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
     vincularTecladoActivation(container, "[data-summary-open-cita]", (el) => {
       modals?.openCitaModal(el.getAttribute("data-summary-open-cita"), estado.meta.hoyISO);
     });
+
+    if (puedeCargarMetricas) {
+      void cargarMetricas(rango.start, rango.end, configuracion.opcion).then((servidorMetricas) => {
+        if (!esActualRepresentar()) return;
+        const modeloActualizado = crearResumenModelo(estado, servidorMetricas);
+        modeloActualizado.metricsUnavailable = !servidorMetricas;
+        actualizarMetricas(container, modeloActualizado);
+      });
+    }
   }
 
   return { render: representar };

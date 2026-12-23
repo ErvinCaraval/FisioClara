@@ -15,6 +15,7 @@ export function representarResumenVista({
   showTodayButton: mostrarHoyBoton = false,
   selectedOption: seleccionadoOpcion,
   metrics: metricas,
+  metricsLoading: metricasLoading = false,
   metricsUnavailable: metricasUnavailable = false,
   contextLabel: etiquetaContexto = seleccionadoOpcion.label,
   periodCustomizationLockMessage: mensajeBloqueoPersonalizacion = "",
@@ -26,22 +27,25 @@ export function representarResumenVista({
   formatCOP: formatearCOP
 }) {
   const contextoEtiqueta = etiquetaContexto;
-  const provisionalDiezmo = Number(metricas.diezmoProvisional) || 0;
+  const provisionalDiezmo = metricasLoading ? 0 : Number(metricas.diezmoProvisional) || 0;
   const tieneProvisionalDiezmo = provisionalDiezmo > 0;
-  const saldoEstimado = metricas.saldoEstimado ?? metricas.saldoDisponible;
+  const saldoEstimado = metricasLoading ? "—" : metricas.saldoEstimado ?? metricas.saldoDisponible;
   const provisionalIntervalo = metricas.diezmoProvisionalInicio && metricas.diezmoProvisionalFin
     ? `${formatearFechaCorto(metricas.diezmoProvisionalInicio)}–${formatearFechaCorto(metricas.diezmoProvisionalFin)}`
     : "";
   const provisionalBase = metricas.diezmoTipo === "porcentaje" && Number.isFinite(metricas.diezmoProvisionalBaseMonto)
     ? `${metricas.diezmoPorcentaje}% de ${formatearCOP(metricas.diezmoProvisionalBaseMonto)}`
     : "monto fijo configurado";
-  const diezmoEtiqueta = !metricas.diezmoReglaConfigurada
+  const diezmoEtiqueta = metricasLoading
+    ? "Diezmo"
+    : !metricas.diezmoReglaConfigurada
     ? "Diezmo (sin regla configurada)"
     : metricas.diezmoTipo === "porcentaje"
       ? `Diezmo (${metricas.diezmoPorcentaje}% de ${formatearCOP(metricas.diezmoBaseMonto)})`
       : "Diezmo (monto fijo)";
 
   return representarPlantilla("summary", {
+    metricsLoading: metricasLoading,
     metricsUnavailable: metricasUnavailable,
     periodOptions: periodoOpciones.map((opcion) => ({ ...opcion, active: configuracion.opcion === opcion.id })),
     periodNavigation: representarNavegacionPeriodo(
@@ -60,23 +64,25 @@ export function representarResumenVista({
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,
     heroTitle: tieneProvisionalDiezmo ? "Ganancia estimada después del diezmo" : "Ganancia neta",
-    saldoDisponible: formatearCOP(saldoEstimado),
-    heroDescription: tieneProvisionalDiezmo
+    saldoDisponible: metricasLoading ? "—" : formatearCOP(saldoEstimado),
+    heroDescription: metricasLoading
+      ? "Actualizando cifras del período…"
+      : tieneProvisionalDiezmo
       ? `El diezmo provisional de ${formatearCOP(provisionalDiezmo)} aplica ${provisionalBase} al intervalo ${metricas.diezmoFrecuencia || "configurado"}${provisionalIntervalo ? ` (${provisionalIntervalo})` : ""}; se confirmará al cierre.`
       : metricas.diezmoReglaConfigurada
       ? `Se descuentan los gastos registrados en el período con frecuencia ${seleccionadoOpcion.label}. El diezmo (${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "monto fijo"}) se calcula sobre la ganancia resultante.`
       : `Se descuentan los gastos registrados en el período con frecuencia ${seleccionadoOpcion.label}. No hay una regla de diezmo configurada.`,
     breakdownRows: [
-      { label: `1. Ingresos de ${contextoEtiqueta}`, value: formatearCOP(metricas.ingresos), strong: true },
-      { label: `2. − Gastos del período (${seleccionadoOpcion.label})`, value: `− ${formatearCOP(metricas.totalGastos)}` },
-      { label: "3. = Ganancia antes del diezmo", value: formatearCOP(metricas.gananciaAntesDiezmo), strong: true },
-      { label: `4. − ${tieneProvisionalDiezmo ? "Diezmo definitivo (intervalos cerrados)" : diezmoEtiqueta}`, value: `− ${formatearCOP(metricas.diezmoMonto)}` },
+      { label: `1. Ingresos de ${contextoEtiqueta}`, value: metricasLoading ? "—" : formatearCOP(metricas.ingresos), strong: true },
+      { label: `2. − Gastos del período (${seleccionadoOpcion.label})`, value: metricasLoading ? "—" : `− ${formatearCOP(metricas.totalGastos)}` },
+      { label: "3. = Ganancia antes del diezmo", value: metricasLoading ? "—" : formatearCOP(metricas.gananciaAntesDiezmo), strong: true },
+      { label: `4. − ${tieneProvisionalDiezmo ? "Diezmo definitivo (intervalos cerrados)" : diezmoEtiqueta}`, value: metricasLoading ? "—" : `− ${formatearCOP(metricas.diezmoMonto)}` },
       ...(tieneProvisionalDiezmo
         ? [{ label: `5. − Diezmo provisional (estimado, aún no definitivo) · ${provisionalBase}${provisionalIntervalo ? ` · ${provisionalIntervalo}` : ""}`, value: `− ${formatearCOP(provisionalDiezmo)}` }]
         : []),
       {
         label: `${tieneProvisionalDiezmo ? "6. = Ganancia estimada" : "5. = Ganancia neta"} después del diezmo`,
-        value: formatearCOP(saldoEstimado),
+        value: metricasLoading ? "—" : formatearCOP(saldoEstimado),
         strong: true,
         total: true
       }
@@ -86,29 +92,29 @@ export function representarResumenVista({
         icon: "↗",
         tone: "summary-stat-income",
         label: "Ingresos recibidos",
-        value: formatearCOP(metricas.ingresos),
-        detail: `${metricas.cobrosCount} ${metricas.cobrosCount === 1 ? "cobro" : "cobros"} en el período`
+        value: metricasLoading ? "—" : formatearCOP(metricas.ingresos),
+        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.cobrosCount} ${metricas.cobrosCount === 1 ? "cobro" : "cobros"} en el período`
       },
       {
         icon: "−",
         tone: "summary-stat-expense",
         label: `Gastos (${seleccionadoOpcion.label})`,
-        value: formatearCOP(metricas.totalGastos),
-        detail: `Categorías con frecuencia ${seleccionadoOpcion.label}`
+        value: metricasLoading ? "—" : formatearCOP(metricas.totalGastos),
+        detail: metricasLoading ? "Actualizando cifras…" : `Categorías con frecuencia ${seleccionadoOpcion.label}`
       },
       {
         icon: "✓",
         tone: "summary-stat-appointments",
         label: "Citas realizadas",
-        value: `${metricas.citasRealizadasCount} / ${metricas.citasCount}`,
-        detail: "Atendidas de las citas del período"
+        value: metricasLoading ? "—" : `${metricas.citasRealizadasCount} / ${metricas.citasCount}`,
+        detail: metricasLoading ? "Actualizando cifras…" : "Atendidas de las citas del período"
       },
       {
         icon: "$",
         tone: "summary-stat-pending",
         label: "Pendiente por cobrar",
-        value: formatearCOP(metricas.pendienteCobro),
-        detail: `${metricas.citasPendientesCobro.length} citas con saldo pendiente`
+        value: metricasLoading ? "—" : formatearCOP(metricas.pendienteCobro),
+        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.citasPendientesCobro.length} citas con saldo pendiente`
       }
     ],
     hasTodayAppointments: hoyCitas.length > 0,
