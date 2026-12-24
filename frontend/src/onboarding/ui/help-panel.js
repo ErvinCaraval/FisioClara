@@ -20,6 +20,18 @@ function crearFaq(pregunta, respuesta) {
   return details;
 }
 
+function crearGrupoFaq(titulo, preguntas, abierto = false) {
+  const details = document.createElement("details");
+  details.className = "onboarding-tour-group onboarding-faq-group";
+  details.open = abierto;
+  const summary = document.createElement("summary");
+  const name = crearElemento("strong", "", titulo);
+  const count = crearElemento("span", "onboarding-tour-group-count", `${preguntas.length} temas`);
+  summary.append(name, count);
+  details.append(summary, ...preguntas);
+  return details;
+}
+
 export function crearHelpPanel({
   root,
   role,
@@ -62,11 +74,38 @@ export function crearHelpPanel({
   const progressBar = crearElemento("span", "onboarding-progress-bar");
   progressTrack.append(progressBar);
   const checklistList = crearElemento("div", "onboarding-checklist");
+  checklistList.id = "onboardingChecklist";
+  checklistList.classList.add("is-collapsed");
+  const checklistHint = crearElemento(
+    "p",
+    "onboarding-checklist-intro",
+    "Te mostramos el siguiente paso. Puedes desplegar la guía completa cuando quieras."
+  );
+  checklistHint.hidden = !checklistEnabled;
+  const checklistToggle = crearElemento(
+    "button",
+    "onboarding-checklist-toggle",
+    `Ver los ${CHECKLIST.length} pasos`
+  );
+  checklistToggle.type = "button";
+  checklistToggle.hidden = !checklistEnabled;
+  checklistToggle.setAttribute("aria-controls", checklistList.id);
+  checklistToggle.setAttribute("aria-expanded", "false");
+  checklistToggle.addEventListener("click", () => {
+    const expanded = checklistList.classList.toggle("is-expanded");
+    checklistList.classList.toggle("is-collapsed", !expanded);
+    checklistToggle.setAttribute("aria-expanded", String(expanded));
+    checklistToggle.textContent = expanded
+      ? "Ocultar pasos adicionales"
+      : `Ver los ${CHECKLIST.length} pasos`;
+  });
   checklistSection.append(
     checklistTitle,
     checklistIntro,
     progressLabel,
     progressTrack,
+    checklistHint,
+    checklistToggle,
     checklistList
   );
 
@@ -78,39 +117,54 @@ export function crearHelpPanel({
   const faqTitle = crearElemento("h3", "", "Preguntas frecuentes");
   faqSection.append(
     faqTitle,
-    crearFaq(
-      "¿En qué orden conviene empezar?",
-      "Primero define el período; después crea servicios, personas y citas; registra ingresos y gastos; configura diezmo y apartados; al final analiza, cierra y consulta el período en Historial."
-    ),
-    crearFaq(
-      "¿Cómo personalizo un período?",
-      "En Resumen, elige la frecuencia y pulsa «Personalizar período». El ciclo desde una fecha propone hoy como inicio, pero puedes cambiarlo. En rango exacto, las fechas se ajustan según la frecuencia: al cambiar Desde se actualiza Hasta y al cambiar Hasta se actualiza Desde; ambos límites se incluyen. «Volver al período anterior» siempre está junto a «Personalizar período», pero solo se activa si la personalización fue accidental y el período sigue vacío y abierto; el aviso debajo explica cuándo permanece inactivo. Si quieres conservar el rango, registra un ingreso o gasto y cierra ese mismo período; el cierre es definitivo."
-    ),
-    crearFaq(
-      "¿Cómo se programa una cita repetida?",
-      "En una cita nueva activa «Repetir esta cita», define frecuencia, días y fin por cantidad o fecha. Revisa la vista previa y decide a cuáles sesiones aplicar el estado y, si ya cobraste, el pago."
-    ),
-    crearFaq("¿Cómo se calcula la ganancia?", "Se restan gastos y diezmo de los ingresos del período seleccionado."),
-    crearFaq("¿Qué diferencia hay entre ingreso manual y cobro de cita?", "El ingreso manual no pertenece a una cita; el cobro de cita se vincula a una atención."),
-    crearFaq("¿Qué es una fuente de ingreso?", "Una etiqueta que ayuda a clasificar de dónde llegó el dinero."),
-    crearFaq(
-      "¿Cómo organizo y registro los gastos?",
-      "Crea primero las categorías y define su frecuencia y tipo. Después puedes programar un gasto recurrente o registrar uno pagado o pendiente; la calculadora ayuda a obtener el monto, pero no registra el gasto hasta confirmar."
-    ),
-    crearFaq("¿Qué significa gasto pendiente?", "Es una obligación futura que no cambia el total real hasta pagarse."),
-    crearFaq(
-      "¿Qué diferencia hay entre una regla de apartado y un aporte?",
-      "La regla calcula cuánto separar; el aporte registra el dinero que realmente guardaste o entregaste. Un aporte no se cuenta como gasto adicional."
-    ),
-    crearFaq(
-      "¿Qué pasa al cerrar un período?",
-      "El cierre archiva ingresos, gastos y aportes fechados en el rango y los bloquea para edición. Las citas ya existentes se conservan en Agenda e historial; puedes actualizar su estado o nota, pero no moverlas dentro de un período cerrado ni crear citas nuevas en él. Revisa las fechas del rango antes de confirmar: el cierre financiero no se puede deshacer."
-    ),
-    crearFaq("¿Qué contiene el historial?", "Resultados acumulados, movimientos, exportaciones y períodos cerrados. Puedes descargar PDF o Excel; eliminar un período o todo el historial requiere confirmación y no se puede deshacer."),
-    crearFaq(
-      "¿Qué pasa al restaurar o restablecer datos?",
-      "Restaurar un JSON reemplaza los datos guardados en este dispositivo. Restablecer los elimina. Exporta un respaldo antes y no uses ninguna de estas acciones como práctica."
-    )
+    crearGrupoFaq("Empezar y períodos", [
+      crearFaq(
+        "¿En qué orden conviene empezar?",
+        "Primero define el período; después crea servicios, personas y citas; registra ingresos y gastos; configura diezmo y apartados; al final analiza, cierra y consulta el período en Historial."
+      ),
+      crearFaq(
+        "¿Cómo personalizo un período?",
+        "En Resumen, elige la frecuencia y pulsa «Personalizar período». «Ciclo desde una fecha elegida» propone hoy como inicio, pero puedes cambiarlo. «Rango exacto» incluye ambas fechas y ajusta la otra según la frecuencia. Cada frecuencia conserva su propio ajuste. «Volver al período anterior» solo permite deshacer una personalización mientras el rango siga vacío y abierto; el aviso debajo explica cuándo está inactivo."
+      ),
+      crearFaq(
+        "¿A qué período se asigna un ingreso o gasto?",
+        "El rango marcado «Período seleccionado» es el destino. Los formularios muestran «Período de registro» y sus fechas; la fecha del movimiento debe estar dentro de ese rango. Puedes avanzar al ciclo siguiente y registrar allí sin cerrar el anterior: los movimientos quedan separados por período."
+      )
+    ], true),
+    crearGrupoFaq("Agenda e ingresos", [
+      crearFaq(
+        "¿Cómo se programa una cita repetida?",
+        "En una cita nueva activa «Repetir esta cita», define frecuencia, días y fin por cantidad o fecha. Revisa la vista previa y decide a cuáles sesiones aplicar el estado y, si ya cobraste, el pago."
+      ),
+      crearFaq("¿Qué diferencia hay entre ingreso manual y cobro de cita?", "El ingreso manual no pertenece a una cita; el cobro de cita se vincula a una atención."),
+      crearFaq("¿Qué es una fuente de ingreso?", "Una etiqueta que ayuda a clasificar de dónde llegó el dinero.")
+    ]),
+    crearGrupoFaq("Gastos y apartados", [
+      crearFaq(
+        "¿Cómo organizo y registro los gastos?",
+        "Crea primero las categorías y define su frecuencia y tipo. Después puedes programar un gasto recurrente o registrar uno pagado o pendiente; la calculadora ayuda a obtener el monto, pero no registra el gasto hasta confirmar."
+      ),
+      crearFaq("¿Qué significa gasto pendiente?", "Es una obligación futura que no cambia el total real hasta pagarse."),
+      crearFaq(
+        "¿Cómo se calcula la ganancia y el diezmo?",
+        "Se restan los gastos de la frecuencia mostrada a los ingresos; el porcentaje configurado se calcula sobre esa ganancia. La regla estándar es 10% y se administra en Dinero → Apartados. En el período vigente el diezmo aparece como estimación provisional y se confirma al cierre. En un ciclo futuro que aún no está vigente puede mostrarse en $0 provisionalmente; revisa el cálculo cuando ese ciclo comience."
+      ),
+      crearFaq(
+        "¿Qué diferencia hay entre una regla de apartado y un aporte?",
+        "La regla calcula cuánto separar; el aporte registra el dinero que realmente guardaste o entregaste. Un aporte no se cuenta como gasto adicional."
+      )
+    ]),
+    crearGrupoFaq("Cierre, historial y respaldos", [
+      crearFaq(
+        "¿Qué pasa al cerrar un período?",
+        "Solo se habilita cuando el rango terminó, tiene al menos un ingreso o gasto y no se cruza con otro período cerrado. El cierre archiva ingresos, gastos y aportes fechados en el rango y los bloquea para edición. Las citas ya existentes se conservan en Agenda e historial; puedes actualizar su estado o nota, pero no moverlas dentro de un período cerrado ni crear citas nuevas en él. Revisa las fechas antes de confirmar: el cierre financiero no se puede deshacer."
+      ),
+      crearFaq("¿Qué contiene el historial?", "Resultados acumulados, movimientos, exportaciones y períodos cerrados. Puedes descargar PDF o Excel; eliminar un período o todo el historial requiere confirmación y no se puede deshacer."),
+      crearFaq(
+        "¿Qué pasa al restaurar o restablecer datos?",
+        "Restaurar un JSON reemplaza los datos guardados. «Restablecer datos» borra todos los datos, incluidas personas, citas, cobros, gastos, categorías y servicios personalizados; también restaura los catálogos iniciales y la regla estándar de diezmo. No se puede deshacer: exporta un respaldo antes y no uses ninguna de estas acciones como práctica."
+      )
+    ])
   );
 
   content.append(checklistSection, toursSection, faqSection);

@@ -50,13 +50,42 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await pagina.locator("#btnHeaderHelp").click();
   await expect(pagina.locator(".onboarding-help-panel")).toBeVisible();
   await expect(pagina.locator(".onboarding-help-panel")).toContainText("Primeros pasos");
-  await expect(pagina.locator(".onboarding-faq")).toHaveCount(12);
+  await expect(pagina.locator(".onboarding-faq")).toHaveCount(13);
+  const faqGroups = pagina.locator(".onboarding-faq-group");
+  await expect(faqGroups).toHaveCount(4);
+  const periodFaq = faqGroups.nth(0).locator(".onboarding-faq")
+    .filter({ hasText: "¿A qué período se asigna un ingreso o gasto?" });
+  await periodFaq.locator("summary").click();
+  const titheGroup = faqGroups.nth(2);
+  await titheGroup.locator("summary").first().click();
+  await titheGroup.locator(".onboarding-faq")
+    .filter({ hasText: "¿Cómo se calcula la ganancia y el diezmo?" })
+    .locator("summary").click();
+  const closedPeriodGroup = faqGroups.nth(3);
+  await closedPeriodGroup.locator("summary").first().click();
+  await closedPeriodGroup.locator(".onboarding-faq")
+    .filter({ hasText: "¿Qué pasa al cerrar un período?" })
+    .locator("summary").click();
+  await expect(pagina.locator(".onboarding-help-panel"))
+    .toContainText("¿A qué período se asigna un ingreso o gasto?");
+  await expect(pagina.locator(".onboarding-help-panel"))
+    .toContainText("los movimientos quedan separados por período");
+  await expect(pagina.locator(".onboarding-help-panel"))
+    .toContainText("En un ciclo futuro que aún no está vigente puede mostrarse en $0 provisionalmente");
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("¿Qué pasa al cerrar un período?");
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("Las citas ya existentes se conservan en Agenda e historial");
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(1);
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
+  await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(1);
+  const checklistToggle = pagina.getByRole("button", { name: "Ver los 10 pasos" });
+  await expect(checklistToggle).toHaveAttribute("aria-expanded", "false");
+  await checklistToggle.click();
+  await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(10);
+  await expect(checklistToggle).toHaveText("Ocultar pasos adicionales");
+  await checklistToggle.click();
+  await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(1);
   const checklistLabels = await pagina.locator(".onboarding-checklist-item strong").allTextContents();
   expect(checklistLabels).toEqual([
     "Resumen · Período personalizado",

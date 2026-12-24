@@ -119,6 +119,7 @@ export function crearOnboardingProgressStore({
   api = apiPredeterminada,
   userId,
   role,
+  remoteSyncEnabled = true,
   nowProvider = () => Date.now()
 } = {}) {
   const clave = `${CLAVE_BASE}:${userId}:${role}`;
@@ -200,12 +201,17 @@ export function crearOnboardingProgressStore({
 
   function guardarYSincronizar() {
     guardar();
+    if (!remoteSyncEnabled) return Promise.resolve();
     queue = queue.then(persistir, persistir);
     return queue;
   }
 
   async function cargar() {
     if (loaded) return progreso;
+    if (!remoteSyncEnabled) {
+      loaded = true;
+      return progreso;
+    }
     try {
       const remoto = await api.obtenerRemotoOnboardingProgreso();
       if (remoto.progress) {
@@ -323,6 +329,7 @@ export function crearOnboardingProgressStore({
   async function reiniciarTodo() {
     progreso = crearProgresoVacio(userId, role);
     guardar();
+    if (!remoteSyncEnabled) return;
     queue = queue.then(async () => {
       try {
         await api.eliminarRemotoOnboardingProgreso();
