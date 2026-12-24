@@ -2,9 +2,13 @@ name: database schema
 
 on:
   pull_request:
+    branches:
+      - master
+      - development
   push:
     branches:
       - master
+      - development
 
 jobs:
   verify-schema:

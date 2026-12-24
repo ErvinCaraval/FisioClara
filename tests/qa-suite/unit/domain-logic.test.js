@@ -41,7 +41,7 @@ import { obtenerGastoFrecuencia, obtenerGastoTipo } from "../../../frontend/src/
 import { construirFinanceCSV } from "../../../frontend/src/domain/reports.js";
 import { construirHistorialXLSX } from "../../../frontend/src/domain/history-export.js";
 import {
-  eliminarCitasDePeriodosCerrados,
+  obtenerCitasEnPeriodosCerrados,
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
 } from "../../../shared/financial-periods.js";
@@ -265,7 +265,7 @@ test("libro XLSX genera archivo ZIP con dos hojas y movimientos escapados", () =
   assert.match(xmlText, /&lt;QA&gt;/);
 });
 
-test("períodos financieros priorizan referencias y preservan aportes al limpiar citas", () => {
+test("financial period lookup honors assigned movements without mutating appointment history", () => {
   const periodo = { id: "period_2026-01-01_2026-01-31", inicio: "2026-01-01", fin: "2026-01-31" };
   const estado = {
     cobros: [{ id: "pay", periodoId: periodo.id, fecha: "2025-12-01" }],
@@ -279,7 +279,11 @@ test("períodos financieros priorizan referencias y preservan aportes al limpiar
   };
   assert.equal(periodoTieneIngresosOGastos(estado, periodo), true);
   assert.equal(periodoTieneMovimientosFinancieros(estado, periodo), true);
-  assert.equal(eliminarCitasDePeriodosCerrados(estado, [{ ...periodo, estado: "cerrado" }]).join(","), "closed");
-  assert.equal(estado.citas[0].serieId, undefined);
-  assert.equal(estado.seriesCitas.length, 0);
+  assert.deepEqual(
+    obtenerCitasEnPeriodosCerrados(estado.citas, [{ ...periodo, estado: "cerrado" }])
+      .map(({ cita }) => cita.id),
+    ["closed"]
+  );
+  assert.equal(estado.citas[0].serieId, "s");
+  assert.equal(estado.seriesCitas.length, 1);
 });

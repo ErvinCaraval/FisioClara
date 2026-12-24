@@ -24,6 +24,12 @@ function pruebaServidorOpciones(overrides = {}) {
   };
 }
 
+function moverFechaISO(fecha, dias) {
+  const desplazada = new Date(`${fecha}T00:00:00Z`);
+  desplazada.setUTCDate(desplazada.getUTCDate() + dias);
+  return desplazada.toISOString().slice(0, 10);
+}
+
 test("authenticated API requests resolve the database from the verified session user", async () => {
   const instantanea = { revision: 3, state: { owner: "user-42" } };
   let userIdSeleccionado = null;
@@ -58,6 +64,56 @@ test("authenticated API requests resolve the database from the verified session 
   assert.equal(userIdSeleccionado, 42);
   assert.equal(res.statusCode, 200);
   assert.deepEqual(JSON.parse(res.body), instantanea);
+});
+
+test("period-only state saves return immediately without running recurring-expense processing", async () => {
+  const state = construirEstadoFrontend("2026-12-05");
+  const instantanea = {
+    revision: 2,
+    updatedAt: "2026-12-05T12:00:00.000Z",
+    state,
+    periodConfigurationOnly: true
+  };
+  let procesadorInvocado = false;
+  const res = {
+    writeHead(statusCode, headers) {
+      this.statusCode = statusCode;
+      this.headers = headers;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+  const body = JSON.stringify({ state, expectedRevision: 1 });
+
+  await manejarApiSolicitud({
+    req: {
+      method: "PUT",
+      headers: {},
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from(body);
+      }
+    },
+    res,
+    url: new URL("https://app.example/api/state"),
+    db: {
+      writeState: async () => instantanea
+    },
+    config: { authRequired: false, accessKey: "", maxBodyBytes: 1024 * 1024 },
+    auth: { handleRequest: async () => false },
+    procesarGastosRecurrentes: async () => {
+      procesadorInvocado = true;
+      throw new Error("No debe procesar gastos para un cambio exclusivo del período.");
+    }
+  });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(procesadorInvocado, false);
+  assert.deepEqual(JSON.parse(res.body), {
+    revision: instantanea.revision,
+    updatedAt: instantanea.updatedAt,
+    state
+  });
 });
 
 test("expense formula preview and financial projections use the authenticated backend", async () => {
@@ -223,7 +279,7 @@ test("expense formula preview and financial projections use the authenticated ba
   assert.deepEqual(tenantIds, [42, 42, 42, 42, 42, 42]);
 });
 
-test("closed-period API deletion persists only appointments still awaiting care", async () => {
+test("closed-period API deletion preserves appointments of every state", async () => {
   const estado = construirLimpioEstado("2026-12-01");
   const periodo = {
     id: "period_2026-10-01_2026-10-31",
@@ -322,11 +378,10 @@ test("closed-period API deletion persists only appointments still awaiting care"
 
   const resultado = JSON.parse(res.body);
   assert.equal(res.statusCode, 200);
-  assert.equal(resultado.deletedAppointmentCount, 1);
+  assert.equal(resultado.preservedAppointmentCount, 2);
   assert.equal(resultado.deletedExpenseCount, 1);
-  assert.deepEqual(resultado.deletedAppointmentIds, ["cit_pending"]);
-  assert.deepEqual(resultado.state.citas.map((cita) => cita.id), ["cit_completed"]);
-  assert.deepEqual(persistido.state.citas.map((cita) => cita.id), ["cit_completed"]);
+  assert.deepEqual(resultado.state.citas.map((cita) => cita.id), ["cit_pending", "cit_completed"]);
+  assert.deepEqual(persistido.state.citas.map((cita) => cita.id), ["cit_pending", "cit_completed"]);
   assert.deepEqual(resultado.state.otrosGastos, []);
   assert.deepEqual(resultado.state.gastosRecurrentes[0].ocurrencias, [
     { fecha: "2026-10-05", gastoId: null, omitida: true }
@@ -338,7 +393,7 @@ test("closed-period API deletion persists only appointments still awaiting care"
   assert.deepEqual(persistido.options.allowClosedPeriodDeletion, [periodo.id]);
 });
 
-test("state API closure removes all appointments in the closed period", async () => {
+test("state API rejects appointments in closed periods instead of silently deleting them", async () => {
   const estado = construirLimpioEstado("2026-12-01");
   const periodo = {
     id: "period_2026-10-01_2026-10-31",
@@ -381,34 +436,38 @@ test("state API closure removes all appointments in the closed period", async ()
     }
   };
 
-  await manejarApiSolicitud({
-    req: {
-      method: "PUT",
-      headers: {},
-      async *[Symbol.asyncIterator]() {
-        yield Buffer.from(JSON.stringify({ state: estado, expectedRevision: 1 }));
-      }
-    },
-    res,
-    url: new URL("https://app.example/api/state"),
-    db: {
-      writeState: async (siguienteEstado) => {
-        persistido = structuredClone(siguienteEstado);
-        return { revision: 2, state: siguienteEstado, updatedAt: "2026-12-01T00:00:00.000Z" };
+  await assert.rejects(
+    manejarApiSolicitud({
+      req: {
+        method: "PUT",
+        headers: {},
+        async *[Symbol.asyncIterator]() {
+          yield Buffer.from(JSON.stringify({ state: estado, expectedRevision: 1 }));
+        }
       },
-      readState: async () => ({
-        revision: 2,
-        state: persistido,
-        updatedAt: "2026-12-01T00:00:00.000Z"
-      })
-    },
-    config: { authRequired: false, maxBodyBytes: 16384 },
-    auth: { handleRequest: async () => false }
-  });
+      res,
+      url: new URL("https://app.example/api/state"),
+      db: {
+        writeState: async (siguienteEstado) => {
+          persistido = structuredClone(siguienteEstado);
+          return { revision: 2, state: siguienteEstado, updatedAt: "2026-12-01T00:00:00.000Z" };
+        },
+        readState: async () => ({
+          revision: 2,
+          state: persistido,
+          updatedAt: "2026-12-01T00:00:00.000Z"
+        })
+      },
+      config: { authRequired: false, maxBodyBytes: 16384 },
+      auth: { handleRequest: async () => false }
+    }),
+    (error) =>
+      error.statusCode === 409 &&
+      error.code === "APPOINTMENT_IN_CLOSED_PERIOD" &&
+      /no se puede guardar la cita/i.test(error.message)
+  );
 
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(persistido.citas.map((cita) => cita.id), ["cit_other_period"]);
-  assert.deepEqual(JSON.parse(res.body).state.citas.map((cita) => cita.id), ["cit_other_period"]);
+  assert.equal(persistido, null);
 });
 
 test("admin users endpoints enforce the administrator role and CSRF before changing access", async () => {
@@ -614,11 +673,20 @@ test("backend API persists state in PostgreSQL, validates business rules, and en
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
 
   try {
-    const saludRes = await fetch(`${aplicacion.url}/api/health`);
-    assert.equal(saludRes.status, 200);
-    const salud = await saludRes.json();
+    const shaAnterior = process.env.VERCEL_GIT_COMMIT_SHA;
+    process.env.VERCEL_GIT_COMMIT_SHA = "test-deployment-sha";
+    let salud;
+    try {
+      const saludRes = await fetch(`${aplicacion.url}/api/health`);
+      assert.equal(saludRes.status, 200);
+      salud = await saludRes.json();
+    } finally {
+      if (shaAnterior === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA;
+      else process.env.VERCEL_GIT_COMMIT_SHA = shaAnterior;
+    }
     assert.equal(salud.ok, true);
     assert.equal(salud.storage, "postgresql");
+    assert.equal(salud.deploymentSha, "test-deployment-sha");
 
     const inicialRes = await fetch(`${aplicacion.url}/api/state`);
     assert.equal(inicialRes.status, 200);
@@ -916,19 +984,21 @@ test("savings contributions retain their closed-period association and survive p
     const inicialRes = await fetch(`${aplicacion.url}/api/state`);
     const inicial = await inicialRes.json();
     const estado = structuredClone(inicial.state);
-    const periodId = "period_2027-03-03_2027-04-02";
+    const finPeriodo = inicial.state.meta.hoyISO;
+    const inicioPeriodo = moverFechaISO(finPeriodo, -30);
+    const periodId = `period_${inicioPeriodo}_${finPeriodo}`;
     estado.periodosFinancieros.push({
       id: periodId,
       opcion: "1m",
-      etiqueta: "Personalizado · 3 mar–2 abr 2027",
-      inicio: "2027-03-03",
-      fin: "2027-04-02",
+      etiqueta: "Período personalizado de prueba",
+      inicio: inicioPeriodo,
+      fin: finPeriodo,
       estado: "cerrado",
-      cerradoEn: "2027-04-03T00:00:00.000Z"
+      cerradoEn: new Date().toISOString()
     });
     estado.cobros.push({
       id: "cobro_periodo_ahorro",
-      fecha: "2027-03-15",
+      fecha: inicioPeriodo,
       monto: 25000,
       medio: "Efectivo",
       pagador: "Cliente",
@@ -944,15 +1014,15 @@ test("savings contributions retain their closed-period association and survive p
       base: "d",
       destino: "Cuenta de ahorro",
       frecuencia: "Mensual",
-      fechaInicio: "2027-03-03",
-      primeraAplicacion: "2027-03-03",
+      fechaInicio: inicioPeriodo,
+      primeraAplicacion: inicioPeriodo,
       fechaFin: null,
       estado: "activa",
       configuraciones: [],
       deducciones: [],
       entregas: [{
         id: "ent_ahorro",
-        fecha: "2027-04-02",
+        fecha: finPeriodo,
         monto: 27000,
         periodoId: periodId
       }]
@@ -1794,6 +1864,96 @@ test("the API rejects closing an empty financial period but accepts one with a p
   }
 });
 
+test("the API persists a previous selector snapshot for safe customization recovery", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    estado.config.periodCustomizationPrevious =
+      structuredClone(estado.config.selectorGlobal);
+
+    const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+
+    assert.equal(respuesta.status, 200);
+    const guardado = await respuesta.json();
+    assert.deepEqual(
+      guardado.state.config.periodCustomizationPrevious,
+      estado.config.selectorGlobal
+    );
+  } finally {
+    await aplicacion.close();
+  }
+});
+
+test("the API rejects closing a period that overlaps an already proposed closed period", async () => {
+  const aplicacion = await inicioServidor(pruebaServidorOpciones());
+  try {
+    const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
+    const estado = structuredClone(inicial.state);
+    const hoy = inicial.state.meta.hoyISO;
+    const inicioMes = `${hoy.slice(0, 7)}-01`;
+    const mesId = `period_${inicioMes}_${hoy}`;
+    const diaId = `period_${hoy}_${hoy}`;
+    estado.periodosFinancieros.push(
+      {
+        id: mesId,
+        opcion: "1m",
+        etiqueta: "Diciembre 2026",
+        inicio: inicioMes,
+        fin: hoy,
+        estado: "cerrado",
+        cerradoEn: new Date().toISOString()
+      },
+      {
+        id: diaId,
+        opcion: "1d",
+        etiqueta: "Hoy",
+        inicio: hoy,
+        fin: hoy,
+        estado: "cerrado",
+        cerradoEn: new Date().toISOString()
+      }
+    );
+    estado.cobros.push(
+      {
+        id: "cobro_mes",
+        fecha: inicioMes,
+        monto: 10000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: mesId
+      },
+      {
+        id: "cobro_dia",
+        fecha: hoy,
+        monto: 25000,
+        medio: "Efectivo",
+        pagador: "Cliente",
+        nota: "",
+        esDevolucion: false,
+        periodoId: diaId
+      }
+    );
+
+    const respuesta = await fetch(`${aplicacion.url}/api/state`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: estado, expectedRevision: inicial.revision })
+    });
+
+    assert.equal(respuesta.status, 409);
+    assert.match((await respuesta.json()).error, /se cruza con otro período cerrado/);
+  } finally {
+    await aplicacion.close();
+  }
+});
+
 test("financial periods retain explicitly assigned movements and protect closed records", async () => {
   const aplicacion = await inicioServidor(pruebaServidorOpciones());
   try {
@@ -1878,6 +2038,8 @@ test("closed periods can be deleted individually or in bulk without touching ope
   try {
     const inicial = await (await fetch(`${aplicacion.url}/api/state`)).json();
     const estado = structuredClone(inicial.state);
+    const hoy = inicial.state.meta.hoyISO;
+    const inicioMesActual = `${hoy.slice(0, 7)}-01`;
     const periodos = [
       {
         id: "period_2026-10-01_2026-10-31",
@@ -1896,10 +2058,10 @@ test("closed periods can be deleted individually or in bulk without touching ope
         cerradoEn: "2026-12-01T00:00:00.000Z"
       },
       {
-        id: "period_2026-12-01_2026-12-31",
+        id: `period_${inicioMesActual}_${hoy}`,
         etiqueta: "Diciembre 2026",
-        inicio: "2026-12-01",
-        fin: "2026-12-31",
+        inicio: inicioMesActual,
+        fin: hoy,
         estado: "abierto",
         cerradoEn: null
       }
@@ -1916,13 +2078,14 @@ test("closed periods can be deleted individually or in bulk without touching ope
       nota: "",
       activo: true
     });
-    estado.citas.push(
-      { id: "cit_oct_pending", pacienteId: "pac_period_delete", fecha: "2026-10-15", inicio: "09:00", valor: 50000, estado: "programada" },
-      { id: "cit_oct_confirmed", pacienteId: "pac_period_delete", fecha: "2026-10-16", inicio: "09:00", valor: 50000, estado: "confirmada" },
-      { id: "cit_oct_completed", pacienteId: "pac_period_delete", fecha: "2026-10-17", inicio: "09:00", valor: 50000, estado: "realizada" },
-      { id: "cit_nov_pending", pacienteId: "pac_period_delete", fecha: "2026-11-15", inicio: "09:00", valor: 50000, estado: "programada" },
-      { id: "cit_dec_pending", pacienteId: "pac_period_delete", fecha: "2026-12-15", inicio: "09:00", valor: 50000, estado: "programada" }
-    );
+    estado.citas.push({
+      id: "cit_dec_pending",
+      pacienteId: "pac_period_delete",
+      fecha: hoy,
+      inicio: "09:00",
+      valor: 50000,
+      estado: "programada"
+    });
     estado.categoriasGastos.push({
       id: "cat_eliminacion",
       nombre: "Prueba de eliminación",
@@ -2001,8 +2164,7 @@ test("closed periods can be deleted individually or in bulk without touching ope
     assert.equal(individualResultado.deletedPaymentCount, 1);
     assert.equal(individualResultado.deletedExpenseCount, 1);
     assert.equal(individualResultado.deletedTitheDeductionCount, 1);
-    assert.equal(individualResultado.deletedAppointmentCount, 0);
-    assert.deepEqual(individualResultado.deletedAppointmentIds, []);
+    assert.equal(individualResultado.preservedAppointmentCount, 0);
     assert.deepEqual(
       individualResultado.state.citas.map((cita) => cita.id).sort(),
       ["cit_dec_pending"]
@@ -2053,8 +2215,7 @@ test("closed periods can be deleted individually or in bulk without touching ope
     const todos = await eliminar([periodos[1].id], individualResultado.revision);
     assert.equal(todos.status, 200);
     const todosResultado = await todos.json();
-    assert.equal(todosResultado.deletedAppointmentCount, 0);
-    assert.deepEqual(todosResultado.deletedAppointmentIds, []);
+    assert.equal(todosResultado.preservedAppointmentCount, 0);
     assert.deepEqual(
       todosResultado.state.citas.map((cita) => cita.id).sort(),
       ["cit_dec_pending"]

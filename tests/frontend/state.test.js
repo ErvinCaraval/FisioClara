@@ -779,7 +779,7 @@ test("remote sync adopts expense type snapshots before saving a closed period ag
   assert.equal(almacen.getSyncInfo().status, "synced");
 });
 
-test("closed-period deletion persists the confirmed server state locally", async () => {
+test("closed-period deletion persists the server state while retaining appointments", async () => {
   let revision = 1;
   let remoto = null;
   let serializado = null;
@@ -807,14 +807,12 @@ test("closed-period deletion persists the confirmed server state locally", async
         );
         remoto.cobros = remoto.cobros.filter((pago) => !ids.includes(pago.periodoId));
         remoto.otrosGastos = remoto.otrosGastos.filter((gasto) => !ids.includes(gasto.periodoId));
-        remoto.citas = remoto.citas.filter((cita) => cita.id !== "cit-pending");
         revision += 1;
         return {
           revision,
           state: structuredClone(remoto),
           deletedPeriodIds: ids,
-          deletedAppointmentCount: 1,
-          deletedAppointmentIds: ["cit-pending"]
+          preservedAppointmentCount: 1
         };
       }
     }
@@ -853,11 +851,11 @@ test("closed-period deletion persists the confirmed server state locally", async
   const resultado = await almacen.deleteClosedPeriods([periodId]);
 
   assert.deepEqual(resultado.deletedPeriodIds, [periodId]);
-  assert.equal(resultado.deletedAppointmentCount, 1);
+  assert.equal(resultado.preservedAppointmentCount, 1);
   assert.deepEqual(almacen.getState().periodosFinancieros, []);
   assert.deepEqual(almacen.getState().cobros, []);
   assert.deepEqual(almacen.getState().otrosGastos, []);
-  assert.deepEqual(almacen.getState().citas, []);
+  assert.deepEqual(almacen.getState().citas.map((cita) => cita.id), ["cit-pending"]);
   assert.deepEqual(JSON.parse(serializado).periodosFinancieros, []);
   assert.equal(almacen.getSyncInfo().revision, revision);
 });

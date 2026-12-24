@@ -1,7 +1,9 @@
 <div class="summary-page">
-  {{#metricsUnavailable}}
-  <div class="callout callout-warn" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
-  {{/metricsUnavailable}}
+  <div class="summary-metrics-status" data-summary-metrics-status>
+    {{#metricsUnavailable}}
+    <div class="callout callout-warn" role="status">No se pudieron cargar las métricas del backend. Los valores financieros mostrados como $0 son provisionales y no representan resultados reales.</div>
+    {{/metricsUnavailable}}
+  </div>
   <div class="summary-period-navigation">
     {{{periodNavigation}}}
   </div>
@@ -20,8 +22,10 @@
         </div>
       </div>
     </div>
-    <div class="summary-period-customization">
-      {{{periodCustomization}}}
+    <div class="summary-period-actions">
+      <div class="summary-period-customization">
+        {{{periodCustomization}}}
+      </div>
     </div>
   </div>
 
@@ -29,7 +33,7 @@
     <div class="hero-overview">
       <span class="hero-label">{{heroTitle}} {{contextLabel}} <span class="hero-period">· {{selectedOptionLabel}}</span></span>
       <div class="hero-amount num">{{saldoDisponible}}</div>
-      <p class="hero-sub">{{heroDescription}}</p>
+      <p class="hero-sub" aria-live="polite">{{heroDescription}}</p>
     </div>
     <details class="hero-breakdown" aria-label="Cómo se calcula la ganancia">
       <summary class="hero-breakdown-toggle">

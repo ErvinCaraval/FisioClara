@@ -348,6 +348,22 @@
   gap: 8px;
 }
 
+.onboarding-checklist.is-collapsed .onboarding-checklist-item:not([aria-current="step"]) {
+  display: none;
+}
+
+.onboarding-checklist-toggle {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-low);
+  color: var(--primary-dark);
+  font-size: 12px;
+  font-weight: 750;
+  text-align: left;
+}
+
 .onboarding-tour-group {
   display: grid;
   gap: 10px;
@@ -469,6 +485,11 @@
 .onboarding-faq {
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.onboarding-faq-group .onboarding-faq:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .onboarding-faq summary {

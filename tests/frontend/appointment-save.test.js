@@ -100,6 +100,7 @@ async function guardarCitaRepetida({ state = crearSampleEstado(), values = {}, i
   const panel = crearPanelMock({ "#citRepetir": true, weekdays: [1], ...values });
   let nextId = 0;
   let guardado = false;
+  const toasts = [];
   await guardarCita({
     sheet: panel,
     state,
@@ -117,11 +118,11 @@ async function guardarCitaRepetida({ state = crearSampleEstado(), values = {}, i
         guardado = true;
       }
     },
-    toast: () => {},
+    toast: (mensaje) => toasts.push(mensaje),
     confirm: async () => true,
     onRender: () => {}
   });
-  return { state, panel, guardado };
+  return { state, panel, guardado, toasts };
 }
 
 test("saveAppointment schedules a new unpaid appointment with value and note", async () => {
@@ -157,6 +158,71 @@ test("saveAppointment schedules a new unpaid appointment with value and note", a
     onRender: () => {
       representado = true;
     }
+  });
+
+  test("saveAppointment rejects a date inside a closed financial period", async () => {
+    const estado = crearSampleEstado();
+    estado.periodosFinancieros.push({
+      id: "period_2026-12-01_2026-12-31",
+      etiqueta: "Diciembre 2026",
+      inicio: "2026-12-01",
+      fin: "2026-12-31",
+      estado: "cerrado"
+    });
+    const toasts = [];
+    let guardado = false;
+
+    await guardarCita({
+      sheet: crearPanelMock({ "#citFecha": "2026-12-15" }),
+      state: estado,
+      existing: null,
+      close: () => {},
+      getSelectedServiceIds: () => ["srv_masaje"],
+      isPaid: false,
+      selectedPaymentMethod: "Efectivo",
+      serviceSelectionTouched: false,
+      appointmentValueTouched: false,
+      store: {
+        genId: (prefix) => `${prefix}_closed`,
+        addAudit: () => {},
+        saveState: () => {
+          guardado = true;
+        }
+      },
+      toast: (mensaje) => toasts.push(mensaje),
+      confirm: async () => true,
+      onRender: () => {}
+    });
+
+    assert.equal(guardado, false);
+    assert.equal(estado.citas.length, 0);
+    assert.match(toasts[0], /período cerrado/);
+    assert.match(toasts[0], /No se guardaron cambios/);
+  });
+
+  test("saveAppointment rejects an entire recurring series if any occurrence is in a closed period", async () => {
+    const state = crearSampleEstado();
+    state.periodosFinancieros.push({
+      id: "period_2026-12-01_2026-12-31",
+      etiqueta: "Diciembre 2026",
+      inicio: "2026-12-01",
+      fin: "2026-12-31",
+      estado: "cerrado"
+    });
+
+    const { guardado, toasts } = await guardarCitaRepetida({
+      state,
+      values: {
+        "#citFecha": "2026-12-21",
+        "#citRecCount": "4"
+      }
+    });
+
+    assert.equal(guardado, false);
+    assert.equal(state.citas.length, 0);
+    assert.equal(state.seriesCitas.length, 0);
+    assert.equal(state.cobros.length, 0);
+    assert.match(toasts[0], /período cerrado/);
   });
 
   assert.equal(guardado, true);
@@ -373,6 +439,13 @@ test("repeated appointment blocks a conflict in a later recurrence period", asyn
 
 test("saveAppointment updates an existing appointment including note and status", async () => {
   const estado = crearSampleEstado();
+  estado.periodosFinancieros.push({
+    id: "period_2026-12-01_2026-12-31",
+    etiqueta: "Diciembre 2026",
+    inicio: "2026-12-01",
+    fin: "2026-12-31",
+    estado: "cerrado"
+  });
   estado.citas.push({
     id: "cit_existing",
     pacienteId: "pac_1",

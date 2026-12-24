@@ -1,8 +1,12 @@
 <div class="period-customize">
-  <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-customize aria-expanded="false" {{#locked}}disabled aria-disabled="true"{{/locked}}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path><path d="M13 4v6M7 14v6"></path></svg>
-    <span>Personalizar período</span>
-  </button>
+  <div class="period-customize-actions">
+    <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-customize aria-expanded="false" {{#locked}}disabled aria-disabled="true"{{/locked}}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path><path d="M13 4v6M7 14v6"></path></svg>
+      <span>Personalizar período</span>
+    </button>
+    <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-restore aria-describedby="periodRestoreStatus" {{^restoreAvailable}}disabled aria-disabled="true"{{/restoreAvailable}}>{{restoreLabel}}</button>
+  </div>
+  <p class="field-help period-customize-status" id="periodRestoreStatus" role="status">{{restoreStatusMessage}}</p>
   <dialog class="period-config-dialog" data-period-config-panel aria-modal="true" aria-labelledby="periodConfigTitle">
     <section class="period-config">
       <header class="period-config-header">
@@ -44,7 +48,7 @@
             <span class="field-label">Hasta (incluida)</span>
             <input type="date" class="input-box" data-period-end value="{{rangeEnd}}" />
           </label>
-          <p class="field-help">Se conserva la fecha que cambias y el otro límite se calcula según la duración de la frecuencia.</p>
+          <p class="field-help">Al cambiar una fecha, la otra se ajusta para conservar el ciclo de la frecuencia elegida.</p>
         </div>
       </div>
       <footer class="period-config-actions">

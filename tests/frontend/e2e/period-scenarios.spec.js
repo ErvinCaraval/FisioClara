@@ -20,6 +20,8 @@ prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gasto
   page: pagina,
   request: solicitud
 }) => {
+  await navegarA(pagina, "hoy");
+  await pagina.locator('[data-hoy-per="1d"]').click();
   await navegarA(pagina, "dinero");
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   const botonCierre = pagina.locator("[data-close-financial-period]");
@@ -78,6 +80,36 @@ prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gasto
   expect(respuestaConIngreso.status()).toBe(200);
 });
 
+prueba("no permite cerrar un período futuro desde la interfaz ni desde el API", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "dinero");
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  const botonCierre = pagina.locator("[data-close-financial-period]");
+  await expect(botonCierre).toBeDisabled();
+  await expect(botonCierre).toContainText("Podrás cerrarlo cuando finalice");
+
+  const inicial = await leerRemotoEstado(solicitud);
+  const manana = agregarDiasISO(inicial.state.meta.hoyISO, 1);
+  const estado = structuredClone(inicial.state);
+  estado.periodosFinancieros.push({
+    id: createFinancialPeriodId(manana, manana),
+    opcion: "1d",
+    etiqueta: "Período futuro E2E",
+    inicio: manana,
+    fin: manana,
+    estado: "cerrado",
+    cerradoEn: new Date().toISOString()
+  });
+  const respuesta = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+
+  expect(respuesta.status()).toBe(409);
+  expect((await respuesta.json()).error).toContain("antes de que termine");
+});
+
 async function marcarCitaYRegistrarCobro(pagina, solicitud, citaId, fecha, monto) {
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="citas"]').click();
@@ -99,6 +131,23 @@ function primerDiaTrimestre(fechaISO) {
   const mesInicial = Math.floor((mes - 1) / 3) * 3 + 1;
   return `${anio}-${String(mesInicial).padStart(2, "0")}-01`;
 }
+
+prueba("ciclo anclado propone hoy y permite cambiar la fecha de inicio", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "hoy");
+  const { state: inicial } = await leerRemotoEstado(solicitud);
+  const hoy = inicial.meta.hoyISO;
+  const fechaModificada = agregarDiasISO(hoy, -3);
+
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
+  await pagina.locator("[data-period-mode]").selectOption("anclado");
+  await expect(pagina.locator("[data-period-anchor]")).toHaveValue(hoy);
+  await pagina.locator("[data-period-anchor]").fill(fechaModificada);
+  await expect(pagina.locator("[data-period-anchor]")).toHaveValue(fechaModificada);
+  await pagina.locator("[data-period-cancel]").first().click();
+});
 
 prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo día", async ({
   page: pagina,
@@ -135,6 +184,78 @@ prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo dí
   const { metrics: metricas } = await respuesta.json();
   expect(metricas.ingresos).toBe(0);
   expect(metricas.totalGastos).toBe(0);
+});
+
+prueba("cambiar Desde y Hasta ajusta cada extremo al ciclo y permite restaurar", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "hoy");
+  const { state: inicial } = await leerRemotoEstado(solicitud);
+  const inicio = inicial.meta.hoyISO;
+  const rangoEsperado = resolverPeriodoRango({
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: inicio
+  }, inicio);
+  const fin = rangoEsperado.end;
+
+  await pagina.locator('[data-hoy-per="1m"]').click();
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
+  await pagina.locator("[data-period-mode]").selectOption("rango");
+  await pagina.locator("[data-period-start]").fill(inicio);
+  await expect(pagina.locator("[data-period-end]")).toHaveValue(fin);
+  const finSeleccionado = agregarDiasISO(fin, 5);
+  const referenciaSiguiente = agregarDiasISO(finSeleccionado, 1);
+  const rangoHasta = resolverPeriodoRango({
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: referenciaSiguiente
+  }, referenciaSiguiente);
+  const inicioAjustado = rangoHasta.prevStart;
+  await pagina.locator("[data-period-end]").fill(finSeleccionado);
+  await expect(pagina.locator("[data-period-start]")).toHaveValue(inicioAjustado);
+  await expect(pagina.locator("[data-period-end]")).toHaveValue(finSeleccionado);
+  await pagina.locator("[data-period-apply]").click();
+
+  await expect(pagina.locator("[data-period-restore]")).toBeVisible();
+  await expect(pagina.locator("[data-period-restore]"))
+    .toHaveClass(/period-customize-trigger/);
+  const ubicacionAcciones = await pagina.locator(".summary-period-customization").evaluate((customizacion) => {
+    const acciones = customizacion.querySelector(".period-customize-actions").getBoundingClientRect();
+    const personalizar = customizacion.querySelector("[data-period-customize]").getBoundingClientRect();
+    const restaurar = customizacion.querySelector("[data-period-restore]").getBoundingClientRect();
+    const mensaje = customizacion.querySelector(".period-customize-status").getBoundingClientRect();
+    return {
+      botonesEnLaMismaFila:
+        Math.abs(
+          (personalizar.top + personalizar.height / 2) -
+          (restaurar.top + restaurar.height / 2)
+        ) < 2,
+      mensajeDebajo: mensaje.top >= acciones.bottom
+    };
+  });
+  expect(ubicacionAcciones.botonesEnLaMismaFila).toBe(true);
+  expect(ubicacionAcciones.mensajeDebajo).toBe(true);
+  await expect(pagina.locator(".hero-label")).toContainText(
+    formatearRangoEtiqueta(inicioAjustado, finSeleccionado)
+  );
+  let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.selectorGlobal.customStart === inicioAjustado &&
+    remoto.config.selectorGlobal.customEnd === finSeleccionado
+  );
+  expect(estado.config.periodCustomizationPrevious.modoPeriodo).toBe("calendario");
+
+  await pagina.locator("[data-period-restore]").click();
+  estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.periodCustomizationLock === null &&
+    remoto.config.periodCustomizationPrevious === null &&
+    remoto.config.selectorGlobal.modoPeriodo === "calendario"
+  );
+  expect(estado.config.selectorGlobal.customStart ?? null).toBeNull();
+  expect(estado.config.selectorGlobal.customEnd ?? null).toBeNull();
 });
 
 prueba("caso intermedio: un ciclo anclado de seis meses incluye el pago y excluye el día siguiente", async ({
@@ -205,7 +326,7 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
 }) => {
   const { state: inicial } = await leerRemotoEstado(solicitud);
   const hoy = inicial.meta.hoyISO;
-  const rangoSemestral = resolverPeriodoRango({
+  const rangoSemestralCalendario = resolverPeriodoRango({
     opcion: "6m",
     modoPeriodo: "calendario"
   }, hoy);
@@ -213,15 +334,21 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
   await pagina.locator('[data-hoy-per="6m"]').click();
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await pagina.locator("[data-period-mode]").selectOption("rango");
-  await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestral.start);
-  await expect(pagina.locator("[data-period-end]")).toHaveValue(rangoSemestral.end);
+  await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestralCalendario.start);
+  await pagina.locator("[data-period-end]").fill(hoy);
   await pagina.locator("[data-period-apply]").click();
   await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
+  let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.selectorGlobal.modoPeriodo === "rango" &&
+    remoto.config.selectorGlobal.customEnd === hoy
+  );
+  const rangoSemestral = resolverPeriodoRango(estado.config.selectorGlobal, hoy);
+  expect(rangoSemestral.end).toBe(hoy);
 
   await crearPersona(pagina, "Caso complejo");
   await crearCita(pagina, { date: hoy, start: "09:00", value: 60000 });
-  let estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.citas.length === 1);
+  estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.citas.length === 1);
   const citaId = estado.citas[0].id;
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="citas"]').click();
@@ -276,10 +403,8 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
 
   await navegarA(pagina, "dinero");
   await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await expect(pagina.locator("[data-close-financial-period]")).toBeEnabled();
   await pagina.locator("[data-close-financial-period]").click();
-  if (rangoSemestral.end > hoy) {
-    await expect(pagina.locator("#modalBackdrop .callout-warn")).toContainText("rango termina el");
-  }
   await pagina.locator("#btnConfirmAccept").click();
   const idPeriodo = `period_${rangoSemestral.start}_${rangoSemestral.end}`;
   estado = await esperarForRemotoEstado(solicitud, (remoto) =>

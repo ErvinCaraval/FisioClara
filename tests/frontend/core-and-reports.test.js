@@ -10,7 +10,7 @@ import {
 } from "../../frontend/src/core/period-config.js";
 import {
   avanzarPeriodoCerradoSeleccionado,
-  eliminarCitasDePeriodosCerrados
+  buscarPeriodoCerradoSuperpuesto
 } from "../../frontend/src/core/financial-periods.js";
 import { construirFinanceCSV } from "../../frontend/src/domain/reports.js";
 
@@ -55,7 +55,7 @@ test("resolvePeriodRange computes calendar bounds for all periodicities", () => 
   assert.equal(quincena.nextEnd, "2026-01-31");
 });
 
-test("period close cleanup removes every appointment state only inside the closed range", () => {
+test("closed-period lookup leaves existing appointment records untouched", () => {
   const estado = {
     periodosFinancieros: [{
       id: "period_closed",
@@ -74,13 +74,16 @@ test("period close cleanup removes every appointment state only inside the close
     seriesCitas: []
   };
 
-  const eliminados = eliminarCitasDePeriodosCerrados(
-    estado,
-    estado.periodosFinancieros
+  const citasAntes = structuredClone(estado.citas);
+  assert.equal(
+    buscarPeriodoCerradoSuperpuesto(estado.periodosFinancieros, {
+      id: null,
+      inicio: "2026-10-10",
+      fin: "2026-10-10"
+    }).id,
+    "period_closed"
   );
-
-  assert.deepEqual(eliminados, ["pending", "confirmed", "completed", "cancelled", "no_show"]);
-  assert.deepEqual(estado.citas.map((cita) => cita.id), ["outside"]);
+  assert.deepEqual(estado.citas, citasAntes);
 });
 
 test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", () => {
@@ -137,7 +140,7 @@ test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", 
   assert.equal(exactRange.prevEnd, "2026-12-09");
 });
 
-test("exact-range defaults follow the selected calendar period without restricting custom dates", () => {
+test("exact-range defaults follow the selected calendar period and preserve saved custom bounds", () => {
   const expected = [
     ["1d", "2024-02-29", "2024-02-29", "2024-02-29"],
     ["7d", "2026-12-10", "2026-12-07", "2026-12-13"],
@@ -222,7 +225,7 @@ test("anchored cycles honor each selected cadence across month and year boundari
   }
 });
 
-test("exact-range navigation preserves its cadence anchor across variable month lengths", () => {
+test("exact-range navigation preserves selected dates and moves today by the current range length", () => {
   const config = {
     opcion: "1m",
     modoPeriodo: "rango",
@@ -261,7 +264,7 @@ test("exact-range navigation preserves its cadence anchor across variable month 
     "2024-02-29"
   );
   assert.equal(config.customStart, "2024-02-29");
-  assert.equal(config.customEnd, "2024-03-30");
+  assert.equal(config.customEnd, "2024-03-29");
 });
 
 test("exact ranges edited from their end keep the exclusive boundary as their navigation anchor", () => {

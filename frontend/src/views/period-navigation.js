@@ -15,3 +15,16 @@ export function representarNavegacionPeriodo(rango, configuracion = {}, mostrarH
     showTodayButton: mostrarHoyBoton
   });
 }
+
+/**
+ * Renderiza el período al que quedará asociado el movimiento del formulario.
+ * @param {string} periodLabel Etiqueta del período.
+ * @param {{title?: string, message?: string}} [options] Texto contextual.
+ * @returns {string} HTML del contexto de asignación.
+ */
+export function representarContextoPeriodo(periodLabel, {
+  title = "Período de registro",
+  message = "El movimiento quedará asociado a este período. No necesitas cerrar el anterior."
+} = {}) {
+  return representarPlantilla("periodAssignment", { title, periodLabel, message });
+}

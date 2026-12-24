@@ -5,14 +5,14 @@ import {
   resolverPeriodoRango
 } from "./periods.js";
 import {
-  eliminarCitasDePeriodosCerrados,
+  buscarPeriodoCerradoSuperpuesto,
   movimientoPerteneceAlPeriodo,
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
 } from "../../../shared/financial-periods.js";
 
 export {
-  eliminarCitasDePeriodosCerrados,
+  buscarPeriodoCerradoSuperpuesto,
   movimientoPerteneceAlPeriodo,
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
@@ -54,11 +54,14 @@ export function obtenerContextoPeriodo(estado, contexto = null) {
  * @param {object} configuracion Configuración de período desde la cual se aplica el cambio.
  * @returns {string} Identificador del período bloqueado.
  */
-export function bloquearPersonalizacionPeriodo(estado, configuracion) {
+export function bloquearPersonalizacionPeriodo(estado, configuracion, configuracionPrevia = null) {
   const referencia = estado.config.selectorGlobal.fechaReferencia || estado.meta.hoyISO;
   const rango = resolverPeriodoRango(configuracion, referencia);
   const contexto = crearContextoPeriodo(configuracion, rango);
   estado.config.periodCustomizationLock = contexto.id;
+  estado.config.periodCustomizationPrevious = configuracionPrevia
+    ? structuredClone(configuracionPrevia)
+    : null;
   return contexto.id;
 }
 
@@ -77,6 +80,60 @@ export function obtenerPeriodoBloqueadoPersonalizacion(estado) {
 }
 
 /**
+ * Indica si puede deshacerse la personalización sin perder movimientos ni alterar un cierre.
+ * @param {object} estado Estado de la aplicación.
+ * @param {object} contexto Período actualmente visible.
+ * @returns {boolean}
+ */
+export function puedeRestaurarPersonalizacionPeriodo(estado, contexto) {
+  const bloqueado = obtenerPeriodoBloqueadoPersonalizacion(estado);
+  if (!bloqueado || contexto?.id !== bloqueado.id) return false;
+  if (estado.periodosFinancieros?.some(
+    (periodo) => periodo.id === bloqueado.id && periodo.estado === "cerrado"
+  )) return false;
+  return !periodoTieneMovimientosFinancieros(estado, bloqueado);
+}
+
+/**
+ * Restaura la selección anterior o, en bloqueos antiguos, vuelve a calendario si el período está vacío.
+ * @param {object} estado Estado mutable de la aplicación.
+ * @param {object} contexto Período actualmente visible.
+ * @returns {boolean} `true` si la personalización se restauró.
+ */
+export function restaurarPersonalizacionPeriodo(estado, contexto) {
+  if (!puedeRestaurarPersonalizacionPeriodo(estado, contexto)) return false;
+  const anterior = estado.config.periodCustomizationPrevious;
+  if (anterior) {
+    estado.config.selectorGlobal = structuredClone(anterior);
+  } else {
+    const selectorActual = estado.config.selectorGlobal;
+    const ajustesPorPeriodo = {
+      ...(selectorActual.ajustesPorPeriodo || {}),
+      [selectorActual.opcion]: {
+        modoPeriodo: "calendario",
+        intervalo: 1,
+        fechaAncla: null,
+        customStart: null,
+        customEnd: null
+      }
+    };
+    estado.config.selectorGlobal = {
+      ...selectorActual,
+      fechaReferencia: obtenerPeriodoBloqueadoPersonalizacion(estado).inicio,
+      modoPeriodo: "calendario",
+      intervalo: 1,
+      fechaAncla: null,
+      customStart: null,
+      customEnd: null,
+      ajustesPorPeriodo
+    };
+  }
+  estado.config.periodCustomizationLock = null;
+  estado.config.periodCustomizationPrevious = null;
+  return true;
+}
+
+/**
  * Determina el motivo de bloqueo si no se permite personalizar el período actual.
  * @param {object} estado Estado de la aplicación.
  * @param {object} contexto Contexto del período actual.
@@ -87,7 +144,10 @@ export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
   if (periodoBloqueado) {
     const rango = ` (${formatearRangoEtiqueta(periodoBloqueado.inicio, periodoBloqueado.fin)})`;
     if (!periodoTieneIngresosOGastos(estado, periodoBloqueado)) {
-      return `El período${rango} no se puede cerrar hasta registrar al menos un ingreso o un gasto.`;
+      if (periodoTieneMovimientosFinancieros(estado, periodoBloqueado)) {
+        return `El período${rango} necesita al menos un ingreso o gasto para cerrarse; revisa sus movimientos antes de cambiar el rango.`;
+      }
+      return `El período${rango} no se puede cerrar hasta registrar al menos un ingreso o un gasto. Puedes restablecer la selección si la personalización fue accidental.`;
     }
     return `Para reactivar la personalización, ve a Dinero > Proyección, selecciona y cierra el mismo período${rango}. El cierre archiva sus movimientos y no se puede deshacer.`;
   }
@@ -108,6 +168,7 @@ export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
 export function desbloquearPersonalizacionPeriodo(estado, periodoId) {
   if (estado.config?.periodCustomizationLock !== periodoId) return false;
   estado.config.periodCustomizationLock = null;
+  estado.config.periodCustomizationPrevious = null;
   return true;
 }
 

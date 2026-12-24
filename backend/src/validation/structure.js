@@ -166,11 +166,43 @@ if (payload.config !== undefined) {
   verificar(payload.config && typeof payload.config === "object" && !Array.isArray(payload.config), "Configuración inválida.");
   verificarSoloKeys(
     payload.config,
-    new Set(["tipoEmpresa", "recordatorios", "selectorGlobal", "periodicidades", "periodCustomizationLock"]),
+    new Set([
+      "tipoEmpresa", "recordatorios", "selectorGlobal", "periodicidades",
+      "periodCustomizationLock", "periodCustomizationPrevious"
+    ]),
     "configuración"
   );
   if (payload.config.periodCustomizationLock !== undefined && payload.config.periodCustomizationLock !== null) {
     verificarTexto(payload.config.periodCustomizationLock, "El bloqueo de personalización del período", { requerido: true });
+  }
+  if (payload.config.periodCustomizationPrevious !== undefined && payload.config.periodCustomizationPrevious !== null) {
+    const anterior = payload.config.periodCustomizationPrevious;
+    verificar(
+      anterior && typeof anterior === "object" && !Array.isArray(anterior),
+      "La configuración anterior del período no es válida."
+    );
+    verificarSoloKeys(
+      anterior,
+      new Set(["opcion", "fechaReferencia", "ajustesPorPeriodo", ...CLAVES_PERIODO]),
+      "configuración anterior del selector"
+    );
+    validarConfiguracionPeriodo(
+      Object.fromEntries([...CLAVES_PERIODO].filter((clave) => anterior[clave] !== undefined).map((clave) => [
+        clave,
+        anterior[clave]
+      ])),
+      "selector anterior"
+    );
+    if (anterior.opcion !== undefined) {
+      verificar(OPCIONES_PERIODO.has(anterior.opcion), "Opción del selector anterior inválida.");
+    }
+    if (anterior.fechaReferencia !== undefined) {
+      verificar(esValidoISOFecha(anterior.fechaReferencia), "Fecha de referencia anterior inválida.");
+    }
+    if (anterior.ajustesPorPeriodo !== undefined) {
+      validarAjustesPorPeriodo(anterior.ajustesPorPeriodo, "selector anterior");
+      validarPeriodoActivo(anterior, "selector anterior");
+    }
   }
   verificar(
     payload.config.recordatorios === undefined ||

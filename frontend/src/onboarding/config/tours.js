@@ -72,11 +72,11 @@ const usuarioTours = [
     routeLabel: "Resumen",
     steps: [
       {
-        selector: ".hero-card",
+        selector: ".hero-amount",
         routeLabel: "Resumen",
         title: "Tu panorama",
-        description: "Aquí ves la ganancia neta y los indicadores del período seleccionado.",
-        action: "Revisar resumen",
+        description: "Aquí ves la ganancia neta del período seleccionado.",
+        action: "Revisar ganancia neta",
         placement: "bottom"
       },
       {
@@ -278,14 +278,14 @@ const usuarioTours = [
   },
   {
     id: "periodo-personalizado",
-    version: 2,
+    version: 4,
     title: "Crear un período personalizado",
     group: "Resumen y configuración",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
       {
-        selector: ".summary-toolbar",
+        selector: ".summary-toolbar .period-options-control",
         routeLabel: "Resumen",
         title: "Elige la frecuencia",
         description: "Observa las frecuencias disponibles. En esta práctica no cambiaremos la selección real.",
@@ -297,15 +297,33 @@ const usuarioTours = [
         routeLabel: "Resumen · Personalizar período",
         title: "La personalización en la pantalla real",
         description:
-          "Personaliza el período antes de registrar movimientos. Al aplicar, la opción queda bloqueada hasta cerrar ese mismo período; cerrar es definitivo. No apliques ni cierres durante esta práctica.",
+          "Personaliza el período antes de registrar movimientos. El ciclo desde una fecha propone hoy como ancla y puedes cambiarla. Si aplicas por error un período vacío, puedes volver al período anterior; con movimientos, debes cerrarlo y ese cierre es definitivo. No apliques ni cierres durante esta práctica.",
         action: "Revisar el formulario",
         placement: "bottom",
         example: {
           title: "Si todavía aparece bloqueado",
           details: [
-            "Un período aplicado queda bloqueado para evitar cambiar su rango mientras se registran movimientos",
-            "Para reactivarlo, debes registrar al menos un ingreso o gasto y cerrar ese mismo período",
+            "Si lo aplicaste por error y sigue vacío, usa «Volver al período anterior» junto a Personalizar",
+            "El aviso debajo de los botones explica el bloqueo y cuándo puedes volver",
+            "Si quieres conservar el rango, registra un ingreso o gasto y cierra ese mismo período",
             "El cierre no se puede deshacer; no registres datos ni cierres para habilitar una práctica"
+          ]
+        }
+      },
+      {
+        selector: "[data-period-restore]",
+        routeLabel: "Resumen · Volver al período anterior",
+        title: "Cuándo volver al período anterior",
+        description:
+          "Este botón siempre está junto a «Personalizar período»; se activa cuando la personalización fue accidental y el período sigue vacío y abierto. El aviso debajo explica cuándo permanece inactivo.",
+        action: "Revisar esta opción",
+        placement: "bottom",
+        example: {
+          title: "Úsalo solo si todavía no hay datos",
+          details: [
+            "Puedes restaurar la selección anterior si el período no tiene movimientos ni está cerrado",
+            "Con movimientos, conserva el rango y ciérralo normalmente",
+            "El cierre es definitivo; esta guía no guarda ni modifica datos"
           ]
         }
       },
@@ -322,6 +340,7 @@ const usuarioTours = [
             "Frecuencia elegida: quincenal",
             "Tipo: rango exacto",
             "Desde: 1 de diciembre · Hasta: 15 de diciembre (incluidos)",
+            "Al cambiar cualquiera de las fechas, la otra se ajusta al ciclo quincenal",
             "Al aplicar, el ajuste queda asociado a esa frecuencia"
           ]
         }
@@ -1621,7 +1640,7 @@ const usuarioTours = [
   },
   {
     id: "periodo-dialogo",
-    version: 1,
+    version: 2,
     title: "Resumen · Configurar el período",
     group: "Resumen y configuración",
     route: "hoy",
@@ -1647,7 +1666,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Resumen · Personalizar período",
         title: "Elige cómo delimitarlo",
-        description: "Calendario usa límites naturales; ciclo desde una fecha repite intervalos; rango exacto define ambas fechas.",
+        description: "Calendario usa límites naturales. El ciclo desde una fecha propone hoy como ancla inicial y repite intervalos. En rango exacto, las fechas se ajustan según la frecuencia.",
         action: "Revisar los modos",
         placement: "bottom",
         modal: true
@@ -1667,7 +1686,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Resumen · Ciclo desde una fecha",
         title: "Define la fecha inicial",
-        description: "La fecha ancla inicia el primer ciclo; los ciclos siguientes no se solapan.",
+        description: "Hoy aparece como fecha inicial por defecto, pero puedes cambiarla. Los ciclos siguientes no se solapan.",
         action: "Revisar la fecha inicial",
         placement: "bottom",
         modal: true
@@ -1677,7 +1696,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Resumen · Rango exacto",
         title: "Elige el inicio del rango",
-        description: "La fecha Desde se incluye en el período.",
+        description: "Desde se incluye. Al cambiarla, Hasta se ajusta al final del ciclo de la frecuencia elegida.",
         action: "Revisar la fecha inicial",
         placement: "bottom",
         modal: true
@@ -1687,7 +1706,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Resumen · Rango exacto",
         title: "Elige el final del rango",
-        description: "La fecha Hasta también se incluye. Revisa que el rango corresponda a la frecuencia.",
+        description: "Hasta se incluye. Al cambiarla, Desde se ajusta al inicio del ciclo de la frecuencia elegida.",
         action: "Revisar la fecha final",
         placement: "bottom",
         modal: true

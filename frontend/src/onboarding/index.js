@@ -8,16 +8,23 @@ export async function iniciarOnboarding({
   helpButton,
   userId,
   role,
+  welcomeEnabled = true,
+  remoteSyncEnabled = true,
   checklistEnabled = role !== "admin",
   navigate,
   getState
 }) {
   activeService?.destroy();
-  const progressStore = crearOnboardingProgressStore({ userId, role });
+  const progressStore = crearOnboardingProgressStore({
+    userId,
+    role,
+    remoteSyncEnabled
+  });
   const service = crearOnboardingService({
     root,
     helpButton,
     role,
+    welcomeEnabled,
     checklistEnabled,
     navigate,
     getState,

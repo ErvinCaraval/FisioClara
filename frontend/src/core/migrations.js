@@ -26,6 +26,7 @@ export function construirLimpioEstado(hoyISO = obtenerHoyISO()) {
       tipoEmpresa: "PN",
       recordatorios: [],
       periodCustomizationLock: null,
+      periodCustomizationPrevious: null,
       selectorGlobal: {
         opcion: "1m",
         fechaReferencia: hoyISO,
@@ -178,6 +179,12 @@ export function normalizarEstado(guardado, hoyISO = obtenerHoyISO()) {
       periodCustomizationLock:
         typeof guardado.config?.periodCustomizationLock === "string"
           ? guardado.config.periodCustomizationLock
+          : null,
+      periodCustomizationPrevious:
+        guardado.config?.periodCustomizationPrevious &&
+        typeof guardado.config.periodCustomizationPrevious === "object" &&
+        !Array.isArray(guardado.config.periodCustomizationPrevious)
+          ? structuredClone(guardado.config.periodCustomizationPrevious)
           : null,
       selectorGlobal: {
         ...defaults.config.selectorGlobal,

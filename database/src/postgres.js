@@ -1,13 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
-import { periodoTieneIngresosOGastos } from "../../shared/financial-periods.js";
+import {
+  buscarPeriodoCerradoSuperpuesto,
+  obtenerCitasEnPeriodosCerrados,
+  periodoTieneIngresosOGastos
+} from "../../shared/financial-periods.js";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
-import { construirLimpioEstado } from "./state/defaults.js";
+import { construirLimpioEstado, obtenerHoyISO } from "./state/defaults.js";
 import { isoFecha } from "./state/mapping.js";
 import { leerEstadoInstantanea } from "./state/read.js";
-import { escribirEstadoInternal } from "./state/write.js";
+import {
+  escribirEstadoInternal,
+  escribirPersonalizacionPeriodoInternal
+} from "./state/write.js";
 
 function normalizarValorInmutable(valor) {
   if (valor === null || valor === undefined) return undefined;
@@ -26,6 +33,41 @@ function sonValoresInmutablesIguales(anterior, siguiente) {
   return isDeepStrictEqual(
     normalizarValorInmutable(anterior),
     normalizarValorInmutable(siguiente)
+  );
+}
+
+function cambioSoloPersonalizacionPeriodo(estadoAnterior, estadoSiguiente) {
+  const anteriorConfig = estadoAnterior.config || {};
+  const siguienteConfig = estadoSiguiente.config || {};
+  if (sonValoresInmutablesIguales(
+    [
+      anteriorConfig.selectorGlobal,
+      anteriorConfig.periodCustomizationLock,
+      anteriorConfig.periodCustomizationPrevious
+    ],
+    [
+      siguienteConfig.selectorGlobal,
+      siguienteConfig.periodCustomizationLock,
+      siguienteConfig.periodCustomizationPrevious
+    ]
+  )) {
+    return false;
+  }
+
+  function quitarPersonalizacionPeriodo(estado) {
+    const { config = {}, ...resto } = estado;
+    const {
+      selectorGlobal,
+      periodCustomizationLock,
+      periodCustomizationPrevious,
+      ...otraConfiguracion
+    } = config;
+    return { ...resto, config: otraConfiguracion };
+  }
+
+  return sonValoresInmutablesIguales(
+    quitarPersonalizacionPeriodo(estadoAnterior),
+    quitarPersonalizacionPeriodo(estadoSiguiente)
   );
 }
 
@@ -175,13 +217,52 @@ function verificarCierresPeriodosInmutables(
   }
 }
 
-async function verificarNuevosCierresPeriodosNoVacios(cliente, estado) {
+async function verificarNuevosCierresPeriodosNoVacios(
+  cliente,
+  estado,
+  periodosEliminables = new Set()
+) {
   const periodosExistentes = await cliente.query(
-    "SELECT id, estado FROM periodos_financieros"
+    `SELECT id, estado, fecha_inicio::text AS inicio, fecha_fin::text AS fin
+     FROM periodos_financieros`
   );
   const estadoPorPeriodo = new Map(
     periodosExistentes.rows.map((periodo) => [periodo.id, periodo.estado])
   );
+  const periodosCerrados = new Map(
+    periodosExistentes.rows
+      .filter((periodo) => periodo.estado === "cerrado" && !periodosEliminables.has(periodo.id))
+      .map((periodo) => [periodo.id, periodo])
+  );
+  for (const periodo of estado.periodosFinancieros || []) {
+    if (periodo.estado === "cerrado") periodosCerrados.set(periodo.id, periodo);
+  }
+  for (const periodo of estado.periodosFinancieros || []) {
+    if (
+      periodo.estado !== "cerrado" ||
+      estadoPorPeriodo.get(periodo.id) === "cerrado"
+    ) continue;
+    if (periodo.fin > obtenerHoyISO()) {
+      const error = new Error(
+        `No se puede cerrar el período antes de que termine el ${periodo.fin}.`
+      );
+      error.statusCode = 409;
+      error.code = "FUTURE_FINANCIAL_PERIOD";
+      throw error;
+    }
+    const periodoSuperpuesto = buscarPeriodoCerradoSuperpuesto(
+      [...periodosCerrados.values()],
+      periodo
+    );
+    if (periodoSuperpuesto) {
+      const error = new Error(
+        `No se puede cerrar este período porque se cruza con otro período cerrado (${periodoSuperpuesto.inicio} a ${periodoSuperpuesto.fin}).`
+      );
+      error.statusCode = 409;
+      error.code = "OVERLAPPING_FINANCIAL_PERIOD";
+      throw error;
+    }
+  }
   for (const periodo of estado.periodosFinancieros || []) {
     if (
       periodo.estado === "cerrado" &&
@@ -196,6 +277,25 @@ async function verificarNuevosCierresPeriodosNoVacios(cliente, estado) {
       throw error;
     }
   }
+}
+
+function verificarCitasFueraDePeriodosCerrados(estado, citasAnteriores = []) {
+  const fechasAnteriores = new Map(
+    citasAnteriores.map((cita) => [cita.id, cita.fecha])
+  );
+  const bloqueos = obtenerCitasEnPeriodosCerrados(
+    estado.citas,
+    estado.periodosFinancieros
+  ).filter(({ cita }) => fechasAnteriores.get(cita.id) !== cita.fecha);
+  if (!bloqueos.length) return;
+
+  const { cita, periodo } = bloqueos[0];
+  const error = new Error(
+    `No se puede guardar la cita del ${cita.fecha}: pertenece al período financiero cerrado "${periodo.etiqueta}".`
+  );
+  error.statusCode = 409;
+  error.code = "APPOINTMENT_IN_CLOSED_PERIOD";
+  throw error;
 }
 
 async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
@@ -736,16 +836,51 @@ export async function crearBaseDatos(baseDatosUrl, {
         conflicto.currentRevision = actualRevision;
         throw conflicto;
       }
-      await verificarNuevosCierresPeriodosNoVacios(cliente, estado);
+      await verificarNuevosCierresPeriodosNoVacios(
+        cliente,
+        estado,
+        new Set(periodosEliminables)
+      );
+      let instantaneaAnterior = null;
       if (protegerPeriodosCerrados) {
-        const estadoAnterior = await leerEstadoInstantanea(cliente);
+        instantaneaAnterior = await leerEstadoInstantanea(cliente);
         verificarCierresPeriodosInmutables(
-          estadoAnterior.state,
+          instantaneaAnterior.state,
           estado,
           new Set(periodosEliminables)
         );
       }
+      const citasAnteriores = instantaneaAnterior?.state.citas ||
+        (await cliente.query("SELECT id, fecha::text AS fecha FROM citas")).rows;
+      verificarCitasFueraDePeriodosCerrados(estado, citasAnteriores);
       const siguienteRevision = actualRevision + 1;
+      if (
+        instantaneaAnterior &&
+        cambioSoloPersonalizacionPeriodo(instantaneaAnterior.state, estado)
+      ) {
+        const estadoActualizado = {
+          ...instantaneaAnterior.state,
+          config: {
+            ...instantaneaAnterior.state.config,
+            selectorGlobal: estado.config.selectorGlobal,
+            periodCustomizationLock: estado.config.periodCustomizationLock || null,
+            periodCustomizationPrevious: estado.config.periodCustomizationPrevious || null
+          }
+        };
+        const actualizadoEn = await escribirPersonalizacionPeriodoInternal(
+          cliente,
+          estadoActualizado,
+          siguienteRevision
+        );
+        if (verifyEstado) verifyEstado(estadoActualizado);
+        await cliente.query("COMMIT");
+        return {
+          revision: siguienteRevision,
+          updatedAt: actualizadoEn.toISOString(),
+          state: estadoActualizado,
+          periodConfigurationOnly: true
+        };
+      }
       const actualizadoEn = await escribirEstadoInternal(cliente, estado, siguienteRevision);
       const instantanea = await leerEstadoInstantanea(cliente);
       if (verifyEstado) verifyEstado(instantanea.state);
@@ -753,6 +888,17 @@ export async function crearBaseDatos(baseDatosUrl, {
       return { revision: siguienteRevision, updatedAt: actualizadoEn.toISOString(), state: instantanea.state };
     } catch (error) {
       await cliente.query("ROLLBACK");
+      if (
+        error.code === "23P01" &&
+        error.constraint === "ex_periodos_financieros_no_overlap_closed"
+      ) {
+        const conflicto = new Error(
+          "No se puede cerrar este período porque sus fechas se cruzan con otro período ya cerrado."
+        );
+        conflicto.statusCode = 409;
+        conflicto.code = "OVERLAPPING_FINANCIAL_PERIOD";
+        throw conflicto;
+      }
       throw error;
     } finally {
       cliente.release();

@@ -1,4 +1,4 @@
-const PLANTILLA_VERSION = "29";
+const PLANTILLA_VERSION = "30";
 
 const STATIC_PLANTILLA_PATHS = {
   summary: "templates/views/summary.html",
@@ -6,6 +6,7 @@ const STATIC_PLANTILLA_PATHS = {
   money: "templates/views/money.html",
   history: "templates/views/history.html",
   periodNavigation: "templates/views/period-navigation.html",
+  periodAssignment: "templates/views/period-assignment.html",
   periodCustomization: "templates/views/period-customization.html",
   agendaPeriodNavigation: "templates/views/agenda-period-navigation.html",
   periodCarousel: "templates/views/period-carousel.html",

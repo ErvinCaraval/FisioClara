@@ -10,6 +10,7 @@ import {
   normalizarEstado
 } from "../../frontend/src/core/migrations.js";
 import { cargarTemplates, representarPlantilla } from "../../frontend/src/core/templates.js";
+import { representarContextoPeriodo } from "../../frontend/src/views/period-navigation.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../frontend");
@@ -259,11 +260,13 @@ test("deleting a category preserves its recorded expenses", () => {
 test("recurring expense modal groups categories and frequencies like expense registration", () => {
   const registrationHtml = representarPlantilla("modal-expense-register", {
     periodLabel: "1 al 31 dic 2026",
+    periodAssignment: representarContextoPeriodo("1 al 31 dic 2026"),
     frequencyGroups: []
   });
   const html = representarPlantilla("modal-recurring-expense", {
     title: "Programar gasto recurrente",
     periodLabel: "1 al 31 dic 2026",
+    periodAssignment: representarContextoPeriodo("1 al 31 dic 2026"),
     categoryGroups: [{
       frequency: "Mensual",
       categories: [{ id: "rent", label: "Arriendo · Trabajo", selected: true }]
@@ -285,14 +288,16 @@ test("recurring expense modal groups categories and frequencies like expense reg
     isEditing: false
   });
 
-  assert.match(registrationHtml, /class="expense-schedule-period">Período:/);
+  assert.match(registrationHtml, /class="period-assignment"/);
+  assert.match(registrationHtml, /1 al 31 dic 2026/);
   assert.match(registrationHtml, /expenseRegisterDetailsTitle/);
   assert.match(registrationHtml, /expense-schedule-section/);
   assert.match(html, /optgroup label="Mensual"/);
   assert.match(html, /Arriendo · Trabajo/);
   assert.match(html, /value="Mensual"\s+selected/);
   assert.match(html, /value="Ocasional" disabled/);
-  assert.match(html, /class="expense-schedule-period">Período:/);
+  assert.match(html, /class="period-assignment"/);
+  assert.match(html, /1 al 31 dic 2026/);
   assert.match(html, /expenseScheduleDetailsTitle/);
   assert.match(html, /expense-schedule-section/);
   assert.match(html, /id="expenseFormulaExpression"/);

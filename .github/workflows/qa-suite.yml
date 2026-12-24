@@ -2,6 +2,7 @@ name: QA suite isolated
 
 on:
   pull_request:
+    branches: [master, development]
   push:
     branches: [master]
 

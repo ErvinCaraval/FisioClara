@@ -102,7 +102,7 @@ En los seis casos la cita fue de `DEMO-Proyección`, marcada como realizada y co
 
 ### Persistencia importante
 
-Los seis períodos quedaron cerrados en la cuenta. Antes de confirmar cada cierre, la app indicó que los movimientos del período no se podrían editar ni eliminar después, y que eliminaría la cita asociada incluso si ya estaba realizada. Los ingresos, gastos y aportes quedaron cerrados; las seis citas ya no aparecen en la agenda tras el cierre, por lo que su información de asistencia no está disponible para esta prueba. Los movimientos de prueba están marcados como `DEMO`; el cierre no se puede deshacer desde el flujo normal de la interfaz. No se borraron ni modificaron registros preexistentes.
+Los seis períodos quedaron cerrados en la cuenta. Antes de confirmar cada cierre, la app indicó que los movimientos del período no se podrían editar ni eliminar después y que las citas permanecerían en Agenda e historial. Los ingresos, gastos y aportes quedaron cerrados; las seis citas y su información de asistencia se conservaron. Los movimientos de prueba están marcados como `DEMO`; el cierre no se puede deshacer desde el flujo normal de la interfaz. No se borraron ni modificaron registros preexistentes.
 
 ## Hallazgos y mejoras recomendadas
 

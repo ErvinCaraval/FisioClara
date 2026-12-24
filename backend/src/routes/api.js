@@ -11,7 +11,7 @@ import { enviarJson } from "../http/response.js";
 import { manejarAdminRutas } from "./admin.js";
 import { manejarEliminarPeriodosCerrados } from "./closed-periods.js";
 import { manejarCronRutas } from "./cron.js";
-import { eliminarCitasDePeriodosCerrados } from "../period-appointments.js";
+import { validarCitasFueraDePeriodosCerrados } from "../period-appointments.js";
 
 function errorSolicitud(mensaje, statusCode = 400) {
   const error = new Error(mensaje);
@@ -50,7 +50,12 @@ export async function manejarApiSolicitud({
 
   if (pathname === "/api/health" && req.method === "GET") {
     await db.health();
-    enviarJson(res, 200, { ok: true, storage: "postgresql" });
+    const deploymentSha = process.env.VERCEL_GIT_COMMIT_SHA;
+    enviarJson(res, 200, {
+      ok: true,
+      storage: "postgresql",
+      ...(deploymentSha ? { deploymentSha } : {})
+    });
     return;
   }
 
@@ -134,17 +139,19 @@ export async function manejarApiSolicitud({
     const candidatoEstado = cuerpo?.state ?? cuerpo;
     const esperadoRevision = cuerpo?.expectedRevision ?? null;
     validarEstadoPayload(candidatoEstado);
-    eliminarCitasDePeriodosCerrados(
-      candidatoEstado,
-      candidatoEstado.periodosFinancieros
-    );
-    await dbUsuario.writeState(candidatoEstado, {
+    const instantaneaActual = typeof dbUsuario.readState === "function"
+      ? await dbUsuario.readState()
+      : null;
+    validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
+    const guardado = await dbUsuario.writeState(candidatoEstado, {
       expectedRevision: esperadoRevision,
       protectClosedPeriods: true
     });
-    const resultado = procesarGastosUsuario
-      ? await procesarGastosUsuario()
-      : await dbUsuario.readState();
+    const resultado = guardado.periodConfigurationOnly
+      ? guardado
+      : procesarGastosUsuario
+        ? await procesarGastosUsuario()
+        : guardado;
     enviarJson(res, 200, {
       revision: resultado.revision,
       updatedAt: resultado.updatedAt,
@@ -162,6 +169,10 @@ export async function manejarApiSolicitud({
     const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
     const candidatoEstado = cuerpo?.state ?? cuerpo;
     validarEstadoPayload(candidatoEstado);
+    const instantaneaActual = typeof dbUsuario.readState === "function"
+      ? await dbUsuario.readState()
+      : null;
+    validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
     await dbUsuario.writeState(candidatoEstado, { expectedRevision: null });
     const resultado = procesarGastosUsuario
       ? await procesarGastosUsuario()

@@ -3,6 +3,7 @@
     <h3>{{title}}</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
+  {{{periodAssignment}}}
   {{#appointmentContext}}
   <div class="income-appointment-context">
     <span><strong>{{patientName}}</strong> · {{date}} {{start}}</span>
@@ -14,11 +15,6 @@
   {{/isRefund}}
   {{#periodClosed}}
   <div class="callout callout-warn">Este movimiento pertenece a un período cerrado. No se puede editar ni eliminar.</div>
-  {{/periodClosed}}
-  {{^periodClosed}}
-  {{^isEdit}}
-  <p class="field-help">Se guardará en el período financiero {{periodLabel}}.</p>
-  {{/isEdit}}
   {{/periodClosed}}
   <div class="form-grid-2">
     <div class="field-group">
@@ -73,7 +69,7 @@
   <div class="callout callout-warn">
     Se registra un movimiento negativo vinculado a <strong>{{payer}}</strong>. Disponible para devolver: <strong>{{maxRefundFormatted}}</strong>.
   </div>
-  <p class="field-help">La devolución se guardará en el período financiero {{periodLabel}}.</p>
+  {{{periodAssignment}}}
   <div class="field-group">
     <label class="field-label" for="devFecha">Fecha real de devolución</label>
     <input type="date" id="devFecha" class="input-box" value="{{defaultDate}}" min="{{periodStart}}" max="{{periodEnd}}" />
@@ -90,6 +86,7 @@
     <h3>{{title}}</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
+  {{{periodAssignment}}}
   {{#periodClosed}}
   <div class="callout callout-warn">Este período está cerrado. No se puede modificar ni registrar el ingreso.</div>
   {{/periodClosed}}
@@ -134,7 +131,6 @@
     <label class="field-label" for="manualIncomeNote">Observaciones (opcional)</label>
     <input type="text" class="input-box" id="manualIncomeNote" value="{{note}}" maxlength="500" />
   </div>
-  <p class="field-help">Se asignará al período {{periodLabel}}.</p>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnSaveManualIncome" {{#periodClosed}}disabled{{/periodClosed}}>{{submitLabel}}</button>
   {{#isEdit}}
   <div class="modal-action-row modal-action-spaced">

@@ -9,6 +9,7 @@ export function crearOnboardingService({
   root,
   helpButton: helpButtonProp,
   role,
+  welcomeEnabled = true,
   checklistEnabled = role !== "admin",
   navigate,
   getState,
@@ -201,7 +202,7 @@ export function crearOnboardingService({
   }
 
   function mostrarBienvenida() {
-    if (!root || !progressStore.shouldShowWelcome()) return;
+    if (!welcomeEnabled || !root || !progressStore.shouldShowWelcome()) return;
     welcomeDialog = crearWelcomeDialog({
       root,
       role,

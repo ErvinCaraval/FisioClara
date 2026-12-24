@@ -2,9 +2,10 @@ import { PERIODO_CONTEXTO_LABELS, PERIODO_OPCIONES, TIMEZONE } from "../config/c
 import { formatearCOP } from "../core/formatters.js";
 import {
   crearContextoPeriodo,
-  obtenerBloqueoPersonalizacionPeriodo
+  obtenerBloqueoPersonalizacionPeriodo,
+  puedeRestaurarPersonalizacionPeriodo
 } from "../core/financial-periods.js";
-import { resolverPeriodoRango } from "../core/periods.js";
+import { formatearRangoEtiqueta, resolverPeriodoRango } from "../core/periods.js";
 import { obtenerCitaServicioIds } from "../domain/appointments.js";
 import { obtenerMontoRecibidoForCita, obtenerPendienteMonto } from "../domain/payments.js";
 
@@ -58,6 +59,7 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
   const seleccionadoOpcion =
     PERIODO_OPCIONES.find((opcion) => opcion.id === configuracion.opcion) ||
     PERIODO_OPCIONES.find((opcion) => opcion.id === "1m");
+  const contextoPeriodo = crearContextoPeriodo(configuracion, rango);
 
   const hoyCitas = (estado.citas || [])
     .filter(
@@ -92,19 +94,29 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
       };
     });
 
+  const mensajeBloqueoPersonalizacion = obtenerBloqueoPersonalizacionPeriodo(estado, contextoPeriodo);
+  const restauracionDisponible = puedeRestaurarPersonalizacionPeriodo(estado, contextoPeriodo);
+
   return {
     periodOptions: PERIODO_OPCIONES,
     config: configuracion,
     range: rango,
-    periodCustomizationLockMessage: obtenerBloqueoPersonalizacionPeriodo(
-      estado,
-      crearContextoPeriodo(configuracion, rango)
-    ),
+    periodCustomizationLockMessage: mensajeBloqueoPersonalizacion,
+    periodCustomizationRestoreAvailable: restauracionDisponible,
+    periodCustomizationRestoreLabel: "Volver al período anterior",
+    periodCustomizationRestoreStatusMessage: restauracionDisponible
+      ? mensajeBloqueoPersonalizacion
+      : mensajeBloqueoPersonalizacion
+        ? `${mensajeBloqueoPersonalizacion} «Volver al período anterior» permanece inactivo porque ya hay movimientos o el período está cerrado.`
+        : "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto.",
     todayISO: hoyISO,
     showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
     selectedOption: seleccionadoOpcion,
-    contextLabel: PERIODO_CONTEXTO_LABELS[seleccionadoOpcion.id] || seleccionadoOpcion.label,
+    contextLabel: configuracion.modoPeriodo === "rango"
+      ? formatearRangoEtiqueta(rango.start, rango.end)
+      : PERIODO_CONTEXTO_LABELS[seleccionadoOpcion.id] || seleccionadoOpcion.label,
     metrics: metricas,
+    metricsLoading: false,
     todayAppointments: hoyCitas,
     todayOutsidePeriod: !hoyEnPeriodo,
     formatCOP: formatearCOP
