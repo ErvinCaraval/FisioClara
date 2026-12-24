@@ -21,6 +21,7 @@ import {
 } from "../../frontend/src/core/migrations.js";
 import { representarAgendaVista } from "../../frontend/src/views/agenda.js";
 import { representarMoneyVista } from "../../frontend/src/views/money.js";
+import { representarContextoPeriodo, representarNavegacionPeriodo } from "../../frontend/src/views/period-navigation.js";
 import { representarResumenVista } from "../../frontend/src/views/summary.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +51,21 @@ globalThis.fetch = async (url) => {
 
 test.before(async () => {
   await cargarTemplates();
+});
+
+test("period views and forms identify the selected financial period", () => {
+  const nav = representarNavegacionPeriodo({ label: "24 ene al 23 feb 2027" });
+  const context = representarContextoPeriodo("24 ene al 23 feb 2027");
+
+  assert.match(nav, /Período seleccionado/);
+  assert.match(nav, /24 ene al 23 feb 2027/);
+  assert.match(context, /Período de registro/);
+  assert.match(context, /24 ene al 23 feb 2027/);
+  assert.match(context, /No necesitas cerrar el anterior/);
+  assert.doesNotMatch(context, /<template/);
+  const escapedContext = representarContextoPeriodo("<img src=x>");
+  assert.match(escapedContext, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(escapedContext, /<img src=x>/);
 });
 
 test("service form allows deleting the last service", () => {
@@ -371,7 +387,7 @@ test("financial history confirms and delegates selected-period deletion to the s
     store: {
       deleteClosedPeriods: async (ids) => {
         idsEliminados.push(ids);
-        return { deletedPeriodIds: ids, deletedAppointmentCount: 1 };
+        return { deletedPeriodIds: ids, preservedAppointmentCount: 3 };
       }
     },
     confirm: async (opciones) => {
@@ -411,11 +427,12 @@ test("financial history confirms and delegates selected-period deletion to the s
 
   await botonEliminar.click();
   assert.deepEqual(idsEliminados, [[periodId]]);
-  assert.match(confirmaciones[0].message, /1 período\(s\), 1 cobro\(s\), 1 gasto\(s\) y 1 cita\(s\)/);
-  assert.match(confirmaciones[0].message, /realizadas, canceladas, no asistidas/);
+  assert.match(confirmaciones[0].message, /1 período\(s\), 1 cobro\(s\) y 1 gasto\(s\)/);
+  assert.match(confirmaciones[0].message, /Las 3 cita\(s\) de Agenda e historial se conservarán/);
+  assert.match(confirmaciones[0].message, /incluso si están pendientes/);
   assert.equal(confirmaciones[0].danger, true);
-  assert.match(mensajes[0], /fueron eliminados/);
-  assert.match(mensajes[0], /1 cita\(s\) pendiente\(s\)/);
+  assert.match(mensajes[0], /movimientos financieros fueron eliminados/);
+  assert.match(mensajes[0], /se conservaron 3 cita\(s\) de Agenda/);
 
   await botonEliminarTodos.click();
   assert.deepEqual(idsEliminados[1], [secondPeriodId, periodId]);
@@ -998,6 +1015,11 @@ test("the financial period close control appears only in Projections", () => {
 
 test("closing a period requires income or expense and cannot be reactivated while empty", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-05");
+  Object.assign(estado.config.selectorGlobal, {
+    opcion: "1d",
+    modoPeriodo: "calendario",
+    fechaReferencia: "2026-12-05"
+  });
   const crearHtml = () => representarMoneyVista(crearMoneyModelo(estado, {
     tab: "proyecciones",
     periodSource: "global",
@@ -1008,7 +1030,7 @@ test("closing a period requires income or expense and cannot be reactivated whil
   assert.match(htmlVacio, /data-close-financial-period disabled/);
   assert.match(htmlVacio, /Sin ingresos ni gastos: registra al menos uno para cerrar/);
 
-  estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
+  estado.config.periodCustomizationLock = "period_2026-12-05_2026-12-05";
   const htmlBloqueadoVacio = crearHtml();
   assert.match(htmlBloqueadoVacio, /data-close-financial-period disabled/);
   assert.doesNotMatch(htmlBloqueadoVacio, /Reactivar personalización/);
@@ -1025,9 +1047,9 @@ test("closing a period requires income or expense and cannot be reactivated whil
     fin: "2026-12-31"
   }), true);
   assert.equal(periodoTieneIngresosOGastos(estado, {
-    id: "period_2026-12-01_2026-12-31",
-    inicio: "2026-12-01",
-    fin: "2026-12-31"
+    id: "period_2026-12-05_2026-12-05",
+    inicio: "2026-12-05",
+    fin: "2026-12-05"
   }), false);
   assert.match(crearHtml(), /data-close-financial-period disabled/);
 
@@ -1041,6 +1063,28 @@ test("closing a period requires income or expense and cannot be reactivated whil
     esDevolucion: false
   });
   assert.doesNotMatch(crearHtml(), /data-close-financial-period disabled/);
+});
+
+test("a period ending after today cannot be closed even when it has income", () => {
+  const { state: estado } = normalizarEstado({}, "2026-12-05");
+  estado.cobros.push({
+    id: "cobro-futuro",
+    fecha: "2026-12-05",
+    monto: 10000,
+    medio: "Efectivo",
+    pagador: "Cliente",
+    nota: "",
+    esDevolucion: false
+  });
+  const html = representarMoneyVista(crearMoneyModelo(estado, {
+    tab: "proyecciones",
+    periodSource: "global",
+    expenseFrequency: "Todos"
+  }));
+
+  assert.match(html, /data-close-financial-period disabled/);
+  assert.match(html, /Podrás cerrarlo cuando finalice/);
+  assert.doesNotMatch(html, /Sin ingresos ni gastos/);
 });
 
 test("financial period movement detection uses payment, expense, and savings delivery dates", () => {
@@ -1292,7 +1336,7 @@ test("summary fallback renders zero counters instead of undefined values", () =>
   assert.doesNotMatch(html, /undefined/);
 });
 
-test("summary offers a current-period review action beside period customization", () => {
+test("summary places the current-period action inside the period navigator", () => {
   const estado = construirEstadoFrontend("2026-12-05");
   estado.config.selectorGlobal = {
     ...estado.config.selectorGlobal,
@@ -1310,10 +1354,9 @@ test("summary offers a current-period review action beside period customization"
     html.indexOf("</div>\n  </div>\n\n  <section class=\"hero-card\"")
   );
 
-  assert.doesNotMatch(barraNavegacion, /data-period-step="today"/);
+  assert.match(barraNavegacion, /data-period-step="today"[^>]*aria-label="Volver al período actual"/);
   assert.match(accionesPeriodo, /data-period-customize/);
-  assert.match(accionesPeriodo, /data-period-step="today"[^>]*aria-label="Ver el período actual del resumen"/);
-  assert.match(accionesPeriodo, /Ver período actual/);
+  assert.doesNotMatch(accionesPeriodo, /data-period-step="today"/);
 });
 
 test("summary period controls render before the backend metrics request completes", async () => {

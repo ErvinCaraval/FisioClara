@@ -9,7 +9,6 @@ import { confirmarDialog } from "../ui/modal.js";
 import {
   asegurarPeriodoAbierto,
   desbloquearPersonalizacionPeriodo,
-  eliminarCitasDePeriodosCerrados,
   periodoTieneIngresosOGastos,
   movimientoPerteneceAlPeriodo
 } from "../core/financial-periods.js";
@@ -95,6 +94,12 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         );
         return;
       }
+      if (contexto.fin > estado.meta.hoyISO) {
+        mostrarToast(
+          `No se puede cerrar este período todavía. Termina el ${formatearFechaCorto(contexto.fin)}.`
+        );
+        return;
+      }
       if (!periodoTieneIngresosOGastos(estado, contexto)) {
         mostrarToast("No se puede cerrar el período sin ingresos ni gastos. Registra al menos un ingreso o un gasto.");
         return;
@@ -143,7 +148,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         message: [
           `Se guardarán ${cobros.length} ingresos, ${gastos.length} gastos y ${aportes.length} aportes en ${contexto.etiqueta}.`,
           citasPeriodo.length
-            ? `Se eliminarán ${citasPeriodo.length} cita(s) asociada(s) a este período, sin importar su estado.`
+            ? `Se conservarán ${citasPeriodo.length} cita(s) asociada(s) en Agenda e historial; cerrar el período no las elimina.`
             : "No hay citas asociadas a este período.",
           mensajeRangoFuturo,
           mensajeMovimientosFuturos,
@@ -178,13 +183,12 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       for (const programacion of estado.gastosRecurrentes || []) {
         if (programacion.periodoId === periodo.id) programacion.estado = "finalizada";
       }
-      const citasEliminadas = eliminarCitasDePeriodosCerrados(estado, [periodo]);
       desbloquearPersonalizacionPeriodo(estado, periodo.id);
       almacen.addAudit(
         "Período financiero cerrado",
         contexto.etiqueta,
         "Abierto",
-        `${cobros.length} ingresos · ${gastos.length} gastos · ${aportes.length} aportes · ${citasEliminadas.length} citas eliminadas`
+        `${cobros.length} ingresos · ${gastos.length} gastos · ${aportes.length} aportes · ${citasPeriodo.length} citas conservadas`
       );
       moverPeriodoConfigurado(
         periodoConfiguracion || estado.config.selectorGlobal,
@@ -206,10 +210,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
       }
       mostrarToast(
         diezmoActualizado
-          ? `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s); cálculo del diezmo actualizado.`
+          ? `${contexto.etiqueta} archivado; ${citasPeriodo.length} cita(s) conservada(s) en Agenda; cálculo del diezmo actualizado.`
           : falloConciliacion
-            ? `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s), pero no se pudo calcular el diezmo. Revisa la sincronización.`
-            : `${contexto.etiqueta} archivado; ${citasEliminadas.length} cita(s) eliminada(s); el diezmo se actualizará al sincronizar.`,
+            ? `${contexto.etiqueta} archivado; ${citasPeriodo.length} cita(s) conservada(s) en Agenda, pero no se pudo calcular el diezmo. Revisa la sincronización.`
+            : `${contexto.etiqueta} archivado; ${citasPeriodo.length} cita(s) conservada(s) en Agenda; el diezmo se actualizará al sincronizar.`,
         { duration: 5000, variant: "period" }
       );
       alRepresentar();

@@ -62,16 +62,58 @@ $$;
 CREATE FUNCTION prevent_appointments_in_closed_periods() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  appointment_previously_stored BOOLEAN := FALSE;
 BEGIN
+  IF to_regclass('pg_temp.citas_estado_previo') IS NOT NULL THEN
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_temp.citas_estado_previo
+      WHERE id = NEW.id
+        AND fecha = NEW.fecha
+    ) INTO appointment_previously_stored;
+  END IF;
+
+  IF appointment_previously_stored THEN
+    RETURN NEW;
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM periodos_financieros
     WHERE estado = 'cerrado'
       AND NEW.fecha BETWEEN fecha_inicio AND fecha_fin
   ) THEN
-    RAISE EXCEPTION 'No se pueden guardar citas dentro de un período cerrado.'
+    RAISE EXCEPTION 'No se pueden guardar citas nuevas dentro de un período cerrado.'
       USING ERRCODE = '23514',
             CONSTRAINT = 'ck_citas_closed_period';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: prevent_early_financial_period_closures(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION prevent_early_financial_period_closures() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.estado <> 'cerrado' THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.estado = 'cerrado' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.fecha_fin > (NOW() AT TIME ZONE 'America/Bogota')::date THEN
+    RAISE EXCEPTION 'No se puede cerrar un período financiero antes de que termine.'
+      USING ERRCODE = '23514',
+            CONSTRAINT = 'ck_periodos_financieros_close_after_end';
   END IF;
 
   RETURN NEW;
@@ -1441,6 +1483,13 @@ CREATE TRIGGER trg_citas_closed_periods BEFORE INSERT OR UPDATE OF fecha ON cita
 
 
 --
+-- Name: periodos_financieros trg_periodos_financieros_close_after_end; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_periodos_financieros_close_after_end BEFORE INSERT OR UPDATE OF estado ON periodos_financieros FOR EACH ROW EXECUTE FUNCTION prevent_early_financial_period_closures();
+
+
+--
 -- Name: periodos_financieros trg_periodos_financieros_nonempty_close; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1818,7 +1867,9 @@ VALUES
   ('20270111_require_income_or_expense_for_period_closure'),
   ('20270112_add_onboarding_progress'),
   ('20270113_prevent_overlapping_closed_periods'),
-  ('20270114_persist_period_customization_restore')
+  ('20270114_persist_period_customization_restore'),
+  ('20270115_prevent_early_financial_period_closures'),
+  ('20270116_preserve_appointments_with_closed_periods')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

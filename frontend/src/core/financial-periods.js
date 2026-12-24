@@ -6,7 +6,6 @@ import {
 } from "./periods.js";
 import {
   buscarPeriodoCerradoSuperpuesto,
-  eliminarCitasDePeriodosCerrados,
   movimientoPerteneceAlPeriodo,
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros
@@ -14,7 +13,6 @@ import {
 
 export {
   buscarPeriodoCerradoSuperpuesto,
-  eliminarCitasDePeriodosCerrados,
   movimientoPerteneceAlPeriodo,
   periodoTieneIngresosOGastos,
   periodoTieneMovimientosFinancieros

@@ -182,7 +182,11 @@ prueba("defaults to the remaining period and confirms every daily expense occurr
   });
   expect(fechasEsperadas).not.toBeNull();
 
+  const periodoSeleccionado = await pagina.locator(".period-navigation-label").innerText();
   await pagina.locator("#btnAddOtroGasto").click();
+  await expect(pagina.locator(".period-assignment")).toBeVisible();
+  await expect(pagina.locator(".period-assignment")).toContainText(periodoSeleccionado);
+  await expect(pagina.locator(".period-assignment")).toContainText("No necesitas cerrar el anterior");
   await pagina.locator("#registroGastoCategoria").selectOption({
     label: "Compra diaria QA · Personal"
   });

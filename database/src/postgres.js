@@ -3,11 +3,12 @@ import pg from "pg";
 import { isDeepStrictEqual } from "node:util";
 import {
   buscarPeriodoCerradoSuperpuesto,
+  obtenerCitasEnPeriodosCerrados,
   periodoTieneIngresosOGastos
 } from "../../shared/financial-periods.js";
 import { cargarEsquemaSql } from "./schema-loader.js";
 import { ejecutarMigrations } from "./migrations.js";
-import { construirLimpioEstado } from "./state/defaults.js";
+import { construirLimpioEstado, obtenerHoyISO } from "./state/defaults.js";
 import { isoFecha } from "./state/mapping.js";
 import { leerEstadoInstantanea } from "./state/read.js";
 import {
@@ -241,6 +242,14 @@ async function verificarNuevosCierresPeriodosNoVacios(
       periodo.estado !== "cerrado" ||
       estadoPorPeriodo.get(periodo.id) === "cerrado"
     ) continue;
+    if (periodo.fin > obtenerHoyISO()) {
+      const error = new Error(
+        `No se puede cerrar el período antes de que termine el ${periodo.fin}.`
+      );
+      error.statusCode = 409;
+      error.code = "FUTURE_FINANCIAL_PERIOD";
+      throw error;
+    }
     const periodoSuperpuesto = buscarPeriodoCerradoSuperpuesto(
       [...periodosCerrados.values()],
       periodo
@@ -268,6 +277,25 @@ async function verificarNuevosCierresPeriodosNoVacios(
       throw error;
     }
   }
+}
+
+function verificarCitasFueraDePeriodosCerrados(estado, citasAnteriores = []) {
+  const fechasAnteriores = new Map(
+    citasAnteriores.map((cita) => [cita.id, cita.fecha])
+  );
+  const bloqueos = obtenerCitasEnPeriodosCerrados(
+    estado.citas,
+    estado.periodosFinancieros
+  ).filter(({ cita }) => fechasAnteriores.get(cita.id) !== cita.fecha);
+  if (!bloqueos.length) return;
+
+  const { cita, periodo } = bloqueos[0];
+  const error = new Error(
+    `No se puede guardar la cita del ${cita.fecha}: pertenece al período financiero cerrado "${periodo.etiqueta}".`
+  );
+  error.statusCode = 409;
+  error.code = "APPOINTMENT_IN_CLOSED_PERIOD";
+  throw error;
 }
 
 async function eliminarEsquemasDePrueba(baseDatosUrl, esquemaBase) {
@@ -822,6 +850,9 @@ export async function crearBaseDatos(baseDatosUrl, {
           new Set(periodosEliminables)
         );
       }
+      const citasAnteriores = instantaneaAnterior?.state.citas ||
+        (await cliente.query("SELECT id, fecha::text AS fecha FROM citas")).rows;
+      verificarCitasFueraDePeriodosCerrados(estado, citasAnteriores);
       const siguienteRevision = actualRevision + 1;
       if (
         instantaneaAnterior &&

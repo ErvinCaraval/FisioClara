@@ -52,7 +52,7 @@ Devuelve la instantánea PostgreSQL del usuario.
 
 Body: `{ "state": ..., "expectedRevision": number }`.
 
-Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre de un período que no tenga al menos un ingreso o un gasto registrado; los aportes por sí solos no habilitan el cierre.
+Valida el estado completo, protección de períodos cerrados y revisión optimista. Rechaza con `409` el cierre anticipado de un período cuyo fin todavía no llega, el cierre de un período que no tenga al menos un ingreso o un gasto registrado, y la creación o el cambio de fecha de citas dentro de períodos cerrados. Las citas ya existentes se conservan y pueden actualizarse sin cambiar su fecha; los aportes por sí solos no habilitan el cierre.
 
 Los gastos vinculados a un período deben conservar su fecha de ocurrencia dentro de ese rango y coincidente con `fecha`. Las frecuencias y las ocurrencias de gastos programados se validan con el mismo calendario compartido que usa el frontend.
 
@@ -62,13 +62,13 @@ Body vacío. Restaura el estado limpio del usuario.
 
 ### `POST /api/backup/restore`
 
-Restaurar una copia de seguridad validada.
+Restaurar una copia de seguridad validada. También rechaza citas nuevas o movidas a fechas dentro de períodos cerrados y cierres anticipados.
 
 ### `POST /api/periods/closed/delete`
 
 Body: `{ "ids": string[], "expectedRevision": number }`.
 
-Solo elimina períodos cerrados y movimientos dependientes válidos. Devuelve también `deletedAppointmentCount` y `deletedAppointmentIds` asociados a las citas del período eliminado.
+Elimina períodos cerrados y sus movimientos financieros dependientes válidos, pero conserva todas las citas de Agenda e historial. La respuesta incluye `preservedAppointmentCount`.
 
 ### `GET /api/metrics`
 

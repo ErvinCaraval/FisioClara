@@ -53,10 +53,9 @@ export function representarResumenVista({
     periodNavigation: representarNavegacionPeriodo(
       rango,
       configuracion,
-      false,
+      mostrarHoyBoton,
       "Navegación del período global"
     ),
-    showTodayButton: mostrarHoyBoton,
     periodCustomization: representarPersonalizacionPeriodo(configuracion, {
       locked: Boolean(mensajeBloqueoPersonalizacion),
       referenceISO: hoyISO,

@@ -33,6 +33,8 @@ Las migraciones se encuentran en `database/migrations/` y son inmutables una vez
 | `20270102_allow_anchor_in_exact_periods.sql` | Permite anclas válidas en rangos exactos personalizados. |
 | `20270103_prevent_empty_financial_period_closures.sql` | Impide cerrar períodos sin cobros, gastos ni aportes registrados. |
 | `20270104_prevent_appointments_in_closed_periods.sql` | Impide programar citas dentro de períodos cerrados. |
+| `20270116_preserve_appointments_with_closed_periods.sql` | Conserva las citas ya existentes al cerrar períodos y deja que se actualicen sin cambiar su fecha; las nuevas citas o cambios de fecha dentro de cierres siguen bloqueados. |
+| `20270115_prevent_early_financial_period_closures.sql` | Impide cerrar un período financiero antes de su fecha final en la zona horaria de Bogotá. |
 | `20270105_bound_recurring_expenses_to_periods.sql` | Vincula las programaciones recurrentes nuevas a un período financiero. |
 | `20270106_add_manual_income_sources.sql` | Añade fuentes dinámicas y metadatos de ingresos manuales. |
 | `20270107_normalize_period_configurations.sql` | Elimina la duplicación de la configuración activa de período y la conserva por opción. |

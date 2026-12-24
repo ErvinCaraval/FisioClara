@@ -1,5 +1,9 @@
 import { agregarDiasISO, formatearFechaCorto } from "../../core/periods.js";
-import { asegurarPeriodoAbierto, obtenerContextoPeriodo } from "../../core/financial-periods.js";
+import {
+  asegurarPeriodoAbierto,
+  buscarPeriodoCerradoSuperpuesto,
+  obtenerContextoPeriodo
+} from "../../core/financial-periods.js";
 import { obtenerAlmacen } from "../../core/store.js";
 import {
   obtenerCitaConflicts,
@@ -25,6 +29,23 @@ function diasEntre(inicio, fin) {
 
 function shiftDiaSemana(diaSemana, diaDesplazamiento) {
   return ((diaSemana + (diaDesplazamiento % 7)) % 7 + 7) % 7;
+}
+
+function validarFechasFueraDePeriodosCerrados(cambios, estado, toast) {
+  for (const { fecha, fechaAnterior = null } of cambios) {
+    if (fecha === fechaAnterior) continue;
+    const periodo = buscarPeriodoCerradoSuperpuesto(estado.periodosFinancieros, {
+      id: null,
+      inicio: fecha,
+      fin: fecha
+    });
+    if (!periodo) continue;
+    toast(
+      `No se puede guardar una cita el ${formatearFechaCorto(fecha)} porque pertenece al período cerrado "${periodo.etiqueta}". No se guardaron cambios.`
+    );
+    return false;
+  }
+  return true;
 }
 
 function actualizarSeriesForUnicoEdit(estado, seriesIdentificador) {
@@ -153,6 +174,14 @@ export async function guardarCita({
         estado: estadoCita
       }
     }));
+    if (!validarFechasFueraDePeriodosCerrados(
+      updates.map(({ appointment: cita, next: siguiente }) => ({
+        fecha: siguiente.fecha,
+        fechaAnterior: cita.fecha
+      })),
+      estado,
+      toast
+    )) return;
     let citasAComprobar = estado.citas.filter((cita) => !destinoIds.has(cita.id));
     let tieneConflicto = false;
     for (const { appointment: cita, next: siguiente } of updates) {
@@ -274,6 +303,11 @@ export async function guardarCita({
     toast("No se pudieron generar las fechas de las citas");
     return;
   }
+  if (!validarFechasFueraDePeriodosCerrados(
+    dates.map((citaFecha) => ({ fecha: citaFecha })),
+    estado,
+    toast
+  )) return;
 
   const obtenerFechasMarcadas = (selector) =>
     new Set(

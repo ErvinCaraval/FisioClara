@@ -104,7 +104,7 @@ export function crearHelpPanel({
     ),
     crearFaq(
       "¿Qué pasa al cerrar un período?",
-      "El cierre archiva ingresos, gastos y aportes fechados en el rango y los bloquea para edición. También elimina todas las citas del rango, sin importar su estado. Revisa la confirmación, incluidas las fechas futuras, antes de aceptar: el cierre no se puede deshacer."
+      "El cierre archiva ingresos, gastos y aportes fechados en el rango y los bloquea para edición. Las citas ya existentes se conservan en Agenda e historial; puedes actualizar su estado o nota, pero no moverlas dentro de un período cerrado ni crear citas nuevas en él. Revisa las fechas del rango antes de confirmar: el cierre financiero no se puede deshacer."
     ),
     crearFaq("¿Qué contiene el historial?", "Resultados acumulados, movimientos, exportaciones y períodos cerrados. Puedes descargar PDF o Excel; eliminar un período o todo el historial requiere confirmación y no se puede deshacer."),
     crearFaq(

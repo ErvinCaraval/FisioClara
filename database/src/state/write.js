@@ -104,6 +104,17 @@ export async function escribirPersonalizacionPeriodoInternal(cliente, estado, re
  * @sideeffect Reemplaza el estado de dominio, actualizando los períodos existentes de forma incremental.
  */
 export async function escribirEstadoInternal(cliente, estado, revision) {
+  await cliente.query(
+    `CREATE TEMP TABLE IF NOT EXISTS citas_estado_previo (
+       id TEXT PRIMARY KEY,
+       fecha DATE NOT NULL
+     ) ON COMMIT DELETE ROWS`
+  );
+  await cliente.query("TRUNCATE TABLE pg_temp.citas_estado_previo");
+  await cliente.query(
+    `INSERT INTO pg_temp.citas_estado_previo (id, fecha)
+     SELECT id, fecha FROM citas`
+  );
   const eliminarTables = [
     "asignaciones_cobro", "cita_servicios", "paciente_servicios", "serie_cita_dias",
     "configuraciones_apartado", "deducciones_apartado",

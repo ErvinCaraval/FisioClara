@@ -18,6 +18,16 @@ export function buscarPeriodoCerradoSuperpuesto(periodos, rango) {
   ) || null;
 }
 
+export function obtenerCitasEnPeriodosCerrados(citas, periodos) {
+  const cerrados = (periodos || []).filter((periodo) => periodo.estado === "cerrado");
+  return (citas || []).flatMap((cita) => {
+    const periodo = cerrados.find(
+      (elemento) => cita.fecha >= elemento.inicio && cita.fecha <= elemento.fin
+    );
+    return periodo ? [{ cita, periodo }] : [];
+  });
+}
+
 /**
  * Determina si el período contiene al menos un ingreso o gasto asociado.
  * @param {object} estado Estado financiero normalizado de la aplicación.
@@ -50,49 +60,6 @@ export function periodoTieneMovimientosFinancieros(estado, periodo) {
     )
   );
   return periodoTieneIngresosOGastos(estado, periodo) || tieneAportes;
-}
-
-/**
- * Elimina todas las citas dentro de períodos cerrados y reconcilia sus series.
- * @param {object} estado Estado mutable de la aplicación.
- * @param {Array<object>} periodosCerrados Períodos cerrados cuyos rangos deben quedar sin citas.
- * @returns {Array<string>} Identificadores de las citas eliminadas.
- */
-export function eliminarCitasDePeriodosCerrados(estado, periodosCerrados) {
-  const periodos = (periodosCerrados || []).filter((periodo) => periodo.estado === "cerrado");
-  const citasEliminadas = (estado.citas || []).filter((cita) =>
-    periodos.some((periodo) => cita.fecha >= periodo.inicio && cita.fecha <= periodo.fin)
-  );
-  const idsEliminados = new Set(citasEliminadas.map((cita) => cita.id));
-  estado.citas = (estado.citas || []).filter((cita) => !idsEliminados.has(cita.id));
-
-  const seriesPorId = new Map((estado.seriesCitas || []).map((serie) => [serie.id, serie]));
-  const miembrosPorSerie = new Map();
-  for (const cita of estado.citas || []) {
-    if (!cita.serieId) continue;
-    if (!seriesPorId.has(cita.serieId)) {
-      delete cita.serieId;
-      continue;
-    }
-    const miembros = miembrosPorSerie.get(cita.serieId) || [];
-    miembros.push(cita);
-    miembrosPorSerie.set(cita.serieId, miembros);
-  }
-
-  estado.seriesCitas = (estado.seriesCitas || []).filter((serie) => {
-    const miembros = miembrosPorSerie.get(serie.id) || [];
-    if (miembros.length < 2) {
-      miembros.forEach((cita) => delete cita.serieId);
-      return false;
-    }
-    miembros.sort((primera, segunda) => primera.fecha.localeCompare(segunda.fecha));
-    serie.fechaInicio = miembros[0].fecha;
-    if (serie.fin?.tipo === "cantidad") serie.fin.cantidad = miembros.length;
-    else if (serie.fin?.tipo === "fecha") serie.fin.fecha = miembros[miembros.length - 1].fecha;
-    return true;
-  });
-
-  return [...idsEliminados];
 }
 
 export { movimientoPerteneceAlPeriodo };

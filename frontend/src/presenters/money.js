@@ -473,6 +473,7 @@ function crearProyeccionesModelo(estado, {
       contextoPeriodo
     ),
     periodCanClose: periodoTieneIngresosOGastos(estado, contextoPeriodo),
+    periodCanCloseByEndDate: contextoPeriodo.fin <= estado.meta.hoyISO,
     showTodayButton: estado.meta.hoyISO < rango.start || estado.meta.hoyISO > rango.end,
     periodOptions: PERIODO_OPCIONES,
     projectionPeriodCount: cantidadPeriodos,

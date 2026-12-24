@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { leerJsonCuerpo } from "../http/request-body.js";
 import { enviarJson } from "../http/response.js";
-import { eliminarCitasPendientesDePeriodos } from "../period-appointments.js";
 import { validarEstadoPayload } from "../validation.js";
 
 function crearErrorSolicitud(mensaje, statusCode = 400) {
@@ -39,7 +38,7 @@ function obtenerCobroOrigen(pago) {
  * @param {{req: Object, res: Object, dbUsuario: Object, configuracion: Object}} contexto
  * @returns {Promise<void>} Responde con el nuevo estado, revisión y conteos eliminados.
  * @throws {Error} Errores HTTP `400` por formato inválido o `409` por conflicto de revisión/devoluciones.
- * @sideeffect Elimina períodos, movimientos, deducciones de diezmo y citas pendientes asociadas en PostgreSQL.
+ * @sideeffect Elimina períodos y movimientos financieros asociados, conservando las citas.
  */
 export async function manejarEliminarPeriodosCerrados({ req, res, dbUsuario, configuracion }) {
   const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
@@ -98,9 +97,10 @@ export async function manejarEliminarPeriodosCerrados({ req, res, dbUsuario, con
   }
 
   const siguienteEstado = structuredClone(instantanea.state);
-  const citasEliminadas = eliminarCitasPendientesDePeriodos(
-    siguienteEstado,
-    periodosSeleccionados
+  const citasConservadas = siguienteEstado.citas.filter((cita) =>
+    periodosSeleccionados.some((periodo) =>
+      cita.fecha >= periodo.inicio && cita.fecha <= periodo.fin
+    )
   );
   const periodos = new Map(
     periodosSeleccionados.map((periodo) => [periodo.id, periodo])
@@ -157,9 +157,9 @@ export async function manejarEliminarPeriodosCerrados({ req, res, dbUsuario, con
     fechaHora: obtenerFechaHoraBogota(),
     usuario: "Titular",
     accion: "Eliminar períodos cerrados",
-    detalle: `${periodosSeleccionados.length} período(s), ${citasEliminadas.length} cita(s) pendiente(s) y sus movimientos asignados`,
+    detalle: `${periodosSeleccionados.length} período(s), ${citasConservadas.length} cita(s) conservada(s) y sus movimientos asignados`,
     anterior: `${cobrosAEliminar.length} cobro(s), ${gastosAEliminar.length} gasto(s)`,
-    nuevo: "Eliminados permanentemente"
+    nuevo: "Períodos y movimientos financieros eliminados; citas conservadas"
   });
   validarEstadoPayload(siguienteEstado);
 
@@ -174,7 +174,6 @@ export async function manejarEliminarPeriodosCerrados({ req, res, dbUsuario, con
     deletedPaymentCount: cobrosAEliminar.length,
     deletedExpenseCount: gastosAEliminar.length,
     deletedTitheDeductionCount: deduccionesEliminadas,
-    deletedAppointmentCount: citasEliminadas.length,
-    deletedAppointmentIds: citasEliminadas
+    preservedAppointmentCount: citasConservadas.length
   });
 }

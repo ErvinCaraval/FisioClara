@@ -9,6 +9,18 @@ import {
   esperarForRemotoEstado
 } from "./support.js";
 
+prueba("identifies the selected period before registering manual income", async ({ page: pagina }) => {
+  await navegarA(pagina, "dinero");
+  await pagina.locator('[data-din-tab="ingresos"]').click();
+  const periodoSeleccionado = await pagina.locator(".period-navigation-label").innerText();
+
+  await pagina.locator("#btnAddManualIncome").click();
+  await expect(pagina.locator(".period-assignment")).toBeVisible();
+  await expect(pagina.locator(".period-assignment")).toContainText(periodoSeleccionado);
+  await expect(pagina.locator(".period-assignment")).toContainText("No necesitas cerrar el anterior");
+  await pagina.locator("#modalBackdrop [data-close-modal]").click();
+});
+
 prueba("validates overlapping appointments and creates a weekly appointment series", async ({ page: pagina, request: solicitud }) => {
   await crearPersona(pagina, "Agenda Ejemplo");
   const inicial = await esperarForRemotoEstado(solicitud, (estado) =>
@@ -140,6 +152,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
   page: pagina,
   request: solicitud
 }) => {
+  await pagina.locator('[data-hoy-per="1d"]').click();
   await crearPersona(pagina, "Historial Ejemplo");
   let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.pacientes.some((persona) => persona.nombre === "Historial Ejemplo")
@@ -162,17 +175,15 @@ prueba("closes the selected financial period and exposes its assigned movements 
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   const rangoCerrado = await pagina.locator(".period-navigation-label").first().textContent();
   await pagina.locator("[data-close-financial-period]").click();
-  const [anio, mes] = fecha.split("-").map(Number);
-  const finDelMes = new Date(Date.UTC(anio, mes, 0)).toISOString().slice(0, 10);
-  if (fecha < finDelMes) {
-    await expect(pagina.locator("#modalBackdrop .callout-warn")).toContainText("rango termina el");
-  }
+  await expect(pagina.locator("#modalSheet"))
+    .toContainText("Se conservarán 1 cita(s) asociada(s) en Agenda e historial");
   await pagina.locator("#btnConfirmAccept").click();
   estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.periodosFinancieros.some((periodo) => periodo.estado === "cerrado")
   );
   const periodoCerrado = estado.periodosFinancieros.find((periodo) => periodo.estado === "cerrado");
   expect(estado.cobros[0].periodoId).toBe(periodoCerrado.id);
+  expect(estado.citas.map((elemento) => elemento.id)).toContain(cita.id);
   await pagina.reload();
   await expect(pagina.locator(".income-payments")).toContainText("Aún no hay ingresos");
   await expect(pagina.locator(".period-navigation-label").first()).not.toHaveText(rangoCerrado);
@@ -201,6 +212,8 @@ prueba("closes the selected financial period and exposes its assigned movements 
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoSiguiente);
   await expect(pagina.locator(".appointment-empty")).toContainText("Tu agenda está despejada");
   await expect(pagina.locator(".appointment-card")).toHaveCount(0);
+  await pagina.locator(".agenda-period-navigation [data-period-step='prev']").click();
+  await expect(pagina.locator(".appointment-card")).toContainText("Historial Ejemplo");
 
   await navegarA(pagina, "historial");
   await expect(pagina.getByRole("heading", { name: "Historial de movimientos" })).toBeVisible();

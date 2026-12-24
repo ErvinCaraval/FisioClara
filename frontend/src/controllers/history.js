@@ -3,7 +3,6 @@ import { formatearCOP } from "../core/formatters.js";
 import { formatearFechaCorto, obtenerHoyISO } from "../core/periods.js";
 import { descargarBlob } from "../core/dom.js";
 import { obtenerAlmacen } from "../core/store.js";
-import { obtenerCitasPendientesEnPeriodos } from "../domain/appointments.js";
 import { construirHistorialXLSX } from "../domain/history-export.js";
 import { obtenerGastoTipo } from "../domain/expense-display.js";
 import { representarPlantilla } from "../core/templates.js";
@@ -323,10 +322,10 @@ export function crearHistorialControlador({
       );
       const cobros = (estado.cobros || []).filter((pago) => idsSeleccionados.has(pago.periodoId)).length;
       const gastos = (estado.otrosGastos || []).filter((gasto) => idsSeleccionados.has(gasto.periodoId)).length;
-      const citasPendientes = obtenerCitasPendientesEnPeriodos(
-        estado.citas,
-        periodosOriginalesSeleccionados,
-        periodosCerrados.filter((periodo) => !idsSeleccionados.has(periodo.id))
+      const citasConservadas = (estado.citas || []).filter((cita) =>
+        periodosOriginalesSeleccionados.some(
+          (periodo) => cita.fecha >= periodo.inicio && cita.fecha <= periodo.fin
+        )
       ).length;
       const aportes = (estado.apartados || []).reduce(
         (total, apartado) => total + (apartado.entregas || []).filter(
@@ -338,7 +337,7 @@ export function crearHistorialControlador({
       try {
         const aceptado = await confirm({
           title: esEliminacionCompleta ? "Eliminar todo el historial cerrado" : "Eliminar período cerrado",
-          message: `Se eliminarán permanentemente ${seleccionados.length} período(s), ${cobros} cobro(s), ${gastos} gasto(s) y ${citasPendientes} cita(s) programada(s) o confirmada(s) dentro de esos períodos. Las citas realizadas, canceladas, no asistidas y las cubiertas por otro período cerrado se conservarán. Esta acción no se puede deshacer. Los pacientes y las entregas de diezmo no se eliminarán; las deducciones de diezmo dentro del rango eliminado sí se limpiarán. ${aportes} aporte(s) a reglas se conservarán, pero se desvincularán del historial eliminado.`,
+          message: `Se eliminarán permanentemente ${seleccionados.length} período(s), ${cobros} cobro(s) y ${gastos} gasto(s). Las ${citasConservadas} cita(s) de Agenda e historial se conservarán, incluso si están pendientes; quitar el cierre financiero no borra el historial de atenciones. Esta acción no se puede deshacer. Los pacientes y las entregas de diezmo no se eliminarán; las deducciones de diezmo dentro del rango eliminado sí se limpiarán. ${aportes} aporte(s) a reglas se conservarán, pero se desvincularán del historial eliminado.`,
           confirmLabel: "Eliminar permanentemente",
           danger: true
         });
@@ -346,8 +345,8 @@ export function crearHistorialControlador({
 
         const resultado = await store.deleteClosedPeriods(ids);
         const eliminados = resultado.deletedPeriodIds?.length || ids.length;
-        const citasEliminadas = resultado.deletedAppointmentCount ?? citasPendientes;
-        notify(`${eliminados} período(s), ${citasEliminadas} cita(s) pendiente(s) y sus movimientos fueron eliminados.`);
+        const citasConservadasEnServidor = resultado.preservedAppointmentCount ?? citasConservadas;
+        notify(`${eliminados} período(s) y sus movimientos financieros fueron eliminados; se conservaron ${citasConservadasEnServidor} cita(s) de Agenda.`);
       } catch (error) {
         notify(error.message || "No se pudieron eliminar los períodos. Inténtalo de nuevo.");
       } finally {

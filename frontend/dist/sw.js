@@ -1,13 +1,13 @@
-const CACHE_NAME = "fisioclara-63880b9441";
+const CACHE_NAME = "fisioclara-1b101b048c";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icons/icon.svg",
-  "./assets/app.38c0831fb2.css",
-  "./assets/app.e89e38bc11.js",
-  "./assets/admin.e3510a9b3e.css",
-  "./assets/admin.825dd0b91e.js"
+  "./assets/app.7a6bb134a5.css",
+  "./assets/app.9c44e4869f.js",
+  "./assets/admin.ef4cd787ac.css",
+  "./assets/admin.7e5e380072.js"
 ];
 
 self.addEventListener("install", (event) => {

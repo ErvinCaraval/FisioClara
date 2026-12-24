@@ -8,7 +8,6 @@ import {
 } from "./migrations.js";
 import { obtenerActualHoraBogota, obtenerHoyISO } from "./periods.js";
 import { obtenerNavegadorAlmacenamiento } from "./storage.js";
-import { conciliarCitaSeries } from "../domain/appointments.js";
 
 const VALOR_AUSENTE = Symbol("valor ausente");
 
@@ -506,9 +505,6 @@ export function crearAlmacen({
         estado.periodosFinancieros = estado.periodosFinancieros.filter(
           (periodo) => !idsEliminados.has(periodo.id)
         );
-        const citasEliminadas = new Set(resultado.deletedAppointmentIds || []);
-        estado.citas = estado.citas.filter((cita) => !citasEliminadas.has(cita.id));
-        if (citasEliminadas.size) conciliarCitaSeries(estado);
         estado.cobros = estado.cobros.filter((pago) => !idsEliminados.has(pago.periodoId));
         estado.otrosGastos = estado.otrosGastos.filter((gasto) => !idsEliminados.has(gasto.periodoId));
         const diezmo = estado.apartados.find(

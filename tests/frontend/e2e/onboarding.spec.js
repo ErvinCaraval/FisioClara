@@ -54,7 +54,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("¿Qué pasa al cerrar un período?");
   await expect(pagina.locator(".onboarding-help-panel"))
-    .toContainText("elimina todas las citas del rango");
+    .toContainText("Las citas ya existentes se conservan en Agenda e historial");
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(1);
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   const checklistLabels = await pagina.locator(".onboarding-checklist-item strong").allTextContents();

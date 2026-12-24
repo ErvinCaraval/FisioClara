@@ -102,7 +102,7 @@ export function enviarRemotoEstado(estado, esperadoRevision) {
  * Solicita al servidor la eliminación transaccional de períodos cerrados y sus movimientos dependientes.
  * @param {string[]} ids Identificadores de períodos cerrados a eliminar.
  * @param {number} esperadoRevision Revisión esperada en servidor.
- * @returns {Promise<object>} Resultado con estado actualizado e IDs de citas eliminadas.
+ * @returns {Promise<object>} Resultado con estado actualizado y cantidad de citas conservadas.
  */
 export function eliminarRemotoPeriodosCerrados(ids, esperadoRevision) {
   return solicitudJson("./api/periods/closed/delete", {

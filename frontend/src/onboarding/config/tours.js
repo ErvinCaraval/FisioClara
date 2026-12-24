@@ -72,11 +72,11 @@ const usuarioTours = [
     routeLabel: "Resumen",
     steps: [
       {
-        selector: ".hero-card",
+        selector: ".hero-amount",
         routeLabel: "Resumen",
         title: "Tu panorama",
-        description: "Aquí ves la ganancia neta y los indicadores del período seleccionado.",
-        action: "Revisar resumen",
+        description: "Aquí ves la ganancia neta del período seleccionado.",
+        action: "Revisar ganancia neta",
         placement: "bottom"
       },
       {
@@ -285,7 +285,7 @@ const usuarioTours = [
     routeLabel: "Resumen",
     steps: [
       {
-        selector: ".summary-toolbar",
+        selector: ".summary-toolbar .period-options-control",
         routeLabel: "Resumen",
         title: "Elige la frecuencia",
         description: "Observa las frecuencias disponibles. En esta práctica no cambiaremos la selección real.",

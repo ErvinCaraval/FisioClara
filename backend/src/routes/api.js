@@ -11,7 +11,7 @@ import { enviarJson } from "../http/response.js";
 import { manejarAdminRutas } from "./admin.js";
 import { manejarEliminarPeriodosCerrados } from "./closed-periods.js";
 import { manejarCronRutas } from "./cron.js";
-import { eliminarCitasDePeriodosCerrados } from "../period-appointments.js";
+import { validarCitasFueraDePeriodosCerrados } from "../period-appointments.js";
 
 function errorSolicitud(mensaje, statusCode = 400) {
   const error = new Error(mensaje);
@@ -139,10 +139,10 @@ export async function manejarApiSolicitud({
     const candidatoEstado = cuerpo?.state ?? cuerpo;
     const esperadoRevision = cuerpo?.expectedRevision ?? null;
     validarEstadoPayload(candidatoEstado);
-    eliminarCitasDePeriodosCerrados(
-      candidatoEstado,
-      candidatoEstado.periodosFinancieros
-    );
+    const instantaneaActual = typeof dbUsuario.readState === "function"
+      ? await dbUsuario.readState()
+      : null;
+    validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
     const guardado = await dbUsuario.writeState(candidatoEstado, {
       expectedRevision: esperadoRevision,
       protectClosedPeriods: true
@@ -169,6 +169,10 @@ export async function manejarApiSolicitud({
     const cuerpo = await leerJsonCuerpo(req, configuracion.maxBodyBytes);
     const candidatoEstado = cuerpo?.state ?? cuerpo;
     validarEstadoPayload(candidatoEstado);
+    const instantaneaActual = typeof dbUsuario.readState === "function"
+      ? await dbUsuario.readState()
+      : null;
+    validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
     await dbUsuario.writeState(candidatoEstado, { expectedRevision: null });
     const resultado = procesarGastosUsuario
       ? await procesarGastosUsuario()

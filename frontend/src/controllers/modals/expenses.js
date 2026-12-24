@@ -16,6 +16,7 @@ import { leerEnteroSeguro } from "../../domain/validation.js";
 import { confirmarDialog, abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
 import { configurarEditorFormulaGasto } from "./expense-formula.js";
+import { representarContextoPeriodo } from "../../views/period-navigation.js";
 import {
   frecuenciaGastoPermitida,
   generarFechasGastoEnRango
@@ -76,7 +77,9 @@ export function abrirRegistrarGastoModal({
   abrirPanel(
     representarPlantilla("modal-expense-register", {
       frequencyGroups,
-      periodLabel: contextoPeriodo.etiqueta
+      periodAssignment: representarContextoPeriodo(contextoPeriodo.etiqueta, {
+        message: "El gasto quedará asociado a este período. No necesitas cerrar el anterior."
+      })
     }),
     (panel, cerrar) => {
       const categoriaEl = panel.querySelector("#registroGastoCategoria");
@@ -128,7 +131,6 @@ export function abrirRegistrarGastoModal({
           paymentPending: estadoPagoPredeterminado === "pendiente",
           minDate: contextoPeriodo.inicio,
           maxDate: contextoPeriodo.fin,
-          periodLabel: contextoPeriodo.etiqueta,
           formulaExpression: ""
         });
 
@@ -374,7 +376,12 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
       hasCategories: categorias.length > 0,
       hasCategoryOption: formularioCategorias.length > 0,
       defaultDate: existente?.fecha || estado.meta.hoyISO,
-      periodLabel: contextoPeriodo.etiqueta,
+      periodAssignment: representarContextoPeriodo(contextoGastoExistente.etiqueta, {
+        title: existente ? "Período del gasto" : "Período de registro",
+        message: existente
+          ? "Al guardar, el gasto seguirá asociado a este período."
+          : "El gasto quedará asociado a este período. No necesitas cerrar el anterior."
+      }),
       periodClosed: periodoCerrado,
       defaultOccurrenceDate: existente?.fechaOcurrencia || existente?.fecha || estado.meta.hoyISO,
       defaultPaymentDate: initialPaymentStatus === "pagado" && existente?.estadoPago === "pendiente"
@@ -677,7 +684,10 @@ export function abrirGastoRecurrenteModal(gastoRecurrenteId, {
       defaultEnd: usarFechasExistentes ? fechaFinExistente : contextoPeriodo.fin,
       minDate: contextoPeriodo.inicio,
       maxDate: contextoPeriodo.fin,
-      periodLabel: contextoPeriodo.etiqueta,
+      periodAssignment: representarContextoPeriodo(contextoPeriodo.etiqueta, {
+        title: "Período de la programación",
+        message: "La programación usará este período; crearla no cierra el anterior."
+      }),
       isEditing: Boolean(existente),
       submitLabel: existente ? "Guardar programación" : "Crear programación"
     }),

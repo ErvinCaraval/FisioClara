@@ -3,7 +3,7 @@
     <h3>Registrar gasto</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
-  <div class="expense-schedule-period">Período: <strong>{{periodLabel}}</strong></div>
+  {{{periodAssignment}}}
   <section class="expense-schedule-section" aria-labelledby="expenseRegisterDetailsTitle">
     <div class="expense-schedule-section-heading">
       <h4 id="expenseRegisterDetailsTitle">Detalles del gasto</h4>
@@ -144,6 +144,7 @@
     <h3>{{title}}</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
+  {{{periodAssignment}}}
   <div class="field-group">
     <span class="field-label">Frecuencia de la categoría</span>
     <div id="otroGastoFrecuencia" class="input-box" aria-readonly="true">{{initialFrequency}}</div>
@@ -262,7 +263,7 @@
     <h3>{{title}}</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
-  <div class="expense-schedule-period">Período: <strong>{{periodLabel}}</strong></div>
+  {{{periodAssignment}}}
   <section class="expense-schedule-section" aria-labelledby="expenseScheduleDetailsTitle">
     <div class="expense-schedule-section-heading">
       <h4 id="expenseScheduleDetailsTitle">Detalles del gasto</h4>

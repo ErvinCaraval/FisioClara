@@ -10,7 +10,7 @@ import {
 } from "../../frontend/src/core/period-config.js";
 import {
   avanzarPeriodoCerradoSeleccionado,
-  eliminarCitasDePeriodosCerrados
+  buscarPeriodoCerradoSuperpuesto
 } from "../../frontend/src/core/financial-periods.js";
 import { construirFinanceCSV } from "../../frontend/src/domain/reports.js";
 
@@ -55,7 +55,7 @@ test("resolvePeriodRange computes calendar bounds for all periodicities", () => 
   assert.equal(quincena.nextEnd, "2026-01-31");
 });
 
-test("period close cleanup removes every appointment state only inside the closed range", () => {
+test("closed-period lookup leaves existing appointment records untouched", () => {
   const estado = {
     periodosFinancieros: [{
       id: "period_closed",
@@ -74,13 +74,16 @@ test("period close cleanup removes every appointment state only inside the close
     seriesCitas: []
   };
 
-  const eliminados = eliminarCitasDePeriodosCerrados(
-    estado,
-    estado.periodosFinancieros
+  const citasAntes = structuredClone(estado.citas);
+  assert.equal(
+    buscarPeriodoCerradoSuperpuesto(estado.periodosFinancieros, {
+      id: null,
+      inicio: "2026-10-10",
+      fin: "2026-10-10"
+    }).id,
+    "period_closed"
   );
-
-  assert.deepEqual(eliminados, ["pending", "confirmed", "completed", "cancelled", "no_show"]);
-  assert.deepEqual(estado.citas.map((cita) => cita.id), ["outside"]);
+  assert.deepEqual(estado.citas, citasAntes);
 });
 
 test("resolvePeriodRange supports anchored cycles and inclusive custom ranges", () => {

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { crearBaseDatos } from "../../database/src/postgres.js";
+import { crearBaseDatos, obtenerHoyISO } from "../../database/src/postgres.js";
 import { ejecutarMigrations, migrationVersions } from "../../database/src/migrations.js";
 import { cargarEsquemaSql } from "../../database/src/schema-loader.js";
 
@@ -1160,6 +1160,8 @@ test("period options use one catalog and all period fields reference it", async 
 
 test("closed financial periods cannot overlap and customization recovery persists", async () => {
   const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
+  const hoy = obtenerHoyISO();
+  const inicioMes = `${hoy.slice(0, 7)}-01`;
   try {
     const periodoAnterior = await baseDatos.readState();
     const estadoConRespaldo = structuredClone(periodoAnterior.state);
@@ -1176,12 +1178,14 @@ test("closed financial periods cannot overlap and customization recovery persist
     await grupoConexiones.query(
       `INSERT INTO periodos_financieros
          (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado)
-       VALUES ('period_month', '1m', 'Diciembre', '2026-12-01', '2026-12-31', 'abierto')`
+       VALUES ('period_month', '1m', 'Mes actual', $1, $2, 'abierto')`,
+      [inicioMes, hoy]
     );
     await grupoConexiones.query(
       `INSERT INTO cobros
          (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
-       VALUES ('payment_month', 1, 'period_month', '2026-12-10', 10000, 'Efectivo', 'Cliente', '')`
+       VALUES ('payment_month', 1, 'period_month', $1, 10000, 'Efectivo', 'Cliente', '')`,
+      [hoy]
     );
     await grupoConexiones.query(
       `UPDATE periodos_financieros
@@ -1191,12 +1195,14 @@ test("closed financial periods cannot overlap and customization recovery persist
     await grupoConexiones.query(
       `INSERT INTO periodos_financieros
          (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado)
-       VALUES ('period_day', '1d', '20 diciembre', '2026-12-20', '2026-12-20', 'abierto')`
+       VALUES ('period_day', '1d', 'Hoy', $1, $1, 'abierto')`,
+      [hoy]
     );
     await grupoConexiones.query(
       `INSERT INTO cobros
          (id, sort_order, periodo_id, fecha, monto, medio, pagador, nota)
-       VALUES ('payment_day', 2, 'period_day', '2026-12-20', 25000, 'Efectivo', 'Cliente', '')`
+       VALUES ('payment_day', 2, 'period_day', $1, 25000, 'Efectivo', 'Cliente', '')`,
+      [hoy]
     );
     await assert.rejects(
       grupoConexiones.query(
@@ -1600,15 +1606,138 @@ test("the database requires income or expense for period closures", async () => 
        VALUES ('cita_fuera_periodo_cerrado', 2, 'pac_citas_cerradas', '2026-04-15',
                '09:00', 'Consultorio', 50000, 'programada', '')`
     );
+    await assert.rejects(
+      cliente.query(
+        "UPDATE citas SET fecha = '2026-01-15' WHERE id = 'cita_fuera_periodo_cerrado'"
+      ),
+      (error) =>
+        error.code === "23514" &&
+        error.constraint === "ck_citas_closed_period"
+    );
 
     const instantanea = await baseDatos.readState();
     const estadoSiguiente = structuredClone(instantanea.state);
     estadoSiguiente.meta.hoyISO = "2026-01-02";
+    const periodoApertura = {
+      id: "period_2026-04-01_2026-04-30",
+      opcion: "1m",
+      etiqueta: "Abril 2026",
+      inicio: "2026-04-01",
+      fin: "2026-04-30",
+      estado: "abierto",
+      cerradoEn: null
+    };
+    estadoSiguiente.periodosFinancieros.push(periodoApertura);
+    estadoSiguiente.citas.push({
+      id: "cita_periodo_a_cerrar",
+      pacienteId: "pac_citas_cerradas",
+      fecha: "2026-04-20",
+      inicio: "10:00",
+      valor: 50000,
+      estado: "programada",
+      servicioIds: []
+    });
+    estadoSiguiente.cobros.push({
+      id: "cobro_periodo_a_cerrar",
+      fecha: "2026-04-20",
+      monto: 25000,
+      medio: "Efectivo",
+      pagador: "Cliente",
+      nota: "",
+      esDevolucion: false,
+      periodoId: periodoApertura.id
+    });
     estadoSiguiente.otrosGastos.find(
       (gasto) => gasto.id === "gasto_pendiente_periodo_valido"
     ).fechaPago = null;
-    await baseDatos.writeState(estadoSiguiente, {
+    const estadoAbierto = await baseDatos.writeState(estadoSiguiente, {
       expectedRevision: instantanea.revision
+    });
+
+    const estadoCerrado = structuredClone(estadoAbierto.state);
+    estadoCerrado.periodosFinancieros.find(
+      (periodoActual) => periodoActual.id === periodoApertura.id
+    ).estado = "cerrado";
+    estadoCerrado.periodosFinancieros.find(
+      (periodoActual) => periodoActual.id === periodoApertura.id
+    ).cerradoEn = "2026-05-01T00:00:00.000Z";
+    const cierre = await baseDatos.writeState(estadoCerrado, {
+      expectedRevision: estadoAbierto.revision
+    });
+    const estadoConCitaActualizada = structuredClone(cierre.state);
+    estadoConCitaActualizada.citas.find(
+      (cita) => cita.id === "cita_periodo_a_cerrar"
+    ).estado = "realizada";
+    const citaPersistida = await baseDatos.writeState(estadoConCitaActualizada, {
+      expectedRevision: cierre.revision
+    });
+    assert.deepEqual(
+      citaPersistida.state.citas.find((cita) => cita.id === "cita_periodo_a_cerrar"),
+      estadoConCitaActualizada.citas.find((cita) => cita.id === "cita_periodo_a_cerrar")
+    );
+
+    const estadoConCitaNuevaCerrada = structuredClone(citaPersistida.state);
+    estadoConCitaNuevaCerrada.citas.push({
+      id: "cita_nueva_periodo_cerrado",
+      pacienteId: "pac_citas_cerradas",
+      fecha: "2026-04-25",
+      inicio: "11:00",
+      valor: 50000,
+      estado: "programada",
+      servicioIds: []
+    });
+    await assert.rejects(
+      baseDatos.writeState(estadoConCitaNuevaCerrada, {
+        expectedRevision: citaPersistida.revision
+      }),
+      (error) => error.statusCode === 409 && error.code === "APPOINTMENT_IN_CLOSED_PERIOD"
+    );
+    const citaConservada = (await baseDatos.readState()).state.citas.find(
+      (cita) => cita.id === "cita_periodo_a_cerrar"
+    );
+    assert.equal(citaConservada.fecha, "2026-04-20");
+    assert.equal(citaConservada.estado, "realizada");
+
+    test("the database rejects closing a financial period before its end date", async () => {
+      const { database: baseDatos, pool: grupoConexiones } = await crearPruebaBaseDatos();
+      const hoy = obtenerHoyISO();
+      const mananaDate = new Date(`${hoy}T00:00:00Z`);
+      mananaDate.setUTCDate(mananaDate.getUTCDate() + 1);
+      const manana = mananaDate.toISOString().slice(0, 10);
+      const id = `period_${manana}_${manana}`;
+
+      try {
+        const instantanea = await baseDatos.readState();
+        const estadoSiguiente = structuredClone(instantanea.state);
+        estadoSiguiente.periodosFinancieros.push({
+          id,
+          opcion: "1d",
+          etiqueta: "Mañana",
+          inicio: manana,
+          fin: manana,
+          estado: "cerrado",
+          cerradoEn: new Date().toISOString()
+        });
+        await assert.rejects(
+          baseDatos.writeState(estadoSiguiente, { expectedRevision: instantanea.revision }),
+          (error) => error.statusCode === 409 && error.code === "FUTURE_FINANCIAL_PERIOD"
+        );
+
+        await assert.rejects(
+          grupoConexiones.query(
+            `INSERT INTO periodos_financieros
+               (id, opcion, etiqueta, fecha_inicio, fecha_fin, estado, cerrado_en)
+             VALUES ($1, '1d', 'Mañana', $2, $2, 'cerrado', NOW())`,
+            [id, manana]
+          ),
+          (error) =>
+            error.code === "23514" &&
+            error.constraint === "ck_periodos_financieros_close_after_end"
+        );
+      } finally {
+        await grupoConexiones.end();
+        await baseDatos.close();
+      }
     });
     const persistido = await baseDatos.readState();
     assert.ok(persistido.state.periodosFinancieros.every((elemento) => elemento.estado === "cerrado"));

@@ -13,6 +13,7 @@ import {
 } from "../../domain/payments.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
+import { representarContextoPeriodo } from "../../views/period-navigation.js";
 
 /**
  * Abre el modal para registrar una devolución parcial o total sobre un cobro existente.
@@ -46,7 +47,10 @@ export function abrirDevolucionModal(cobroIdentificador, {
     representarPlantilla("modal-refund", {
       payer: orig.pagador,
       maxRefundFormatted: formatearCOP(maxDevolucion),
-      periodLabel: contextoPeriodo.etiqueta,
+      periodAssignment: representarContextoPeriodo(contextoPeriodo.etiqueta, {
+        title: "Período de la devolución",
+        message: "La devolución quedará asociada a este período y no cierra el anterior."
+      }),
       defaultDate: estado.meta.hoyISO >= contextoPeriodo.inicio && estado.meta.hoyISO <= contextoPeriodo.fin
         ? estado.meta.hoyISO
         : orig.fecha >= contextoPeriodo.inicio && orig.fecha <= contextoPeriodo.fin
@@ -169,7 +173,12 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
       defaultDate: predeterminadoFecha,
       periodStart: contextoPeriodo.inicio,
       periodEnd: contextoPeriodo.fin,
-      periodLabel: contextoPeriodo.etiqueta,
+      periodAssignment: representarContextoPeriodo(contextoPeriodo.etiqueta, {
+        title: existente ? "Período del movimiento" : "Período de registro",
+        message: existente
+          ? "Al guardar, el movimiento seguirá asociado a este período."
+          : "El ingreso quedará asociado a este período. No necesitas cerrar el anterior."
+      }),
       periodClosed: periodoCerrado,
       amountLabel: esDevolucion ? "Monto devuelto (COP)" : "Monto recibido (COP)",
       defaultAmount: predeterminadoMonto,

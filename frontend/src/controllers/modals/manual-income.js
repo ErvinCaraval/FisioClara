@@ -8,6 +8,7 @@ import { leerEnteroSeguro } from "../../domain/validation.js";
 import { obtenerReembolsadoMonto } from "../../domain/payments.js";
 import { abrirPanel } from "../../ui/modal.js";
 import { mostrarToast } from "../../ui/toast.js";
+import { representarContextoPeriodo } from "../../views/period-navigation.js";
 import { abrirDevolucionModal } from "./income.js";
 import { abrirFuentesIngresosModal } from "./income-sources.js";
 
@@ -69,12 +70,17 @@ export function abrirIngresoManualModal(cobroIdentificador = null, {
       concept: existente?.concepto || "",
       date: existente?.fecha || estado.meta.hoyISO,
       amount: existente ? Math.abs(existente.monto) : "",
+      periodAssignment: representarContextoPeriodo(contextoPeriodo.etiqueta, {
+        title: existente ? "Período del ingreso" : "Período de registro",
+        message: existente
+          ? "Al guardar, el ingreso seguirá asociado a este período."
+          : "El ingreso quedará asociado a este período. No necesitas cerrar el anterior."
+      }),
       methods: metodos.map((nombre) => ({ name: nombre, selected: nombre === metodoInicial })),
       payer: existente?.pagador === "Cliente" ? "" : existente?.pagador || "",
       note: existente?.nota || "",
       periodStart: contextoPeriodo.inicio,
       periodEnd: contextoPeriodo.fin,
-      periodLabel: contextoPeriodo.etiqueta,
       submitLabel: existente ? "Guardar cambios" : "Registrar ingreso",
       isEdit: Boolean(existente),
       canRefund: Boolean(existente && !periodoCerrado && existente.monto > obtenerReembolsadoMonto(estado.cobros, existente.id)),

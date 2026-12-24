@@ -20,6 +20,8 @@ prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gasto
   page: pagina,
   request: solicitud
 }) => {
+  await navegarA(pagina, "hoy");
+  await pagina.locator('[data-hoy-per="1d"]').click();
   await navegarA(pagina, "dinero");
   await pagina.locator('[data-din-tab="proyecciones"]').click();
   const botonCierre = pagina.locator("[data-close-financial-period]");
@@ -76,6 +78,36 @@ prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gasto
     data: { state: estado, expectedRevision: inicial.revision }
   });
   expect(respuestaConIngreso.status()).toBe(200);
+});
+
+prueba("no permite cerrar un período futuro desde la interfaz ni desde el API", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "dinero");
+  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  const botonCierre = pagina.locator("[data-close-financial-period]");
+  await expect(botonCierre).toBeDisabled();
+  await expect(botonCierre).toContainText("Podrás cerrarlo cuando finalice");
+
+  const inicial = await leerRemotoEstado(solicitud);
+  const manana = agregarDiasISO(inicial.state.meta.hoyISO, 1);
+  const estado = structuredClone(inicial.state);
+  estado.periodosFinancieros.push({
+    id: createFinancialPeriodId(manana, manana),
+    opcion: "1d",
+    etiqueta: "Período futuro E2E",
+    inicio: manana,
+    fin: manana,
+    estado: "cerrado",
+    cerradoEn: new Date().toISOString()
+  });
+  const respuesta = await solicitud.put("/api/state", {
+    data: { state: estado, expectedRevision: inicial.revision }
+  });
+
+  expect(respuesta.status()).toBe(409);
+  expect((await respuesta.json()).error).toContain("antes de que termine");
 });
 
 async function marcarCitaYRegistrarCobro(pagina, solicitud, citaId, fecha, monto) {
@@ -294,7 +326,7 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
 }) => {
   const { state: inicial } = await leerRemotoEstado(solicitud);
   const hoy = inicial.meta.hoyISO;
-  const rangoSemestral = resolverPeriodoRango({
+  const rangoSemestralCalendario = resolverPeriodoRango({
     opcion: "6m",
     modoPeriodo: "calendario"
   }, hoy);
@@ -302,15 +334,21 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
   await pagina.locator('[data-hoy-per="6m"]').click();
   await pagina.locator(".summary-period-customization [data-period-customize]").click();
   await pagina.locator("[data-period-mode]").selectOption("rango");
-  await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestral.start);
-  await expect(pagina.locator("[data-period-end]")).toHaveValue(rangoSemestral.end);
+  await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestralCalendario.start);
+  await pagina.locator("[data-period-end]").fill(hoy);
   await pagina.locator("[data-period-apply]").click();
   await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
+  let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
+    remoto.config.selectorGlobal.modoPeriodo === "rango" &&
+    remoto.config.selectorGlobal.customEnd === hoy
+  );
+  const rangoSemestral = resolverPeriodoRango(estado.config.selectorGlobal, hoy);
+  expect(rangoSemestral.end).toBe(hoy);
 
   await crearPersona(pagina, "Caso complejo");
   await crearCita(pagina, { date: hoy, start: "09:00", value: 60000 });
-  let estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.citas.length === 1);
+  estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.citas.length === 1);
   const citaId = estado.citas[0].id;
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="citas"]').click();
@@ -365,10 +403,8 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
 
   await navegarA(pagina, "dinero");
   await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await expect(pagina.locator("[data-close-financial-period]")).toBeEnabled();
   await pagina.locator("[data-close-financial-period]").click();
-  if (rangoSemestral.end > hoy) {
-    await expect(pagina.locator("#modalBackdrop .callout-warn")).toContainText("rango termina el");
-  }
   await pagina.locator("#btnConfirmAccept").click();
   const idPeriodo = `period_${rangoSemestral.start}_${rangoSemestral.end}`;
   estado = await esperarForRemotoEstado(solicitud, (remoto) =>
