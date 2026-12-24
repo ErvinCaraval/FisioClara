@@ -94,15 +94,21 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
       };
     });
 
+  const mensajeBloqueoPersonalizacion = obtenerBloqueoPersonalizacionPeriodo(estado, contextoPeriodo);
+  const restauracionDisponible = puedeRestaurarPersonalizacionPeriodo(estado, contextoPeriodo);
+
   return {
     periodOptions: PERIODO_OPCIONES,
     config: configuracion,
     range: rango,
-    periodCustomizationLockMessage: obtenerBloqueoPersonalizacionPeriodo(estado, contextoPeriodo),
-    periodCustomizationRestoreAvailable: puedeRestaurarPersonalizacionPeriodo(estado, contextoPeriodo),
-    periodCustomizationRestoreLabel: estado.config.periodCustomizationPrevious
-      ? "Volver al período anterior"
-      : "Restablecer al período de calendario",
+    periodCustomizationLockMessage: mensajeBloqueoPersonalizacion,
+    periodCustomizationRestoreAvailable: restauracionDisponible,
+    periodCustomizationRestoreLabel: "Volver al período anterior",
+    periodCustomizationRestoreStatusMessage: restauracionDisponible
+      ? mensajeBloqueoPersonalizacion
+      : mensajeBloqueoPersonalizacion
+        ? `${mensajeBloqueoPersonalizacion} «Volver al período anterior» permanece inactivo porque ya hay movimientos o el período está cerrado.`
+        : "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto.",
     todayISO: hoyISO,
     showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
     selectedOption: seleccionadoOpcion,

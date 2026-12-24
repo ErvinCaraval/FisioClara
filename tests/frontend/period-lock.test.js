@@ -118,9 +118,16 @@ test("a custom period with movements or a closed record cannot be restored", () 
 
 test("locked period customization is placed in the global Summary period controls", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-16");
+  const resumenInicial = representarResumenVista(crearResumenModelo(estado));
+  const botonRestaurarInicial = resumenInicial.match(/<button[^>]*data-period-restore[^>]*>/)?.[0];
+  assert.ok(botonRestaurarInicial);
+  assert.match(botonRestaurarInicial, /\sdisabled(?:\s|>)/);
+  assert.match(resumenInicial, /Podrás volver al período anterior cuando personalices un período/);
+
   estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
 
   const resumen = representarResumenVista(crearResumenModelo(estado));
+  const botonRestaurarDisponible = resumen.match(/<button[^>]*data-period-restore[^>]*>/)?.[0];
   const agendaModelo = crearAgendaModelo(estado, {
     tab: "citas",
     viewMode: "1m",
@@ -132,6 +139,10 @@ test("locked period customization is placed in the global Summary period control
   assert.ok(resumen.indexOf("data-period-customize") > resumen.indexOf("summary-period-customization"));
   assert.match(resumen, /data-period-customize[^>]*disabled/);
   assert.match(resumen, /data-period-restore/);
+  assert.ok(botonRestaurarDisponible);
+  assert.doesNotMatch(botonRestaurarDisponible, /\sdisabled(?:\s|>)/);
+  assert.ok(resumen.indexOf("data-period-customize") < resumen.indexOf("data-period-restore"));
+  assert.ok(resumen.indexOf("data-period-restore") < resumen.indexOf("period-customize-status"));
   assert.doesNotMatch(agenda, /data-period-customize/);
   for (const tab of ["ingresos", "gastos", "apartados", "resumen"]) {
     const dinero = representarMoneyVista(crearMoneyModelo(estado, {
@@ -144,6 +155,18 @@ test("locked period customization is placed in the global Summary period control
   }
   assert.doesNotMatch(resumen, /period-customize-lock|Para reactivar la personalización/);
   assert.doesNotMatch(agenda, /Personalización pausada/);
+
+  estado.cobros.push({
+    id: "cobro_período_bloqueado",
+    fecha: "2026-12-16",
+    monto: 1000
+  });
+  const resumenConMovimientos = representarResumenVista(crearResumenModelo(estado));
+  const botonRestaurarBloqueado =
+    resumenConMovimientos.match(/<button[^>]*data-period-restore[^>]*>/)?.[0];
+  assert.ok(botonRestaurarBloqueado);
+  assert.match(botonRestaurarBloqueado, /\sdisabled(?:\s|>)/);
+  assert.match(resumenConMovimientos, /permanece inactivo porque ya hay movimientos/);
 });
 
 test("projections prevent closing a range that overlaps an existing closed period", () => {
@@ -409,4 +432,21 @@ test("rendered exact-range dates use the active calendar cadence and preserve sa
   });
   assert.match(rangoGuardado, /data-period-start value="2026-12-10"/);
   assert.match(rangoGuardado, /data-period-end value="2027-01-10"/);
+});
+
+test("anchored cycle defaults to today's editable reference date and preserves a saved anchor", () => {
+  const referenciaHoy = "2026-12-23";
+  const htmlHoy = representarPersonalizacionPeriodo(
+    { opcion: "1m", modoPeriodo: "calendario" },
+    { referenceISO: referenciaHoy }
+  );
+  assert.match(htmlHoy, new RegExp(`data-period-anchor value="${referenciaHoy}"`));
+
+  const fechaAnclaGuardada = "2026-12-10";
+  const htmlGuardado = representarPersonalizacionPeriodo({
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    fechaAncla: fechaAnclaGuardada
+  }, { referenceISO: referenciaHoy });
+  assert.match(htmlGuardado, new RegExp(`data-period-anchor value="${fechaAnclaGuardada}"`));
 });

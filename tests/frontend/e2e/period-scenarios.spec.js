@@ -100,6 +100,23 @@ function primerDiaTrimestre(fechaISO) {
   return `${anio}-${String(mesInicial).padStart(2, "0")}-01`;
 }
 
+prueba("ciclo anclado propone hoy y permite cambiar la fecha de inicio", async ({
+  page: pagina,
+  request: solicitud
+}) => {
+  await navegarA(pagina, "hoy");
+  const { state: inicial } = await leerRemotoEstado(solicitud);
+  const hoy = inicial.meta.hoyISO;
+  const fechaModificada = agregarDiasISO(hoy, -3);
+
+  await pagina.locator(".summary-period-customization [data-period-customize]").click();
+  await pagina.locator("[data-period-mode]").selectOption("anclado");
+  await expect(pagina.locator("[data-period-anchor]")).toHaveValue(hoy);
+  await pagina.locator("[data-period-anchor]").fill(fechaModificada);
+  await expect(pagina.locator("[data-period-anchor]")).toHaveValue(fechaModificada);
+  await pagina.locator("[data-period-cancel]").first().click();
+});
+
 prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo día", async ({
   page: pagina,
   request: solicitud
@@ -137,7 +154,7 @@ prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo dí
   expect(metricas.totalGastos).toBe(0);
 });
 
-prueba("cambiar Desde ajusta Hasta al ciclo y permite restaurar una personalización vacía", async ({
+prueba("cambiar Desde y Hasta ajusta cada extremo al ciclo y permite restaurar", async ({
   page: pagina,
   request: solicitud
 }) => {
@@ -157,15 +174,45 @@ prueba("cambiar Desde ajusta Hasta al ciclo y permite restaurar una personalizac
   await pagina.locator("[data-period-mode]").selectOption("rango");
   await pagina.locator("[data-period-start]").fill(inicio);
   await expect(pagina.locator("[data-period-end]")).toHaveValue(fin);
+  const finSeleccionado = agregarDiasISO(fin, 5);
+  const referenciaSiguiente = agregarDiasISO(finSeleccionado, 1);
+  const rangoHasta = resolverPeriodoRango({
+    opcion: "1m",
+    modoPeriodo: "anclado",
+    intervalo: 1,
+    fechaAncla: referenciaSiguiente
+  }, referenciaSiguiente);
+  const inicioAjustado = rangoHasta.prevStart;
+  await pagina.locator("[data-period-end]").fill(finSeleccionado);
+  await expect(pagina.locator("[data-period-start]")).toHaveValue(inicioAjustado);
+  await expect(pagina.locator("[data-period-end]")).toHaveValue(finSeleccionado);
   await pagina.locator("[data-period-apply]").click();
 
   await expect(pagina.locator("[data-period-restore]")).toBeVisible();
+  await expect(pagina.locator("[data-period-restore]"))
+    .toHaveClass(/period-customize-trigger/);
+  const ubicacionAcciones = await pagina.locator(".summary-period-customization").evaluate((customizacion) => {
+    const acciones = customizacion.querySelector(".period-customize-actions").getBoundingClientRect();
+    const personalizar = customizacion.querySelector("[data-period-customize]").getBoundingClientRect();
+    const restaurar = customizacion.querySelector("[data-period-restore]").getBoundingClientRect();
+    const mensaje = customizacion.querySelector(".period-customize-status").getBoundingClientRect();
+    return {
+      botonesEnLaMismaFila:
+        Math.abs(
+          (personalizar.top + personalizar.height / 2) -
+          (restaurar.top + restaurar.height / 2)
+        ) < 2,
+      mensajeDebajo: mensaje.top >= acciones.bottom
+    };
+  });
+  expect(ubicacionAcciones.botonesEnLaMismaFila).toBe(true);
+  expect(ubicacionAcciones.mensajeDebajo).toBe(true);
   await expect(pagina.locator(".hero-label")).toContainText(
-    formatearRangoEtiqueta(inicio, fin)
+    formatearRangoEtiqueta(inicioAjustado, finSeleccionado)
   );
   let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
-    remoto.config.selectorGlobal.customStart === inicio &&
-    remoto.config.selectorGlobal.customEnd === fin
+    remoto.config.selectorGlobal.customStart === inicioAjustado &&
+    remoto.config.selectorGlobal.customEnd === finSeleccionado
   );
   expect(estado.config.periodCustomizationPrevious.modoPeriodo).toBe("calendario");
 

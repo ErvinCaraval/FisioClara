@@ -18,7 +18,7 @@ export const CHECKLIST = Object.freeze([
   {
     id: "periodo-personalizado",
     label: "Resumen · Período personalizado",
-    description: "Define primero la frecuencia y el rango que organizarán tus registros.",
+    description: "Elige la frecuencia y aprende cómo el ciclo organiza sus fechas; el ancla inicial propone hoy y se puede cambiar.",
     route: "hoy",
     tourId: "periodo-personalizado",
     completed: tienePeriodoPersonalizado

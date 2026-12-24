@@ -1059,10 +1059,17 @@ prueba("Primeros pasos avanza al siguiente recorrido y navega a su sección", as
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
   for (const titulo of [
     "La personalización en la pantalla real",
+    "Cuándo volver al período anterior",
     "Ejemplo: configura una quincena"
   ]) {
     await pagina.locator(".onboarding-tour-controls .btn-primary").click();
     await expect(pagina.locator(".onboarding-tour-title")).toHaveText(titulo);
+    if (titulo === "Cuándo volver al período anterior") {
+      await expect(pagina.locator(".onboarding-tour-description"))
+        .toContainText("siempre está junto a «Personalizar período»");
+      await expect(pagina.locator(".onboarding-tour-example"))
+        .toContainText("no tiene movimientos ni está cerrado");
+    }
   }
   await expect(pagina.locator(".onboarding-tour-controls .btn-primary"))
     .toHaveText("Siguiente paso");
@@ -1142,6 +1149,7 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
   for (const titulo of [
     "La personalización en la pantalla real",
+    "Cuándo volver al período anterior",
     "Ejemplo: configura una quincena"
   ]) {
     await pagina.locator(".onboarding-tour-controls .btn-primary").click();
@@ -1354,6 +1362,17 @@ prueba("el período personalizado se practica sin cambiar la configuración real
   );
   await expect(pagina.locator(".period-config-dialog[open]")).toHaveCount(0);
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("Cuándo volver al período anterior");
+  await expect.poll(() => pagina.evaluate(() => {
+    const restaurar = document.querySelector("[data-period-restore]");
+    const acciones = restaurar?.getBoundingClientRect();
+    const foco = document.querySelector(".onboarding-spotlight")?.getBoundingClientRect();
+    return restaurar?.disabled && acciones && foco &&
+      Math.abs(foco.left - (acciones.left - 6)) < 1 &&
+      Math.abs(foco.width - (acciones.width + 12)) < 1;
+  })).toBe(true);
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Ejemplo: configura una quincena");
   await expect(pagina.locator(".onboarding-tour-example"))
     .toContainText("Desde: 1 de diciembre · Hasta: 15 de diciembre (incluidos)");
@@ -1433,6 +1452,9 @@ prueba("un primer paso completado queda practicado tras recargar", async ({ page
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
     .toHaveText("La personalización en la pantalla real");
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("Cuándo volver al período anterior");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
     .toHaveText("Ejemplo: configura una quincena");

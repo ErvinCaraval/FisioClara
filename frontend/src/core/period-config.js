@@ -83,7 +83,8 @@ export function representarPersonalizacionPeriodo(
     referenceISO,
     lockMessage = "",
     restoreAvailable = false,
-    restoreLabel = "Deshacer personalización"
+    restoreLabel = "Volver al período anterior",
+    restoreStatusMessage = "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto."
   } = {}
 ) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
@@ -98,12 +99,13 @@ export function representarPersonalizacionPeriodo(
     anchoredMode: configuracion.modoPeriodo === "anclado",
     rangeMode: configuracion.modoPeriodo === "rango",
     interval: configuracion.intervalo || 1,
-    anchorDate: configuracion.fechaAncla || "",
+    anchorDate: configuracion.fechaAncla || referenceISO || obtenerHoyISO(),
     rangeStart: configuracion.customStart || rangoInicial.start,
     rangeEnd: configuracion.customEnd || rangoInicial.end,
     lockMessage,
     restoreAvailable,
-    restoreLabel
+    restoreLabel,
+    restoreStatusMessage
   });
 }
 

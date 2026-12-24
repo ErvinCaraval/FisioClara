@@ -20,7 +20,9 @@ export function representarResumenVista({
   contextLabel: etiquetaContexto = seleccionadoOpcion.label,
   periodCustomizationLockMessage: mensajeBloqueoPersonalizacion = "",
   periodCustomizationRestoreAvailable: restauracionDisponible = false,
-  periodCustomizationRestoreLabel: etiquetaRestauracion = "Deshacer personalización",
+  periodCustomizationRestoreLabel: etiquetaRestauracion = "Volver al período anterior",
+  periodCustomizationRestoreStatusMessage: mensajeEstadoRestauracion =
+    "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto.",
   todayISO: hoyISO,
   todayAppointments: hoyCitas = [],
   todayOutsidePeriod: hoyFueraDelPeriodo = false,
@@ -60,7 +62,8 @@ export function representarResumenVista({
       referenceISO: hoyISO,
       lockMessage: mensajeBloqueoPersonalizacion,
       restoreAvailable: restauracionDisponible,
-      restoreLabel: etiquetaRestauracion
+      restoreLabel: etiquetaRestauracion,
+      restoreStatusMessage: mensajeEstadoRestauracion
     }),
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,

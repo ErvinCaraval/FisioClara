@@ -84,7 +84,7 @@ export function crearHelpPanel({
     ),
     crearFaq(
       "¿Cómo personalizo un período?",
-      "En Resumen, elige la frecuencia y pulsa «Personalizar período». Escoge calendario, ciclo desde una fecha o rango exacto; completa los campos y aplica antes de registrar movimientos. Después de aplicar, el período queda bloqueado hasta cerrar ese mismo período. El cierre es definitivo: no agregues datos ni cierres solo para practicar."
+      "En Resumen, elige la frecuencia y pulsa «Personalizar período». El ciclo desde una fecha propone hoy como inicio, pero puedes cambiarlo. En rango exacto, las fechas se ajustan según la frecuencia: al cambiar Desde se actualiza Hasta y al cambiar Hasta se actualiza Desde; ambos límites se incluyen. «Volver al período anterior» siempre está junto a «Personalizar período», pero solo se activa si la personalización fue accidental y el período sigue vacío y abierto; el aviso debajo explica cuándo permanece inactivo. Si quieres conservar el rango, registra un ingreso o gasto y cierra ese mismo período; el cierre es definitivo."
     ),
     crearFaq(
       "¿Cómo se programa una cita repetida?",
