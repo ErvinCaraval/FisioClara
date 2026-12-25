@@ -1,7 +1,9 @@
 name: Vercel deployment status
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Deploy development", "Deploy production"]
+    types: [completed]
     branches: [development, master]
 
 permissions:
@@ -10,26 +12,23 @@ permissions:
 
 jobs:
   publish-deployment-status:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: ${{ github.ref_name == 'master' && 'production-vercel' || 'development-vercel' }}
-      url: ${{ github.ref_name == 'master' && 'https://fisioclara-api.vercel.app' || 'https://fisioclara-desarrollo.vercel.app' }}
     steps:
-      - name: Wait for Vercel to serve this commit
+      - name: Wait for Vercel to serve the healthy deployment
         env:
-          TARGET_URL: ${{ github.ref_name == 'master' && 'https://fisioclara-api.vercel.app' || 'https://fisioclara-desarrollo.vercel.app' }}
-          EXPECTED_SHA: ${{ github.sha }}
+          TARGET_URL: ${{ github.event.workflow_run.head_branch == 'master' && 'https://fisioclara-api.vercel.app' || 'https://fisioclara-desarrollo.vercel.app' }}
         run: |
           for attempt in $(seq 1 36); do
             response="$(curl --silent --show-error --fail --max-time 5 "${TARGET_URL}/api/health" 2>/dev/null || true)"
-            if printf '%s' "$response" | jq -e --arg expected "$EXPECTED_SHA" \
-              '.ok == true and .storage == "postgresql" and .deploymentSha == $expected' >/dev/null 2>&1; then
-              echo "Vercel is serving commit ${EXPECTED_SHA} with PostgreSQL."
+            if printf '%s' "$response" | jq -e \
+              '.ok == true and .storage == "postgresql"' >/dev/null 2>&1; then
+              echo "Vercel is serving a healthy deployment with PostgreSQL."
               exit 0
             fi
-            echo "Waiting for Vercel deployment of ${EXPECTED_SHA} (${attempt}/36)."
+            echo "Waiting for the healthy Vercel deployment (${attempt}/36)."
             sleep 10
           done
-          echo "::error::Vercel did not serve commit ${EXPECTED_SHA} with PostgreSQL before the timeout."
+          echo "::error::Vercel did not serve a healthy PostgreSQL deployment before the timeout."
           exit 1

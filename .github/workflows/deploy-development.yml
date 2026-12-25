@@ -1,0 +1,23 @@
+name: Deploy development
+
+on:
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: release-development
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-application.yml
+    with:
+      environment_name: development-vercel
+      ref: ${{ github.sha }}
+      commit_ref: ${{ github.ref_name }}
+      deployment_url: https://fisioclara-desarrollo.vercel.app
+    secrets: inherit

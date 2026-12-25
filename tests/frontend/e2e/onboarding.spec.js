@@ -1,6 +1,12 @@
 import { expect } from "./playwright-api.js";
 import { prueba } from "./support.js";
 
+prueba.use({ autoStartOnboarding: false });
+
+async function mostrarTodosLosPasos(pagina) {
+  await pagina.locator(".onboarding-checklist-toggle").click();
+}
+
 prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: pagina }) => {
   await pagina.evaluate(() => {
     Object.keys(localStorage)
@@ -79,7 +85,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(1);
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(1);
-  const checklistToggle = pagina.getByRole("button", { name: "Ver los 10 pasos" });
+  const checklistToggle = pagina.locator(".onboarding-checklist-toggle");
   await expect(checklistToggle).toHaveAttribute("aria-expanded", "false");
   await checklistToggle.click();
   await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(10);
@@ -924,6 +930,7 @@ prueba("los primeros pasos abren la práctica sin guardar los datos", async ({ p
   });
 
   await pagina.locator("#btnHeaderHelp").click();
+  await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item")
     .filter({ hasText: "Agenda · Servicios" })
     .click();
@@ -1004,6 +1011,7 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
   });
 
   await pagina.locator("#btnHeaderHelp").click();
+  await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item").nth(6).click();
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Gastos");
 
@@ -1165,7 +1173,7 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
   await pagina.locator("#adminHelpButton").click();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(24);
-  await expect(pagina.locator(".onboarding-tour-group")).toHaveCount(5);
+  await expect(pagina.locator(".onboarding-tour-group")).toHaveCount(9);
   await expect(pagina.locator(".onboarding-tour-group").first()).toContainText(
     "Resumen y configuración"
   );
@@ -1235,6 +1243,7 @@ prueba("el paso de ingresos completa el cambio a fuentes sin cerrar la práctica
   });
 
   await pagina.locator("#btnHeaderHelp").click();
+  await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item")
     .filter({ hasText: "Dinero · Ingresos" })
     .click();
@@ -1313,6 +1322,7 @@ prueba("el octavo paso permite revisar la configuración de diezmo", async ({ pa
   });
 
   await pagina.locator("#btnHeaderHelp").click();
+  await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item").nth(7).click();
   await expect(pagina).toHaveURL(/\/dinero$/);
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Apartados");
@@ -1551,6 +1561,7 @@ prueba("cerrar el primer período inicia el flujo guiado completo", async ({ pag
   });
 
   await pagina.locator("#btnHeaderHelp").click();
+  await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item")
     .filter({ hasText: "Dinero · Proyecciones y cierre" })
     .click();

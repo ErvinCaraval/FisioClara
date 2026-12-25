@@ -1,12 +1,15 @@
 # Guía de testing
 
 ## Preparación
+
 1. Instala PostgreSQL local y crea `fisioclara_local_development`.
-2. Instala dependencias: `npm --prefix backend install`, `npm --prefix database install`, `npm --prefix frontend install`.
-3. Configura `DATABASE_URL` para el socket local o usa el fallback seguro del proyecto.
-4. Verifica PostgreSQL: `pg_isready --host=/var/run/postgresql --port=5432`.
+2. l
+3. Instala dependencias: `npm --prefix backend install`, `npm --prefix database install`, `npm --prefix frontend install`.
+4. Configura `DATABASE_URL` para el socket local o usa el fallback seguro del proyecto.
+5. Verifica PostgreSQL: `pg_isready --host=/var/run/postgresql --port=5432`.
 
 ## Ejecución
+
 ```bash
 npm run qa:unit
 npm run qa:coverage
@@ -30,6 +33,7 @@ npm run qa:all
 `npm run qa:e2e:matrix` ejecuta Chromium, Firefox, WebKit y sus variantes móviles en procesos Playwright separados para evitar interferencias de gráficos y memoria. `npm run qa:e2e:webkit` ejecuta únicamente WebKit y móvil WebKit.
 
 La matriz local exige instalar los motores:
+
 ```bash
 npx --prefix frontend playwright install --with-deps chromium firefox webkit
 ```
@@ -43,17 +47,21 @@ Las pruebas QA viven en `tests/qa-suite/` y usan esquemas aleatorios que elimina
 `npm run qa:guard` valida por separado que las URLs de PostgreSQL apunten a destinos locales identificados como desarrollo, QA o test. `npm run qa:all` ejecuta esta protección antes de las pruebas, incluidas las suites de base de datos existentes.
 
 ## Playwright
+
 Instala Chromium una vez:
+
 ```bash
 npx --prefix frontend playwright install chromium
 ```
 
 ## Reportes
+
 - Playwright HTML: `tests/qa-suite/reports/playwright/`
 - Artefactos: `tests/qa-suite/reports/playwright-artifacts/`
 - Rendimiento: `tests/qa-suite/reports/performance.json`
 
 ## Añadir casos
+
 1. Añadir una prueba independiente dentro de la categoría correspondiente.
 2. Usar datos deterministas y esquemas temporales.
 3. Registrar el caso en `TEST_CASES_CATALOG.md`.

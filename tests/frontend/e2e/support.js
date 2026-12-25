@@ -1,9 +1,15 @@
 import { expect, prueba as base } from "./playwright-api.js";
 
 export const prueba = base.extend({
+  autoStartOnboarding: [true, { option: true }],
   appFailures: [
-    async ({ page: pagina, request: solicitud }, usar) => {
+    async ({ autoStartOnboarding, page: pagina, request: solicitud }, usar) => {
       const failures = [];
+      if (!autoStartOnboarding) {
+        await pagina.addInitScript(() => {
+          window.__FISIOCLARA_DISABLE_AUTO_ONBOARDING__ = true;
+        });
+      }
       const restablecer = await solicitud.post("/api/state/reset");
       expect(restablecer.ok()).toBeTruthy();
       pagina.on("pageerror", (error) => failures.push(`pageerror: ${error.message}`));

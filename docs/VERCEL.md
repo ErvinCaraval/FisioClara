@@ -1,6 +1,6 @@
-# Despliegue conjunto en Vercel + Neon
+# Despliegue en Vercel con bases separadas
 
-FisioClara está preparado para desplegarse **completo (frontend estático + API serverless)** en un único proyecto de Vercel conectado a Neon PostgreSQL.
+FisioClara despliega el frontend estático y la API serverless en dos proyectos Vercel: `fisioclara-desarrollo` usa PostgreSQL de desarrollo en Render y `fisioclara-api` usa Neon PostgreSQL de producción.
 
 ## Organización de archivos
 
@@ -13,7 +13,9 @@ FisioClara está preparado para desplegarse **completo (frontend estático + API
 
 ## Variables de entorno en Vercel
 
-Configura en **Project Settings -> Environment Variables**:
+Configura las variables de runtime en ambos proyectos; usa la base de Render en desarrollo y Neon en producción. Las migraciones automáticas de GitHub Actions usan una conexión directa independiente guardada como `DATABASE_MIGRATIONS_URL` en cada GitHub Environment.
+
+En **Project Settings -> Environment Variables** del proyecto de producción:
 
 - `NODE_ENV=production`
 - `VERCEL=1` (asignada automáticamente por Vercel)
@@ -26,26 +28,34 @@ Configura en **Project Settings -> Environment Variables**:
 - `FISIOCLARA_INITIAL_ADMIN_EMAIL` (opcional para primer administrador)
 - `CRON_SECRET` (secreto aleatorio usado automáticamente por Vercel Cron en `/api/cron/recurring-expenses`)
 
-## Pasos para desplegar
+## Flujos de despliegue y migración
 
-1. Sincroniza migraciones en Neon antes o después de desplegar cambios de esquema:
-   ```sh
-   npm run db:migrate:neon
-   ```
-2. Conecta el repositorio en Vercel o usa Vercel CLI (`vercel --prod`).
-3. Agrega en Google Cloud Console (`OAuth 2.0 Client ID`):
+Los despliegues de `development` y `master` se coordinan desde GitHub Actions:
+
+1. Ejecuta y verifica localmente las pruebas antes de publicar cambios; consulta [la guía de testing](./TESTING_GUIDE.md).
+2. Cada push a `development` inicia `deploy-development.yml` y despliega a desarrollo, sin ejecutar pruebas en GitHub Actions.
+3. Después de revisar desarrollo, promueve los cambios mediante una PR a `master`; no hay fusión automática.
+4. El push resultante a `master` inicia `deploy-production.yml` y despliega producción, también sin ejecutar pruebas en GitHub Actions.
+5. El workflow de despliegue comprueba credenciales y esquema, construye la aplicación, aplica las migraciones pendientes con la conexión directa del entorno y luego despliega el artefacto preconstruido al proyecto Vercel correspondiente. `vercel-deployment-status.yml` espera a que la URL estable responda con la API saludable y PostgreSQL activo.
+
+Configura estos **secrets en GitHub Environments**:
+
+- Environment `development-vercel`: `DATABASE_MIGRATIONS_URL` de la base de desarrollo en Render, más `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del proyecto `fisioclara-desarrollo`.
+- Environment `production-vercel`: `DATABASE_MIGRATIONS_URL` directa de Neon, más `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del proyecto `fisioclara-api`.
+
+La conexión de migración debe ser directa (sin pooler en Neon). Los valores de base de datos y Vercel se mantienen en el environment correspondiente y no se guardan en el repositorio. Para producción, configura revisores requeridos en el environment `production-vercel` si quieres una aprobación humana antes de migrar y publicar.
+
+Estos workflows despliegan mediante Vercel CLI; desactiva o excluye los despliegues automáticos por Git de ambos proyectos Vercel para evitar un segundo despliegue que se adelante a las migraciones. El backend también conserva su inicialización de esquema como protección, pero el flujo explícito de release aplica migraciones antes de publicar la nueva aplicación.
+
+Los workflows de despliegue requieren los secrets del Environment correspondiente y fallan antes de migrar si falta alguna credencial. Si quieres que la promoción a producción solo ocurra mediante PR, protege `master` para bloquear pushes directos. Las pruebas permanecen disponibles localmente con `npm run qa:all`; no se ejecutan como condición automática de despliegue.
+
+Para una operación manual de sincronización de Neon sigue disponible:
+```sh
+npm run db:migrate:neon
+```
+
+Agrega en Google Cloud Console (`OAuth 2.0 Client ID`):
    - **Origen autorizado**: `https://tu-dominio.vercel.app`
    - **URI de redireccionamiento autorizado**: `https://tu-dominio.vercel.app/api/auth/google/callback`
 
-## Flujo automático por rama
-
-El repositorio `ErvinCaraval/FisioClara` está conectado a dos proyectos Vercel:
-
-- `development` despliega en `fisioclara-desarrollo` y usa la base de pruebas de Render.
-- `master` despliega en `fisioclara-api` y usa la base de producción de Neon.
-
-Al subir un commit a cualquiera de esas ramas, Vercel crea el despliegue automáticamente. `vercel-deployment-status.yml` espera que `/api/health` confirme el SHA exacto del commit y PostgreSQL activo; entonces GitHub registra el resultado en **Deployments**, separado en los entornos `development-vercel` y `production-vercel`. El workflow usa el `GITHUB_TOKEN` con permiso `deployments: write`; no requiere guardar tokens de Vercel ni credenciales de base de datos en GitHub.
-
-GitHub Actions también ejecuta `branch-validation.yml` y `database-schema.yml` en ambas ramas; la suite completa de QA se ejecuta en los pull requests y en `master`.
-
-Las variables de conexión permanecen configuradas en cada proyecto Vercel, no en GitHub. El backend aplica las migraciones pendientes al inicializarse usando el `DATABASE_MIGRATIONS_URL` de ese proyecto; así, cada rama apunta a su base asignada. Prueba primero en `development` y luego integra a `master` para producción.
+El despliegue usa el secreto de base de datos del Environment de GitHub seleccionado, no el runtime de Vercel, para aplicar migraciones.

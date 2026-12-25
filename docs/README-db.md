@@ -39,7 +39,7 @@ npm --prefix database run migrate:neon
 
 `migrate:neon` sincroniza de forma no destructiva todas las migraciones pendientes tanto en el esquema `public` como en los esquemas tenant activos configurados para los usuarios registrados.
 
-El backend aplica las migraciones pendientes al iniciar. Para Neon, configura `DATABASE_URL_UNPOOLED` con la conexión directa; prueba cada migración en una rama derivada de producción antes de desplegarla en el branch de producción.
+Las pruebas se ejecutan localmente con `npm run qa:all`; GitHub Actions ya no las ejecuta ni las exige para desplegar. Cada push a `development` despliega usando el secreto `DATABASE_MIGRATIONS_URL` del environment `development-vercel` (base de pruebas de Render). Después de verificar desarrollo, promueve mediante una PR manual a `master`; el push resultante despliega producción usando `DATABASE_MIGRATIONS_URL` del environment `production-vercel` (Neon). En Neon usa una conexión directa, no pooled. El backend conserva la aplicación de migraciones pendientes al inicializarse como protección adicional.
 
 ## Crear una migración
 
