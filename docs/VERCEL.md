@@ -32,11 +32,11 @@ En **Project Settings -> Environment Variables** del proyecto de producción:
 
 Los despliegues de `development` y `master` se coordinan desde GitHub Actions:
 
-1. Las PR hacia `development` y `master` ejecutan `branch-validation.yml` y `qa-suite.yml`.
-2. Cada push a `development` inicia `deploy-development.yml`, que vuelve a ejecutar ambos workflows como requisitos. El despliegue no comienza hasta que los dos terminen correctamente.
-3. Después de la verificación en desarrollo, los cambios se promueven mediante una PR revisada y fusionada manualmente a `master`; no hay fusión automática a producción.
-4. El push resultante a `master` ejecuta `deploy-production.yml`, que vuelve a exigir ambos workflows antes de migrar Neon y desplegar producción.
-5. El workflow de despliegue comprueba el esquema, construye la aplicación, aplica las migraciones pendientes con la conexión directa del entorno y luego despliega el artefacto preconstruido al proyecto Vercel correspondiente. `vercel-deployment-status.yml` espera a que la URL estable responda con la API saludable y PostgreSQL activo.
+1. Ejecuta y verifica localmente las pruebas antes de publicar cambios; consulta [la guía de testing](./TESTING_GUIDE.md).
+2. Cada push a `development` inicia `deploy-development.yml` y despliega a desarrollo, sin ejecutar pruebas en GitHub Actions.
+3. Después de revisar desarrollo, promueve los cambios mediante una PR a `master`; no hay fusión automática.
+4. El push resultante a `master` inicia `deploy-production.yml` y despliega producción, también sin ejecutar pruebas en GitHub Actions.
+5. El workflow de despliegue comprueba credenciales y esquema, construye la aplicación, aplica las migraciones pendientes con la conexión directa del entorno y luego despliega el artefacto preconstruido al proyecto Vercel correspondiente. `vercel-deployment-status.yml` espera a que la URL estable responda con la API saludable y PostgreSQL activo.
 
 Configura estos **secrets en GitHub Environments**:
 
@@ -47,7 +47,7 @@ La conexión de migración debe ser directa (sin pooler en Neon). Los valores de
 
 Estos workflows despliegan mediante Vercel CLI; desactiva o excluye los despliegues automáticos por Git de ambos proyectos Vercel para evitar un segundo despliegue que se adelante a las migraciones. El backend también conserva su inicialización de esquema como protección, pero el flujo explícito de release aplica migraciones antes de publicar la nueva aplicación.
 
-Para activarlos, integra primero los archivos de workflow a `master`, crea los dos GitHub Environments y configura sus secrets y protecciones. Configura las reglas de `development` y `master` para requerir las comprobaciones de PR antes de permitir la fusión. Cada push a `development` ejecuta validación y QA antes de migrar Render y desplegar desarrollo. Solo una PR aprobada y fusionada a `master` inicia el pipeline de producción, que vuelve a ejecutar validación y QA antes de migrar Neon y desplegar. Los workflows fallan antes de migrar si falta cualquiera de las credenciales requeridas.
+Los workflows de despliegue requieren los secrets del Environment correspondiente y fallan antes de migrar si falta alguna credencial. Si quieres que la promoción a producción solo ocurra mediante PR, protege `master` para bloquear pushes directos. Las pruebas permanecen disponibles localmente con `npm run qa:all`; no se ejecutan como condición automática de despliegue.
 
 Para una operación manual de sincronización de Neon sigue disponible:
 ```sh
@@ -58,4 +58,4 @@ Agrega en Google Cloud Console (`OAuth 2.0 Client ID`):
    - **Origen autorizado**: `https://tu-dominio.vercel.app`
    - **URI de redireccionamiento autorizado**: `https://tu-dominio.vercel.app/api/auth/google/callback`
 
-Los workflows de validación y QA son requisitos del despliegue: el flujo usa el secreto de base de datos del Environment de GitHub seleccionado, no el runtime de Vercel, para aplicar migraciones.
+El despliegue usa el secreto de base de datos del Environment de GitHub seleccionado, no el runtime de Vercel, para aplicar migraciones.

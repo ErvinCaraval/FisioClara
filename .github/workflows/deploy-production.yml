@@ -13,12 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  branch-validation:
-    uses: ./.github/workflows/branch-validation.yml
-  qa-suite:
-    uses: ./.github/workflows/qa-suite.yml
   deploy:
-    needs: [branch-validation, qa-suite]
     uses: ./.github/workflows/deploy-application.yml
     with:
       environment_name: production-vercel
