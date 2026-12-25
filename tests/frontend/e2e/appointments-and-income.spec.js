@@ -101,9 +101,15 @@ prueba("supports individual partial receipts, refunds, calendar export and cance
 
   await pagina.locator(`[data-agenda-collect="${citas[0].id}"]`).click();
   await pagina.locator("#cobMonto").fill("30000");
+  await expect(pagina.locator("#cobMonto")).toHaveValue("30000");
   await pagina.locator("#btnGuardarCobro").click();
-  estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.cobros.length === 1);
-  const individualReceipt = estado.cobros[0];
+  estado = await esperarForRemotoEstado(
+    solicitud,
+    (remoto) =>
+      remoto.cobros.length === 1 &&
+      remoto.cobros.some((pago) => pago.citaId === citas[0].id && pago.monto === 30000)
+  );
+  const individualReceipt = estado.cobros.find((pago) => pago.citaId === citas[0].id);
   expect(individualReceipt.monto).toBe(30000);
 
   const metricasRespuesta = await solicitud.get(`/api/metrics?start=${fecha}&end=${fecha}`);

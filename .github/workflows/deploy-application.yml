@@ -8,11 +8,11 @@ on:
         required: true
         type: string
       ref:
-        description: Commit SHA that passed branch validation.
+        description: Commit SHA that passed the pre-deployment test suite.
         required: true
         type: string
       commit_ref:
-        description: Branch name that passed branch validation.
+        description: Branch name that passed the pre-deployment test suite.
         required: true
         type: string
       deployment_url:
