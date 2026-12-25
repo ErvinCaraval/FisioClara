@@ -1,10 +1,13 @@
 name: QA suite isolated
 
 on:
+  workflow_call:
   pull_request:
     branches: [master, development]
-  push:
-    branches: [master]
+
+concurrency:
+  group: qa-suite-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   qa:
@@ -83,6 +86,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-suite-reports
+          name: qa-suite-reports-postgres-${{ matrix.postgres }}
           path: tests/qa-suite/reports/
           if-no-files-found: warn

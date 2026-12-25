@@ -148,7 +148,17 @@ test("configuración de tours incluye recorridos de usuario y administrador", ()
       "dinero-apartados",
       "dinero-resumen",
       "dinero-proyecciones",
-      "historial"
+      "historial",
+      "periodo-dialogo",
+      "agenda-editar-citas",
+      "agenda-editar-personas",
+      "agenda-editar-servicios",
+      "dinero-cobros-devoluciones",
+      "dinero-programar-gastos",
+      "dinero-editar-gastos",
+      "dinero-aportes",
+      "cierre-historial-seguro",
+      "cuenta-respaldo-seguro"
     ]
   );
   assert.deepEqual(

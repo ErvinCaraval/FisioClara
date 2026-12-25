@@ -291,7 +291,7 @@ export function crearOnboardingService({
 
   async function init() {
     if (destroyed || !root) return;
-    if (!helpButton) {
+    if (!helpButton?.isConnected) {
       helpButton = document.createElement("button");
       helpButton.id = role === "admin" ? "adminHelpButton" : "btnHeaderHelp";
       helpButton.type = "button";

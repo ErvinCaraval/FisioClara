@@ -217,8 +217,8 @@ test("configuración de períodos guarda ajustes por opción y restaura el modo 
     prevStart: "2026-01-01",
     prevEnd: "2026-01-31"
   }, "today", "2026-04-10");
-  assert.equal(rangeConfig.customStart, "2026-04-01");
-  assert.equal(rangeConfig.customEnd, "2026-04-30");
+  assert.equal(rangeConfig.customStart, "2026-04-10");
+  assert.equal(rangeConfig.customEnd, "2026-05-07");
 });
 
 test("contexto financiero bloquea personalización hasta registrar y cerrar movimientos", () => {

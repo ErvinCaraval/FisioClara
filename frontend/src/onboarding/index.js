@@ -30,7 +30,7 @@ export async function iniciarOnboarding({
     getState,
     progressStore
   });
-  await service.init();
   activeService = service;
+  await service.init();
   return service;
 }

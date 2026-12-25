@@ -407,23 +407,25 @@ export async function bootstrapAplicacion() {
   registrarServicioWorker();
   void almacen.initRemoteSync();
 
-  const onboardingIsSynced = Boolean(sesion.configured);
-  void import("./onboarding/index.js")
-    .then(({ iniciarOnboarding }) =>
-      iniciarOnboarding({
-        root: document.getElementById("onboardingRoot"),
-        userId: onboardingIsSynced ? sesion.userId : "local",
-        role: sesion.role || "user",
-        checklistEnabled: true,
-        welcomeEnabled: onboardingIsSynced,
-        remoteSyncEnabled: onboardingIsSynced,
-        navigate: router.navigate,
-        getState: () => almacen.getState()
-      })
-    )
-    .catch((error) => {
-      console.warn("No se pudo iniciar el onboarding.", error);
-    });
+  if (window.__FISIOCLARA_DISABLE_AUTO_ONBOARDING__ !== true) {
+    const onboardingIsSynced = Boolean(sesion.configured);
+    void import("./onboarding/index.js")
+      .then(({ iniciarOnboarding }) =>
+        iniciarOnboarding({
+          root: document.getElementById("onboardingRoot"),
+          userId: onboardingIsSynced ? sesion.userId : "local",
+          role: sesion.role || "user",
+          checklistEnabled: true,
+          welcomeEnabled: onboardingIsSynced,
+          remoteSyncEnabled: onboardingIsSynced,
+          navigate: router.navigate,
+          getState: () => almacen.getState()
+        })
+      )
+      .catch((error) => {
+        console.warn("No se pudo iniciar el onboarding.", error);
+      });
+  }
 }
 
 if (typeof document !== "undefined") {

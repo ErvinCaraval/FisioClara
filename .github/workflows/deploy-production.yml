@@ -1,0 +1,28 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+jobs:
+  branch-validation:
+    uses: ./.github/workflows/branch-validation.yml
+  qa-suite:
+    uses: ./.github/workflows/qa-suite.yml
+  deploy:
+    needs: [branch-validation, qa-suite]
+    uses: ./.github/workflows/deploy-application.yml
+    with:
+      environment_name: production-vercel
+      ref: ${{ github.sha }}
+      commit_ref: ${{ github.ref_name }}
+      deployment_url: https://fisioclara-api.vercel.app
+    secrets: inherit
