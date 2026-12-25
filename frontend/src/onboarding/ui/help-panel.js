@@ -22,7 +22,7 @@ function crearFaq(pregunta, respuesta) {
 
 function crearGrupoFaq(titulo, preguntas, abierto = false) {
   const details = document.createElement("details");
-  details.className = "onboarding-tour-group onboarding-faq-group";
+  details.className = "onboarding-faq-group";
   details.open = abierto;
   const summary = document.createElement("summary");
   const name = crearElemento("strong", "", titulo);
@@ -167,7 +167,6 @@ export function crearHelpPanel({
     ])
   );
 
-  content.append(checklistSection, toursSection, faqSection);
   panel.append(header, content);
   backdrop.append(panel);
   root.append(backdrop);
@@ -282,6 +281,8 @@ export function crearHelpPanel({
     groupDetails.append(groupSummary, toursList);
     toursSection.append(groupDetails);
   });
+
+  content.append(checklistSection, toursSection, faqSection);
 
   let cerrado = false;
   const cerrar = () => {

@@ -13,7 +13,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/pre-deployment-tests.yml
   deploy:
+    needs: tests
     uses: ./.github/workflows/deploy-application.yml
     with:
       environment_name: production-vercel

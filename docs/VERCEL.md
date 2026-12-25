@@ -32,11 +32,10 @@ En **Project Settings -> Environment Variables** del proyecto de producción:
 
 Los despliegues de `development` y `master` se coordinan desde GitHub Actions:
 
-1. Ejecuta y verifica localmente las pruebas antes de publicar cambios; consulta [la guía de testing](./TESTING_GUIDE.md).
-2. Cada push a `development` inicia `deploy-development.yml` y despliega a desarrollo, sin ejecutar pruebas en GitHub Actions.
-3. Después de revisar desarrollo, promueve los cambios mediante una PR a `master`; no hay fusión automática.
-4. El push resultante a `master` inicia `deploy-production.yml` y despliega producción, también sin ejecutar pruebas en GitHub Actions.
-5. El workflow de despliegue comprueba credenciales y esquema, construye la aplicación, aplica las migraciones pendientes con la conexión directa del entorno y luego despliega el artefacto preconstruido al proyecto Vercel correspondiente. `vercel-deployment-status.yml` espera a que la URL estable responda con la API saludable y PostgreSQL activo.
+1. Cada push a `development` inicia `deploy-development.yml`, que ejecuta `pre-deployment-tests.yml` (`npm run qa:all`) con PostgreSQL 16. No comienza la migración ni el despliegue a desarrollo hasta que la suite pase.
+2. Después de revisar desarrollo, promueve los cambios mediante una PR a `master`; no hay fusión automática.
+3. El push resultante a `master` inicia `deploy-production.yml`, que vuelve a ejecutar `npm run qa:all` con PostgreSQL 16 antes de migrar Neon y desplegar producción.
+4. El workflow de despliegue comprueba credenciales y esquema, construye la aplicación, aplica las migraciones pendientes con la conexión directa del entorno y luego despliega el artefacto preconstruido al proyecto Vercel correspondiente. `vercel-deployment-status.yml` espera a que la URL estable responda con la API saludable y PostgreSQL activo.
 
 Configura estos **secrets en GitHub Environments**:
 
@@ -47,7 +46,7 @@ La conexión de migración debe ser directa (sin pooler en Neon). Los valores de
 
 Estos workflows despliegan mediante Vercel CLI; desactiva o excluye los despliegues automáticos por Git de ambos proyectos Vercel para evitar un segundo despliegue que se adelante a las migraciones. El backend también conserva su inicialización de esquema como protección, pero el flujo explícito de release aplica migraciones antes de publicar la nueva aplicación.
 
-Los workflows de despliegue requieren los secrets del Environment correspondiente y fallan antes de migrar si falta alguna credencial. Si quieres que la promoción a producción solo ocurra mediante PR, protege `master` para bloquear pushes directos. Las pruebas permanecen disponibles localmente con `npm run qa:all`; no se ejecutan como condición automática de despliegue.
+Los workflows de despliegue requieren los secrets del Environment correspondiente y fallan antes de migrar si falta alguna credencial. Si quieres que la promoción a producción solo ocurra mediante PR, protege `master` para bloquear pushes directos. También puedes ejecutar la suite localmente con `npm run qa:all`; la guía está en [TESTING_GUIDE.md](./TESTING_GUIDE.md).
 
 Para una operación manual de sincronización de Neon sigue disponible:
 ```sh

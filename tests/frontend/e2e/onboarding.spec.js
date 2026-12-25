@@ -56,6 +56,11 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await pagina.locator("#btnHeaderHelp").click();
   await expect(pagina.locator(".onboarding-help-panel")).toBeVisible();
   await expect(pagina.locator(".onboarding-help-panel")).toContainText("Primeros pasos");
+  const helpSections = pagina.locator(".onboarding-help-content > .onboarding-help-section");
+  await expect(helpSections).toHaveCount(3);
+  await expect(helpSections.nth(0).locator("h3")).toHaveText("Primeros pasos");
+  await expect(helpSections.nth(1).locator("h3")).toHaveText("Recorridos");
+  await expect(helpSections.nth(2).locator("h3")).toHaveText("Preguntas frecuentes");
   await expect(pagina.locator(".onboarding-faq")).toHaveCount(13);
   const faqGroups = pagina.locator(".onboarding-faq-group");
   await expect(faqGroups).toHaveCount(4);
@@ -1173,10 +1178,16 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
   await pagina.locator("#adminHelpButton").click();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(24);
-  await expect(pagina.locator(".onboarding-tour-group")).toHaveCount(9);
-  await expect(pagina.locator(".onboarding-tour-group").first()).toContainText(
+  const helpSections = pagina.locator(".onboarding-help-content > .onboarding-help-section");
+  await expect(helpSections).toHaveCount(3);
+  await expect(helpSections.nth(1).locator("h3")).toHaveText("Recorridos");
+  const tourGroups = helpSections.nth(1).locator(".onboarding-tour-group");
+  await expect(tourGroups).toHaveCount(5);
+  await expect(tourGroups.first()).toContainText(
     "Resumen y configuración"
   );
+  await expect(helpSections.nth(2).locator("h3")).toHaveText("Preguntas frecuentes");
+  await expect(helpSections.nth(2).locator(".onboarding-faq-group")).toHaveCount(4);
   const toursDisponibles = await pagina.evaluate(() =>
     window.__onboarding.getTours().map(({ id }) => id)
   );
