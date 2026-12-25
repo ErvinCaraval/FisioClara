@@ -1,6 +1,6 @@
 # Arquitectura técnica
 
-## Vista general
+## Vista generalr
 
 ```text
 Navegador/PWA
@@ -13,12 +13,12 @@ PostgreSQL no se publica al host en producción. El Compose de desarrollo fija e
 
 ## Servicios
 
-| Servicio | Implementación | Propósito | Puerto |
-|---|---|---|---|
-| `frontend` | Nginx/SPA/PWA | Plantillas, CSS, JavaScript y proxy `/api` | `8080` interno |
-| `backend` | Node.js ES modules | OAuth, sesiones, autorización, validación y reglas financieras | `4175` interno |
-| `postgres` | PostgreSQL 17 Alpine | Estado, usuarios, sesiones y auditoría | `5432` interno |
-| `local-https-proxy` | Nginx unprivileged | TLS local opcional | `8443` interno / `4173` configurable |
+| Servicio              | Implementación      | Propósito                                                       | Puerto                                   |
+| --------------------- | -------------------- | ---------------------------------------------------------------- | ---------------------------------------- |
+| `frontend`          | Nginx/SPA/PWA        | Plantillas, CSS, JavaScript y proxy `/api`                     | `8080` interno                         |
+| `backend`           | Node.js ES modules   | OAuth, sesiones, autorización, validación y reglas financieras | `4175` interno                         |
+| `postgres`          | PostgreSQL 17 Alpine | Estado, usuarios, sesiones y auditoría                          | `5432` interno                         |
+| `local-https-proxy` | Nginx unprivileged   | TLS local opcional                                               | `8443` interno / `4173` configurable |
 
 ## Base de datos
 
