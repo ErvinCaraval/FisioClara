@@ -93,7 +93,7 @@ export function crearHelpPanel({
   const checklistIntro = crearElemento(
     "p",
     "onboarding-checklist-intro",
-    "Las guías te muestran cómo usar cada sección sin guardar cambios. Al terminar una guía aparecerá como «Guía completada»; los pasos que ya realizaste en tu cuenta aparecerán como «Configurado»."
+    "Las guías te muestran cómo usar cada sección sin guardar cambios. En smartphone, algunas acciones aparecen dentro de desplegables; en escritorio se muestran en paneles más amplios. Al terminar una guía aparecerá como «Guía completada»; los pasos que ya realizaste en tu cuenta aparecerán como «Configurado»."
   );
   const progressLabel = crearElemento("p", "onboarding-progress-label");
   const progressTrack = crearElemento("div", "onboarding-progress-track");
@@ -149,6 +149,22 @@ export function crearHelpPanel({
         "Primero define el período; después crea servicios, agrega pacientes y agenda citas; registra ingresos y gastos; configura el diezmo y los apartados; al final analiza, cierra y consulta el período en Historial."
       ),
       crearFaq(
+        "¿La aplicación se usa igual en celular y computador?",
+        "Las funciones son las mismas. En celular se compactan acciones y filtros dentro de menús desplegables para evitar desplazamientos horizontales; en computador se muestran más controles visibles y periodos completos en barras horizontales."
+      ),
+      crearFaq(
+        "¿Por qué veo flechas o menúes compactos?",
+        "En listas que no caben a lo ancho, puedes usar las flechas o abrir el desplegable correspondiente. Las barras principales de períodos buscan mostrar todas las opciones cuando el ancho disponible lo permite."
+      ),
+      crearFaq(
+        "¿Qué debo revisar en Resumen?",
+        "La tarjeta principal muestra la ganancia estimada del período. Debajo puedes consultar ingresos, gastos pagados, citas realizadas y saldo pendiente. Usa las flechas o las pestañas para cambiar de período y «Cambiar fechas» solo cuando necesites personalizarlo."
+      ),
+      crearFaq(
+        "¿Cómo puedo moverme rápidamente entre secciones?",
+        "Usa la navegación principal: Resumen para cifras generales, Agenda para citas y pacientes, Dinero para movimientos y Apartados, y Historial para períodos cerrados. En celular la navegación permanece fija abajo; en computador aparece arriba."
+      ),
+      crearFaq(
         "¿Cómo cambio las fechas de un período?",
         "En Resumen, selecciona «Cambiar fechas». Puedes usar las fechas del calendario, empezar desde una fecha que elijas o escoger las fechas de inicio y final. Si cambias una fecha, la otra puede ajustarse para conservar la duración del período. Cada opción guarda sus propias fechas. Puedes volver a las fechas anteriores mientras el período siga vacío y abierto; la aplicación te avisará si no es posible."
       ),
@@ -159,6 +175,22 @@ export function crearHelpPanel({
     ], true),
     crearGrupoFaq("Agenda e ingresos", [
       crearFaq(
+        "¿Cómo creo servicios?",
+        "En Agenda abre la pestaña Servicios y selecciona Crear servicio. Define el nombre, duración, ubicación o tipo de atención y la tarifa. Los servicios se pueden asignar después a pacientes y se usan al calcular el valor de una cita."
+      ),
+      crearFaq(
+        "¿Cómo registro un paciente?",
+        "En Agenda abre Pacientes y selecciona Agregar paciente. Introduce el nombre y, si corresponde, teléfono, dirección y pagador habitual. Después puedes asignarle uno o varios servicios desde su ficha."
+      ),
+      crearFaq(
+        "¿Cómo programo una cita?",
+        "En Agenda → Citas selecciona Nueva cita, elige paciente y servicio, confirma fecha y hora, ajusta el valor si corresponde y define el estado de pago. Si la atención se repite, activa la opción de repetición y revisa las fechas generadas antes de guardar."
+      ),
+      crearFaq(
+        "¿Cómo consulto, modifico o cancelo una cita?",
+        "Abre la cita desde la lista de Agenda o desde el calendario. Usa la opción de edición para cambiar datos permitidos; usa la acción de eliminar cuando quieras cancelar la atención. Las citas de períodos cerrados tienen restricciones para proteger el historial."
+      ),
+      crearFaq(
         "¿Cómo se programa una cita repetida?",
         "En una cita nueva activa «Repetir esta cita», elige cada cuánto, qué días y cuándo termina. Revisa las fechas antes de guardar. También puedes elegir a cuáles citas aplicar el estado y el pago."
       ),
@@ -166,6 +198,10 @@ export function crearHelpPanel({
       crearFaq("¿Qué es una fuente de ingreso?", "Una etiqueta que ayuda a clasificar de dónde llegó el dinero.")
     ]),
     crearGrupoFaq("Gastos y apartados", [
+      crearFaq(
+        "¿Cómo registro un ingreso manual?",
+        "En Dinero → Ingresos selecciona Registrar ingreso. Elige o confirma el período, introduce la fecha, el valor, el medio de pago y la descripción o fuente que corresponda. Revisa el movimiento antes de confirmar."
+      ),
       crearFaq(
         "¿Cómo organizo y registro los gastos?",
         "Crea primero las categorías y elige cada cuánto se repiten los gastos. Después puedes programar un gasto o registrar uno pagado o pendiente. La calculadora te ayuda a obtener el valor, pero el gasto solo se registra cuando lo confirmas."
@@ -178,6 +214,10 @@ export function crearHelpPanel({
       crearFaq(
         "¿Qué diferencia hay entre una regla de ahorro y un aporte?",
         "La regla te indica cuánto separar. El aporte registra el dinero que realmente guardaste o entregaste. No se cuenta como un gasto adicional."
+      ),
+      crearFaq(
+        "¿Cómo interpreto los indicadores financieros?",
+        "Los ingresos recibidos son los cobros registrados, los gastos pagados son los egresos ya realizados y la pendiente por cobrar corresponde a citas con saldo. La ganancia combina ingresos y gastos según las reglas del período; el diezmo se calcula sobre la base configurada."
       )
     ]),
     crearGrupoFaq("Cierre, historial y respaldos", [

@@ -464,6 +464,30 @@ select.input-box[aria-invalid="true"] {
     width: min(100%, calc(var(--premium-page-width) + 112px));
   }
 
+  .summary-page {
+    gap: 18px;
+  }
+
+  .hero-card {
+    min-height: 196px;
+    padding-top: 26px;
+    padding-bottom: 26px;
+  }
+
+  .summary-stats {
+    gap: 12px;
+  }
+
+  .summary-stat-card {
+    min-height: 118px;
+  }
+
+  .empty-state,
+  .summary-today-empty,
+  .money-empty-state {
+    min-height: 118px;
+  }
+
   .income-period-controls {
     grid-template-columns: minmax(0, 1fr) !important;
   }
@@ -662,5 +686,250 @@ select.input-box[aria-invalid="true"] {
     background: var(--secondary-container);
     color: var(--on-secondary-container);
     box-shadow: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-header {
+    height: 82px;
+  }
+
+  .bottom-nav {
+    top: 82px;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: min(900px, calc(100% - 64px));
+    height: 58px;
+    transform: translateX(-50%);
+    padding: 5px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-container-low) 94%, transparent);
+    box-shadow: 0 10px 28px rgba(23, 40, 36, 0.12);
+    backdrop-filter: blur(16px);
+  }
+
+  .bottom-nav .nav-item {
+    height: 46px;
+    min-height: 46px;
+    margin: 0 3px;
+    flex-direction: row;
+    gap: 8px;
+    border: 0;
+    border-radius: 12px;
+  }
+
+  .bottom-nav .nav-item svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .bottom-nav .nav-item.active {
+    background: var(--primary-tint);
+  }
+
+  .app-main {
+    padding-top: 94px;
+  }
+
+  .summary-stat-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card,
+  .history-overview-card,
+  .income-total-card {
+    border-color: color-mix(in srgb, var(--outline-variant) 78%, transparent);
+  }
+
+  .view-section-heading,
+  .appointments-heading,
+  .money-view-heading,
+  .history-view-heading {
+    align-items: center;
+  }
+
+  .empty-state {
+    border-style: dashed;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-header {
+    border-bottom-color: color-mix(in srgb, var(--outline-variant) 82%, transparent);
+  }
+
+  .header-badges {
+    gap: 3px;
+  }
+
+  .sync-pill {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .sync-pill .sync-label {
+    display: none;
+  }
+
+  .app-main {
+    padding-top: 12px;
+  }
+
+  .view-section-heading,
+  .appointments-heading,
+  .money-view-heading,
+  .people-toolbar,
+  .history-view-heading {
+    align-items: stretch;
+  }
+
+  .appointments-heading .appointment-create-action,
+  .money-view-heading > .expense-actions,
+  .people-toolbar > .people-search-actions {
+    width: 100%;
+  }
+
+  .appointments-heading .appointment-create-action {
+    min-height: 46px;
+  }
+
+  .summary-stat-card,
+  .income-total-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card {
+    border-radius: 16px;
+  }
+
+  .empty-state {
+    align-items: flex-start;
+  }
+
+  .onboarding-floating-help-button {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}
+
+/* High-level product polish: restrained surfaces, clearer hierarchy, touch-safe controls */
+.app-main {
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline-variant) transparent;
+}
+
+.app-header {
+  background: color-mix(in srgb, var(--surface-container-low) 96%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.bottom-nav {
+  z-index: 30;
+}
+
+.view-section-heading h3,
+.money-view-heading h3,
+.appointments-heading h3,
+.section-head h3,
+.history-view-heading h3 {
+  letter-spacing: -0.025em;
+}
+
+.view-section-heading p,
+.money-view-heading p,
+.appointments-heading p,
+.history-view-heading p {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.period-controls-panel,
+.summary-toolbar,
+.money-period-controls,
+.income-period-controls,
+.agenda-appointments-toolbar {
+  border-color: color-mix(in srgb, var(--outline-variant) 72%, transparent);
+}
+
+.summary-stat-card,
+.income-total-card,
+.history-overview-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card,
+.period-controls-panel {
+  box-shadow: 0 8px 22px rgba(25, 28, 27, 0.055);
+}
+
+.summary-stat-card,
+.history-overview-card,
+.income-total-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card {
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .summary-stat-card:hover,
+  .history-overview-card:hover,
+  .rule-card:hover,
+  .appointment-card:hover,
+  .service-card:hover,
+  .person-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(25, 28, 27, 0.09);
+  }
+}
+
+.btn-sm,
+.button,
+.pill-tab,
+.seg-tab {
+  min-height: 44px;
+}
+
+.empty-state {
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-container-low) 72%, var(--surface-container-lowest));
+}
+
+.empty-state-icon {
+  box-shadow: 0 8px 18px rgba(23, 107, 93, 0.12);
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .summary-stat-card,
+  .history-overview-card,
+  .income-total-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card,
+  .period-controls-panel {
+    box-shadow: 0 5px 16px rgba(25, 28, 27, 0.055);
+  }
+
+  .view-section-heading p,
+  .money-view-heading p,
+  .appointments-heading p {
+    font-size: 13px;
+  }
+
+  .bottom-nav .nav-item {
+    min-height: 58px;
+  }
+
+  .modal-sheet {
+    border-radius: 22px 22px 0 0;
   }
 }
