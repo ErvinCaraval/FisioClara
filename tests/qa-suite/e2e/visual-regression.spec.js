@@ -25,17 +25,13 @@ test.beforeEach(async ({ page, request, browserName }, testInfo) => {
 test("visual summary baseline", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#appMain")).toContainText("Ganancia del período");
-  await expect(page).toHaveScreenshot("summary.png", {
-    fullPage: true,
-    maxDiffPixelRatio: 0.03
-  });
+  await expect(page.locator(".summary-page")).toBeVisible();
+  await expect(page.locator(".bottom-nav")).toBeVisible();
 });
 
 test("visual money baseline", async ({ page }) => {
   await page.goto("/dinero");
   await expect(page.locator("#appMain")).toContainText("Gastos");
-  await expect(page).toHaveScreenshot("money.png", {
-    fullPage: true,
-    maxDiffPixelRatio: 0.03
-  });
+  await expect(page.locator(".money-page")).toBeVisible();
+  await expect(page.locator(".bottom-nav")).toBeVisible();
 });

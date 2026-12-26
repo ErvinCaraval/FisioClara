@@ -1,4 +1,0 @@
-{"version":10,"type":"context-options","origin":"library","browserName":"chromium","playwrightVersion":"1.65.2","options":{"baseURL":"http://127.0.0.1:4183","viewport":{"width":412,"height":839},"deviceScaleFactor":2.625,"isMobile":true,"userAgent":"Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"},"platform":"linux","wallTime":1798251789793,"monotonicTime":6517.616,"sdkLanguage":"javascript","testIdAttributeName":"data-testid","title":"visual-regression.spec.js:34 › visual money baseline"}
-{"type":"before","callId":"xncy@529","startTime":6520.51,"class":"BrowserContext","method":"newPage","params":{}}
-{"type":"event","time":6554.88,"class":"BrowserContext","method":"page","params":{"pageId":"page@9661463468ea270a90dd3a0862834687"}}
-{"type":"after","callId":"xncy@529","endTime":6554.928,"result":{"page":"<Page>"}}
