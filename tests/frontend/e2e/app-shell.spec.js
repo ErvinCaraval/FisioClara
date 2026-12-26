@@ -12,9 +12,14 @@ const periods = ["1d", "7d", "15d", "1m", "3m", "6m", "1y"];
 async function asegurarDisclosureAbierto(pagina, disclosure, contenido) {
   const viewport = pagina.viewportSize();
   if (viewport && viewport.width <= 767) {
-    if (!(await disclosure.evaluate((element) => element.open))) {
+    await pagina.evaluate(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }));
+    for (let intento = 0; intento < 6; intento += 1) {
+      if (await disclosure.evaluate((element) => element.open)) break;
       await expect(disclosure.locator("summary")).toBeVisible();
       await disclosure.locator("summary").click();
+      await pagina.waitForTimeout(50);
     }
   } else if (!(await disclosure.evaluate((element) => element.open))) {
     await disclosure.evaluate((element) => {
