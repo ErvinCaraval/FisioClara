@@ -157,6 +157,14 @@ export function crearHelpPanel({
         "En listas que no caben a lo ancho, puedes usar las flechas o abrir el desplegable correspondiente. Las barras principales de períodos buscan mostrar todas las opciones cuando el ancho disponible lo permite."
       ),
       crearFaq(
+        "¿Qué debo revisar en Resumen?",
+        "La tarjeta principal muestra la ganancia estimada del período. Debajo puedes consultar ingresos, gastos pagados, citas realizadas y saldo pendiente. Usa las flechas o las pestañas para cambiar de período y «Cambiar fechas» solo cuando necesites personalizarlo."
+      ),
+      crearFaq(
+        "¿Cómo puedo moverme rápidamente entre secciones?",
+        "Usa la navegación principal: Resumen para cifras generales, Agenda para citas y pacientes, Dinero para movimientos y Apartados, y Historial para períodos cerrados. En celular la navegación permanece fija abajo; en computador aparece arriba."
+      ),
+      crearFaq(
         "¿Cómo cambio las fechas de un período?",
         "En Resumen, selecciona «Cambiar fechas». Puedes usar las fechas del calendario, empezar desde una fecha que elijas o escoger las fechas de inicio y final. Si cambias una fecha, la otra puede ajustarse para conservar la duración del período. Cada opción guarda sus propias fechas. Puedes volver a las fechas anteriores mientras el período siga vacío y abierto; la aplicación te avisará si no es posible."
       ),

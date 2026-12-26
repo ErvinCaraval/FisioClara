@@ -688,3 +688,128 @@ select.input-box[aria-invalid="true"] {
     box-shadow: none;
   }
 }
+
+@media (min-width: 768px) {
+  .app-header {
+    height: 82px;
+  }
+
+  .bottom-nav {
+    top: 82px;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: min(900px, calc(100% - 64px));
+    height: 58px;
+    transform: translateX(-50%);
+    padding: 5px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--surface-container-low) 94%, transparent);
+    box-shadow: 0 10px 28px rgba(23, 40, 36, 0.12);
+    backdrop-filter: blur(16px);
+  }
+
+  .bottom-nav .nav-item {
+    height: 46px;
+    min-height: 46px;
+    margin: 0 3px;
+    flex-direction: row;
+    gap: 8px;
+    border: 0;
+    border-radius: 12px;
+  }
+
+  .bottom-nav .nav-item svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .bottom-nav .nav-item.active {
+    background: var(--primary-tint);
+  }
+
+  .app-main {
+    padding-top: 94px;
+  }
+
+  .summary-stat-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card,
+  .history-overview-card,
+  .income-total-card {
+    border-color: color-mix(in srgb, var(--outline-variant) 78%, transparent);
+  }
+
+  .view-section-heading,
+  .appointments-heading,
+  .money-view-heading,
+  .history-view-heading {
+    align-items: center;
+  }
+
+  .empty-state {
+    border-style: dashed;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-header {
+    border-bottom-color: color-mix(in srgb, var(--outline-variant) 82%, transparent);
+  }
+
+  .header-badges {
+    gap: 3px;
+  }
+
+  .sync-pill {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .sync-pill .sync-label {
+    display: none;
+  }
+
+  .app-main {
+    padding-top: 12px;
+  }
+
+  .view-section-heading,
+  .appointments-heading,
+  .money-view-heading,
+  .people-toolbar,
+  .history-view-heading {
+    align-items: stretch;
+  }
+
+  .appointments-heading .appointment-create-action,
+  .money-view-heading > .expense-actions,
+  .people-toolbar > .people-search-actions {
+    width: 100%;
+  }
+
+  .appointments-heading .appointment-create-action {
+    min-height: 46px;
+  }
+
+  .summary-stat-card,
+  .income-total-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card {
+    border-radius: 16px;
+  }
+
+  .empty-state {
+    align-items: flex-start;
+  }
+
+  .onboarding-floating-help-button {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}
