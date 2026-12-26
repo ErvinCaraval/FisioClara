@@ -44,6 +44,24 @@ function setupGlobalErrorLimite() {
   });
 }
 
+function inicializarDisclosuresResponsivos(root) {
+  const breakpoint = window.matchMedia("(max-width: 767px)");
+  const ajustar = (detalle) => {
+    detalle.open = !breakpoint.matches;
+  };
+  const ajustarSubarbol = (nodo) => {
+    if (!(nodo instanceof Element)) return;
+    if (nodo.matches("details[data-mobile-disclosure]")) ajustar(nodo);
+    nodo.querySelectorAll("details[data-mobile-disclosure]").forEach(ajustar);
+  };
+  const observer = new MutationObserver((cambios) => {
+    cambios.forEach((cambio) => cambio.addedNodes.forEach(ajustarSubarbol));
+  });
+  ajustarSubarbol(root);
+  observer.observe(root, { childList: true, subtree: true });
+  breakpoint.addEventListener("change", () => ajustarSubarbol(root));
+}
+
 function obtenerIdPestana() {
   const clave = "fisioclara-tab-id";
   const patron = /^[A-Za-z0-9_-]{32,64}$/;
@@ -211,6 +229,9 @@ export async function bootstrapAplicacion() {
     }
     return;
   }
+
+  const main = document.getElementById("appMain");
+  if (main) inicializarDisclosuresResponsivos(main);
 
   const almacen = crearAlmacen({
     userId: sesion.userId,

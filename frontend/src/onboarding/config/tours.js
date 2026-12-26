@@ -30,8 +30,8 @@ const usuarioTours = [
         selector: "#apVal",
         routeLabel: "Dinero · Apartados · Diezmo",
         title: "Revisa el porcentaje",
-        description: "El diezmo puede ser un porcentaje o un monto fijo; revisa la configuración sin guardarla.",
-        action: "Revisar porcentaje o monto",
+        description: "El diezmo puede ser un porcentaje o un valor fijo; revisa la configuración sin guardarla.",
+        action: "Revisar porcentaje o valor",
         placement: "bottom",
         modal: true
       },
@@ -56,7 +56,7 @@ const usuarioTours = [
         selector: "#btnSaveAp",
         routeLabel: "Dinero · Apartados · Diezmo",
         title: "No guardes durante la práctica",
-        description: "En el uso real, este botón guarda el porcentaje o monto y el estado. Aquí solo aprende dónde se configuran.",
+        description: "En el uso real, este botón guarda el porcentaje o valor y el estado. Aquí solo aprende dónde se configuran.",
         action: "Cerrar el recorrido sin guardar",
         placement: "top",
         modal: true
@@ -66,8 +66,8 @@ const usuarioTours = [
   {
     id: "resumen",
     version: 2,
-    title: "Recorrido del resumen",
-    group: "Resumen y configuración",
+    title: "Guía del resumen",
+    group: "Resumen y ajustes",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
@@ -75,41 +75,41 @@ const usuarioTours = [
         selector: ".hero-amount",
         routeLabel: "Resumen",
         title: "Tu panorama",
-        description: "Aquí ves la ganancia neta del período seleccionado.",
-        action: "Revisar ganancia neta",
+        description: "Aquí ves cuánto quedó después de restar los gastos y el diezmo del período.",
+        action: "Revisar la ganancia",
         placement: "bottom"
       },
       {
         selector: ".summary-toolbar",
         routeLabel: "Resumen",
         title: "Elige el período",
-        description: "Las pestañas de frecuencia cambian el rango de las métricas; las flechas recorren períodos.",
-        action: "Revisar frecuencia y navegación",
+        description: "Elige cuánto tiempo quieres revisar. Las flechas te llevan al período anterior o al siguiente.",
+        action: "Revisar el período",
         placement: "bottom"
       },
       {
         selector: "[data-period-customize]",
-        routeLabel: "Resumen · Personalizar período",
-        title: "Personalizar el período",
+        routeLabel: "Resumen · Cambiar fechas",
+        title: "Cambia las fechas del período",
         description:
-          "El diálogo permite elegir el modo del período y aplicar el ajuste solo a esa frecuencia. Si está bloqueado, no agregues datos para habilitarlo.",
-        action: "Revisar los modos disponibles",
+          "Aquí eliges las fechas del período. El cambio solo afecta la opción seleccionada. Si el botón está inactivo, no agregues datos para habilitarlo.",
+        action: "Revisar cómo elegir las fechas",
         placement: "bottom",
         example: {
-          title: "Qué configurar en el diálogo",
+          title: "Formas de elegir las fechas",
           details: [
-            "Calendario: usa los límites naturales de la frecuencia",
-            "Ciclo desde una fecha: indica cada cuántos días y la fecha inicial",
-            "Rango exacto: define Desde y Hasta (ambos incluidos), luego aplica"
+            "Según el calendario: usa las fechas habituales de cada período",
+            "Desde una fecha: elige el inicio y el siguiente período comienza cuando termina el anterior",
+            "Elegir fechas: indica desde cuándo y hasta cuándo, incluidos ambos días"
           ]
         }
       },
       {
         selector: ".summary-stats",
         routeLabel: "Resumen",
-        title: "Lee tus indicadores",
-        description: "Ingresos, gastos, citas realizadas y saldo pendiente se actualizan juntos.",
-        action: "Revisar indicadores",
+        title: "Consulta tus cifras",
+        description: "Los ingresos, gastos, citas realizadas y cobros pendientes se muestran juntos.",
+        action: "Revisar tus cifras",
         placement: "top"
       },
       {
@@ -202,58 +202,42 @@ const usuarioTours = [
         routeLabel: "Resumen",
         title: "Ayuda cuando la necesites",
         description: "El centro de ayuda guarda avances y puede repetir recorridos.",
-        action: "Abrir ayuda",
+        action: "Abrir centro de ayuda",
         placement: "bottom"
       }
     ]
   },
   {
     id: "primer-periodo",
-    version: 2,
-    title: "Crear y cerrar el primer período",
-    group: "Cierre e Historial",
+    version: 4,
+    title: "Cerrar y consultar un período",
+    group: "Períodos e historial",
     route: "dinero",
     routeLabel: "Dinero",
     steps: [
       {
         route: "dinero",
-        subtab: "proyecciones",
-        selector: ".projection-period-controls",
-        routeLabel: "Dinero · Proyecciones",
+        subtab: "resumen",
+        selector: ".summary-period-controls",
+        routeLabel: "Dinero · Análisis",
         title: "Elige el período",
-        description: "Revisa el período que se usaría en un cierre. Esta práctica no cambia la selección real.",
-        action: "Elegir período",
+        description: "En Análisis puedes revisar y cerrar el período seleccionado; el botón está junto a las fechas.",
+        action: "Revisar el período",
         placement: "bottom"
       },
       {
-        selector: ".projection-controls",
-        routeLabel: "Dinero · Proyecciones",
-        title: "Revisa el historial necesario",
-        description: "La proyección usa períodos cerrados compatibles; si todavía no hay ninguno, esta sección explica cómo habilitarlos.",
-        action: "Revisar el ejemplo",
-        placement: "bottom",
-        example: {
-          title: "Ejemplo de práctica",
-          details: [
-            "Se requieren períodos cerrados de la frecuencia seleccionada",
-            "Sin historial compatible, no se genera una proyección",
-            "No es necesario crear movimientos ni cerrar períodos para practicar"
-          ]
-        }
-      },
-      {
         selector: "[data-close-financial-period]",
-        routeLabel: "Dinero · Proyecciones",
-        title: "Así se cerraría el período",
-        description: "Cierra solo después de revisar los movimientos y la confirmación. El cierre es definitivo y elimina las citas dentro de ese rango.",
-        action: "Finalizar la práctica sin cerrar nada",
+        routeLabel: "Dinero · Análisis",
+        title: "Revisa el cierre",
+        description: "El botón aparece junto a las fechas. El cierre archiva sus movimientos; las citas existentes se conservan. Esta práctica no cierra nada.",
+        action: "Revisar el control",
         placement: "bottom",
         example: {
           title: "En un cierre real",
           details: [
-            "Se archivan los ingresos, gastos y aportes fechados en el rango; el diálogo informa si incluye fechas futuras",
-            "Se eliminan todas las citas del rango, sin importar su estado, y no se pueden recuperar desde el cierre",
-            "El período y sus movimientos quedan en Historial; aquí no cerramos nada"
+            "Solo se puede cerrar un período que terminó, con ingresos o gastos y sin cruces con otro período cerrado",
+            "Los ingresos, gastos y aportes del rango quedan archivados; las citas existentes permanecen en Agenda e historial",
+            "El período cerrado aparece en Historial; aquí no cerramos nada"
           ]
         }
       },
@@ -279,43 +263,43 @@ const usuarioTours = [
   {
     id: "periodo-personalizado",
     version: 4,
-    title: "Crear un período personalizado",
-    group: "Resumen y configuración",
+    title: "Cambiar las fechas del período",
+    group: "Resumen y ajustes",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
       {
         selector: ".summary-toolbar .period-options-control",
         routeLabel: "Resumen",
-        title: "Elige la frecuencia",
-        description: "Observa las frecuencias disponibles. En esta práctica no cambiaremos la selección real.",
-        action: "Elegir frecuencia",
+        title: "Elige cada cuánto",
+        description: "Revisa las opciones de tiempo. En esta guía no cambiaremos tu selección.",
+        action: "Revisar las opciones",
         placement: "bottom"
       },
       {
         selector: "[data-period-customize]",
-        routeLabel: "Resumen · Personalizar período",
-        title: "La personalización en la pantalla real",
+        routeLabel: "Resumen · Cambiar fechas",
+        title: "Cómo cambiar las fechas",
         description:
-          "Personaliza el período antes de registrar movimientos. El ciclo desde una fecha propone hoy como ancla y puedes cambiarla. Si aplicas por error un período vacío, puedes volver al período anterior; con movimientos, debes cerrarlo y ese cierre es definitivo. No apliques ni cierres durante esta práctica.",
+          "Puedes cambiar las fechas antes de registrar movimientos. La opción «Desde una fecha» propone hoy como inicio, pero puedes cambiarlo. Si cambias las fechas por error y el período sigue vacío y abierto, puedes volver a las fechas anteriores. No apliques ni cierres períodos durante esta guía.",
         action: "Revisar el formulario",
         placement: "bottom",
         example: {
           title: "Si todavía aparece bloqueado",
           details: [
-            "Si lo aplicaste por error y sigue vacío, usa «Volver al período anterior» junto a Personalizar",
+            "Si cambiaste las fechas por error y el período sigue vacío y abierto, usa «Volver a las fechas anteriores»",
             "El aviso debajo de los botones explica el bloqueo y cuándo puedes volver",
-            "Si quieres conservar el rango, registra un ingreso o gasto y cierra ese mismo período",
+            "Si quieres conservar las fechas, registra un ingreso o gasto y cierra ese período",
             "El cierre no se puede deshacer; no registres datos ni cierres para habilitar una práctica"
           ]
         }
       },
       {
         selector: "[data-period-restore]",
-        routeLabel: "Resumen · Volver al período anterior",
+        routeLabel: "Resumen · Volver a las fechas anteriores",
         title: "Cuándo volver al período anterior",
         description:
-          "Este botón siempre está junto a «Personalizar período»; se activa cuando la personalización fue accidental y el período sigue vacío y abierto. El aviso debajo explica cuándo permanece inactivo.",
+          "Este botón está junto a «Cambiar fechas». Puedes usarlo si cambiaste las fechas por error y el período sigue vacío y abierto. El aviso te explica cuándo no está disponible.",
         action: "Revisar esta opción",
         placement: "bottom",
         example: {
@@ -331,17 +315,17 @@ const usuarioTours = [
         selector: ".summary-toolbar",
         routeLabel: "Resumen · Ejemplo de práctica",
         title: "Ejemplo: configura una quincena",
-        description: "En la pantalla real, elige Rango exacto, define las fechas incluidas y aplica. El siguiente ejemplo no se guarda.",
+        description: "En la pantalla real, elige «Elegir fechas», indica el inicio y el final y aplica. El ejemplo no se guarda.",
         action: "Finalizar sin aplicar cambios",
         placement: "bottom",
         example: {
           title: "Ejemplo, no se guarda",
           details: [
-            "Frecuencia elegida: quincenal",
-            "Tipo: rango exacto",
+            "Opción elegida: quincenal",
+            "Forma de elegir: fechas",
             "Desde: 1 de diciembre · Hasta: 15 de diciembre (incluidos)",
-            "Al cambiar cualquiera de las fechas, la otra se ajusta al ciclo quincenal",
-            "Al aplicar, el ajuste queda asociado a esa frecuencia"
+            "Al cambiar una fecha, la otra se ajusta para mantener el período quincenal",
+            "Al aplicar, estas fechas quedan guardadas para la opción elegida"
           ]
         }
       }
@@ -361,7 +345,7 @@ const usuarioTours = [
         selector: ".agenda-tabs",
         routeLabel: "Agenda · Citas",
         title: "Organiza tu agenda",
-        description: "Estas pestañas separan citas, personas y servicios.",
+        description: "Estas pestañas separan citas, pacientes y servicios.",
         action: "Cambiar pestaña",
         placement: "bottom"
       },
@@ -385,7 +369,7 @@ const usuarioTours = [
         openSelector: "#btnNewCitaAgenda",
         selectors: ["#citPac", "#btnModalCreateFirstPerson"],
         routeLabel: "Agenda · Citas · Nueva cita",
-        title: "Elige la persona",
+        title: "Elige al paciente",
         description: "Selecciona el paciente o agrega uno nuevo desde el mismo modal.",
         action: "Elegir paciente",
         placement: "bottom",
@@ -448,8 +432,8 @@ const usuarioTours = [
         selector: "#citRepetir",
         routeLabel: "Agenda · Citas · Nueva cita",
         title: "Repite la cita",
-        description: "Configura frecuencia, días y fin para crear una serie.",
-        action: "Configurar repetición",
+        description: "Elige cada cuánto se repite, qué días y cuándo termina.",
+        action: "Elegir la repetición",
         placement: "bottom",
         modal: true
       },
@@ -457,9 +441,9 @@ const usuarioTours = [
         openSelector: "#citRepetir",
         selector: "#citRecInterval",
         routeLabel: "Agenda · Citas · Repetición",
-        title: "Define la frecuencia",
-        description: "Al activar Repetir, elige cada cuántas semanas se agendan las sesiones.",
-        action: "Revisar frecuencia",
+        title: "Elige cada cuánto",
+        description: "Al activar «Repetir», indica cada cuántas semanas se agendan las sesiones.",
+        action: "Revisar la repetición",
         placement: "bottom",
         modal: true
       },
@@ -529,7 +513,7 @@ const usuarioTours = [
         selector: "#citPagoChips",
         routeLabel: "Agenda · Citas · Pago",
         title: "Elige pendiente o ya cobrada",
-        description: "Si marcas que ya fue cobrada, registra la fecha, el medio y el monto recibido.",
+        description: "Si marcas que ya fue cobrada, registra la fecha, el medio y el valor recibido.",
         action: "Revisar opciones de pago",
         placement: "bottom",
         modal: true
@@ -556,9 +540,9 @@ const usuarioTours = [
       {
         selector: "#citMontoPagado",
         routeLabel: "Agenda · Citas · Pago",
-        title: "Confirma el monto recibido",
+        title: "Confirma el valor recibido",
         description: "Puedes registrar un abono parcial; el saldo de la cita se calcula con lo que falta por cobrar.",
-        action: "Revisar monto",
+        action: "Revisar valor",
         placement: "bottom",
         modal: true
       },
@@ -615,7 +599,7 @@ const usuarioTours = [
           title: "Cobro de ejemplo, no se guarda",
           details: [
             "Cita: valoración inicial",
-            "Monto recibido: $80.000",
+            "Valor recibido: $80.000",
             "Saldo pendiente: $0"
           ]
         }
@@ -641,7 +625,7 @@ const usuarioTours = [
   {
     id: "agenda-personas",
     version: 3,
-    title: "Agenda · Personas",
+    title: "Agenda · Pacientes",
     group: "Agenda",
     route: "agenda",
     routeLabel: "Agenda",
@@ -650,25 +634,25 @@ const usuarioTours = [
         route: "agenda",
         subtab: "personas",
         selector: ".agenda-tabs",
-        routeLabel: "Agenda · Personas",
-        title: "Abre Personas",
+        routeLabel: "Agenda · Pacientes",
+        title: "Abre Pacientes",
         description: "El directorio guarda datos de contacto y servicios asignados.",
-        action: "Abrir Personas",
+        action: "Abrir Pacientes",
         placement: "bottom"
       },
       {
         selector: "#agPacSearch",
-        routeLabel: "Agenda · Personas",
-        title: "Busca personas",
+        routeLabel: "Agenda · Pacientes",
+        title: "Busca pacientes",
         description: "Filtra por nombre, teléfono o dirección.",
-        action: "Buscar persona",
+        action: "Buscar paciente",
         placement: "bottom"
       },
       {
         openSelector: "#btnNewPersona",
         selector: "#npNom",
-        routeLabel: "Agenda · Personas · Nueva persona",
-        title: "Nombre de la persona",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
+        title: "Nombre del paciente",
         description: "Escribe un nombre con letras; se usa para identificar el registro.",
         action: "Agregar nombre",
         placement: "bottom",
@@ -676,8 +660,8 @@ const usuarioTours = [
       },
       {
         selector: "#npIni",
-        routeLabel: "Agenda · Personas · Nueva persona",
-        title: "Usa iniciales para identificarla",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
+        title: "Usa iniciales para identificar al paciente",
         description: "Las iniciales se muestran en la tarjeta del directorio; son opcionales.",
         action: "Revisar iniciales",
         placement: "bottom",
@@ -685,16 +669,16 @@ const usuarioTours = [
       },
       {
         selector: "#npServices",
-        routeLabel: "Agenda · Personas · Nueva persona",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
         title: "Asigna servicios",
-        description: "La persona podrá recibir solo los servicios seleccionados.",
+        description: "El paciente podrá recibir solo los servicios seleccionados.",
         action: "Asignar servicios",
         placement: "bottom",
         modal: true
       },
       {
         selector: "#npTel",
-        routeLabel: "Agenda · Personas · Nueva persona",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
         title: "Datos de contacto",
         description: "Registra teléfono, pagador, dirección y nota si son necesarios.",
         action: "Completar datos",
@@ -703,16 +687,16 @@ const usuarioTours = [
       },
       {
         selector: "#npNom",
-        routeLabel: "Agenda · Personas · Nueva persona",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
         title: "Estado activo",
-        description: "Las personas nuevas quedan activas por defecto. Al editar una ficha puedes suspenderla.",
+        description: "Los pacientes nuevos quedan activos por defecto. Al editar una ficha puedes suspenderla.",
         action: "Revisar estado",
         placement: "bottom",
         modal: true,
         example: {
           title: "Estado de ejemplo",
           details: [
-            "Persona nueva: activa por defecto",
+            "Paciente nuevo: activo por defecto",
             "Al editar una ficha existente, el interruptor permite activarla o desactivarla",
             "Este ejemplo no cambia ningún estado"
           ]
@@ -720,8 +704,8 @@ const usuarioTours = [
       },
       {
         selector: "#btnSavePac",
-        routeLabel: "Agenda · Personas · Nueva persona",
-        title: "Así se guardaría la persona",
+        routeLabel: "Agenda · Pacientes · Nuevo paciente",
+        title: "Así se guardaría el paciente",
         description: "En el uso real, este botón guardaría la ficha. En la práctica no se crea ningún registro.",
         action: "Revisar el paso de guardado",
         placement: "top",
@@ -731,9 +715,9 @@ const usuarioTours = [
         route: "agenda",
         subtab: "personas",
         selector: ".agenda-tabs",
-        routeLabel: "Agenda · Personas · Ejemplo",
+        routeLabel: "Agenda · Pacientes · Ejemplo",
         title: "Protege la eliminación",
-        description: "Al editar una persona existente, la aplicación pide confirmar antes de eliminarla. Aquí no se borra ningún registro.",
+        description: "Al editar un paciente, la aplicación pide confirmar antes de eliminarlo. Aquí no se borra ningún registro.",
         action: "Revisar el ejemplo",
         placement: "bottom",
         example: {
@@ -815,7 +799,7 @@ const usuarioTours = [
         selector: "#btnSaveSrv",
         routeLabel: "Agenda · Servicios · Nuevo servicio",
         title: "Así se guardaría el servicio",
-        description: "En el uso real, este botón guardaría el servicio para asignarlo a personas y citas. En esta práctica no se guarda.",
+        description: "En el uso real, este botón guardaría el servicio para asignarlo a pacientes y citas. En esta práctica no se guarda.",
         action: "Revisar el paso de guardado",
         placement: "top",
         modal: true
@@ -830,7 +814,7 @@ const usuarioTours = [
         example: {
           title: "Antes de eliminar",
           details: [
-            "Eliminar quita el servicio de las personas asignadas",
+            "Eliminar quita el servicio de los pacientes asignados",
             "Las citas anteriores conservan su fecha y valor",
             "No se elimina ningún servicio durante esta práctica"
           ]
@@ -887,9 +871,9 @@ const usuarioTours = [
       {
         selector: "#manualIncomeAmount",
         routeLabel: "Dinero · Ingresos · Nuevo ingreso",
-        title: "Monto recibido",
+        title: "Valor recibido",
         description: "Registra el valor exacto que entró a tu cuenta.",
-        action: "Ingresar monto",
+        action: "Ingresar valor",
         placement: "bottom",
         modal: true
       },
@@ -1051,7 +1035,7 @@ const usuarioTours = [
         selector: "#btnNuevaCategoriaGasto",
         routeLabel: "Dinero · Gastos · Categorías",
         title: "Gestiona categorías",
-        description: "Las categorías organizan gastos por frecuencia y tipo.",
+        description: "Las categorías organizan los gastos según cada cuánto se repiten y si son de trabajo o personales.",
         action: "Abrir categorías",
         placement: "bottom",
         modal: true
@@ -1069,9 +1053,9 @@ const usuarioTours = [
       {
         selector: "#frecuenciaCategoriaGasto",
         routeLabel: "Dinero · Gastos · Nueva categoría",
-        title: "Frecuencia",
-        description: "Define cómo se clasifica el gasto en el análisis.",
-        action: "Elegir frecuencia",
+        title: "Cada cuánto se repite",
+        description: "Esta opción ayuda a organizar los gastos y a elegir sus fechas.",
+        action: "Elegir cada cuánto",
         placement: "bottom",
         modal: true
       },
@@ -1097,7 +1081,7 @@ const usuarioTours = [
         selector: ".expense-management-actions",
         routeLabel: "Dinero · Gastos · Categorías",
         title: "Edita categorías con cuidado",
-        description: "Desde Categorías puedes editar su frecuencia o tipo. Al eliminarla, los gastos históricos conservan la categoría guardada.",
+        description: "Desde Categorías puedes cambiar cada cuánto se repite el gasto y si es de trabajo o personal. Si eliminas la categoría, los gastos anteriores conservan su nombre.",
         action: "Revisar edición y eliminación",
         placement: "bottom",
         example: {
@@ -1119,9 +1103,9 @@ const usuarioTours = [
         example: {
           title: "Campos de una programación",
           details: [
-            "Nombre, categoría y frecuencia con intervalo",
-            "Tipo de monto (fijo o variable) y monto por ocurrencia",
-            "Fechas Desde/Hasta; la calculadora permite revisar una fórmula y aplicar el monto",
+            "Nombre, categoría y cada cuánto se repite",
+            "Tipo de valor (fijo o variable) y valor por ocurrencia",
+            "Fechas desde y hasta; la calculadora permite revisar una fórmula y aplicar el valor",
             "Las ocurrencias aparecen pendientes y se pueden editar, suspender, reanudar o eliminar"
           ]
         }
@@ -1137,8 +1121,8 @@ const usuarioTours = [
           title: "Programación de ejemplo, no se guarda",
           details: [
             "Nombre: Arriendo del consultorio",
-            "Frecuencia: mensual · intervalo: cada mes",
-            "Tipo: monto fijo · $800.000 por ocurrencia",
+            "Se repite cada mes",
+            "Tipo: valor fijo · $800.000 por ocurrencia",
             "Rango: del 1 de enero al 31 de diciembre",
             "Suspender pausa nuevas ocurrencias; eliminar quita la programación"
           ]
@@ -1148,13 +1132,13 @@ const usuarioTours = [
         selector: ".expense-movements",
         routeLabel: "Dinero · Gastos",
         title: "Revisa gastos y pendientes",
-        description: "El resumen separa el gasto real del pendiente; los filtros agrupan por frecuencia y las filas permiten editar o marcar pagado.",
+        description: "La pantalla separa los gastos pagados de los pendientes. Puedes filtrar según cada cuánto se repiten, editarlos o marcarlos como pagados.",
         action: "Revisar el ejemplo",
         placement: "top",
         example: {
           title: "Cómo leer y actualizar movimientos",
           details: [
-            "Usa el filtro de frecuencia para ver un subtotal",
+            "Usa el filtro para ver el subtotal de cada opción",
             "«Marcar pagado» abre el movimiento para registrar su fecha real de pago",
             "Editar permite cambiar sus datos; eliminar está limitado por el período cerrado"
           ]
@@ -1200,18 +1184,18 @@ const usuarioTours = [
         selector: ".expense-movements",
         routeLabel: "Dinero · Gastos · Ejemplo",
         title: "Completa los datos del gasto",
-        description: "El formulario pide categoría, frecuencia, monto, rango de fechas, estado de pago y una nota opcional.",
+        description: "El formulario pide categoría, cada cuánto se repite, valor, fechas, estado del pago y una nota opcional.",
         action: "Ver campos",
         placement: "top",
         example: {
           title: "Gasto pagado de ejemplo, no se guarda",
           details: [
-            "Categoría: Insumos; su frecuencia y tipo determinan cómo se agrupa",
-            "Frecuencia: mensual · rango: 1 al 31 de enero",
-            "Monto: $45.000",
+            "Categoría: Insumos; cada cuánto se repite y su tipo determinan cómo se agrupa",
+            "Se repite cada mes · del 1 al 31 de enero",
+            "Valor: $45.000",
             "Estado: Pagado · fecha real de pago: 15 de enero",
             "Nota opcional: material para una sesión",
-            "La calculadora permite escribir una fórmula, revisar el resultado y pasarlo al monto sin registrar el gasto"
+            "La calculadora permite escribir una fórmula, revisar el resultado y pasarlo al campo de valor sin registrar el gasto"
           ]
         }
       },
@@ -1219,7 +1203,7 @@ const usuarioTours = [
         selector: ".expense-movements",
         routeLabel: "Dinero · Gastos · Calculadora",
         title: "Usa la calculadora de gastos",
-        description: "En el formulario abre «Calculadora de gastos», escribe una expresión o usa el teclado y revisa el resultado antes de aplicarlo al monto.",
+        description: "En el formulario abre «Calculadora de gastos», escribe una expresión o usa el teclado y revisa el resultado antes de aplicarlo al valor.",
         action: "Revisar las teclas disponibles",
         placement: "top",
         example: {
@@ -1228,7 +1212,7 @@ const usuarioTours = [
             "AC borra toda la expresión; ⌫ elimina el último carácter",
             "Usa números, punto decimal, paréntesis y suma, resta, multiplicación o división",
             "√x calcula raíz cuadrada; xʸ y x² elevan a una potencia; % inserta un cálculo porcentual",
-            "«Usar monto calculado» solo copia el resultado al campo; el gasto se registra después de confirmar"
+            "«Usar valor calculado» solo copia el resultado al campo; el gasto se registra después de confirmar"
           ]
         }
       },
@@ -1244,7 +1228,7 @@ const usuarioTours = [
           details: [
             "Categoría: Servicios",
             "Fecha: 20 de enero",
-            "Monto: $120.000",
+            "Valor: $120.000",
             "Estado: Pendiente",
             "La fecha de ocurrencia y la fecha de pago son distintas; al pagar, usa la fecha real",
             "No se modifica el saldo real durante la práctica"
@@ -1255,15 +1239,15 @@ const usuarioTours = [
         selector: ".expense-management-actions",
         routeLabel: "Dinero · Gastos · Gasto ocasional",
         title: "También puedes registrar un gasto ocasional",
-        description: "Al editar o registrar un gasto no recurrente, elige categoría, fecha de ocurrencia, monto y estado de pago.",
+        description: "Al editar o registrar un gasto no recurrente, elige categoría, fecha de ocurrencia, valor y estado de pago.",
         action: "Revisar las opciones adicionales",
         placement: "bottom",
         example: {
           title: "Opciones del gasto ocasional",
           details: [
-            "La frecuencia «Ocasional» usa una sola fecha; otras frecuencias permiten varios días consecutivos",
+            "«Ocasional» usa una sola fecha; las demás opciones pueden incluir varios días seguidos",
             "La fecha de pago solo aplica si el estado es Pagado",
-            "Puedes agregar una nota o calcular el monto con la calculadora",
+            "Puedes agregar una nota o calcular el valor con la calculadora",
             "Los períodos cerrados no se pueden editar ni eliminar"
           ]
         }
@@ -1302,7 +1286,7 @@ const usuarioTours = [
         selector: "#apTipo",
         routeLabel: "Dinero · Apartados · Nueva regla",
         title: "Tipo de cálculo",
-        description: "Elige si separarás un porcentaje de la base o un monto fijo por período.",
+        description: "Elige si separarás un porcentaje de la base o un valor fijo por período.",
         action: "Elegir tipo",
         placement: "bottom",
         modal: true
@@ -1311,7 +1295,7 @@ const usuarioTours = [
         selector: "#apVal",
         routeLabel: "Dinero · Apartados · Nueva regla",
         title: "Valor configurado",
-        description: "Ingresa el porcentaje o monto que se aplicará.",
+        description: "Ingresa el porcentaje o valor que se aplicará.",
         action: "Configurar valor",
         placement: "bottom",
         modal: true
@@ -1363,7 +1347,7 @@ const usuarioTours = [
         selector: "#btnNewApartado",
         routeLabel: "Dinero · Apartados · Ejemplo de aporte",
         title: "Registra solo el aporte que realmente hiciste",
-        description: "En la tarjeta de una regla, «Registrar aporte» abre un formulario para indicar fecha y monto. No lo guardes durante la práctica.",
+        description: "En la tarjeta de una regla, «Registrar aporte» abre un formulario para indicar fecha y valor. No lo guardes durante la práctica.",
         action: "Revisar los campos del aporte",
         placement: "bottom",
         example: {
@@ -1371,7 +1355,7 @@ const usuarioTours = [
           details: [
             "Regla: Ahorro para vacaciones",
             "Fecha real de entrega: 15 de enero",
-            "Monto: $50.000",
+            "Valor: $50.000",
             "El aporte no es un gasto adicional; solo se registra después de guardar en el uso real"
           ]
         }
@@ -1407,9 +1391,9 @@ const usuarioTours = [
       {
         selector: ".analysis-details-toggle",
         routeLabel: "Dinero · Análisis",
-        title: "Indicadores detallados",
-        description: "Abre la lista completa de métricas financieras.",
-        action: "Ver indicadores",
+        title: "Más cifras del período",
+        description: "Abre la lista para consultar otros datos del período.",
+        action: "Ver más cifras",
         placement: "bottom"
       },
       {
@@ -1491,16 +1475,16 @@ const usuarioTours = [
       {
         selector: ".projection-controls",
         routeLabel: "Dinero · Proyecciones",
-        title: "Interpreta el modelo y su confiabilidad",
-        description: "Con historial suficiente, el resumen indica los períodos utilizados y la confiabilidad del modelo.",
+        title: "Entiende la confianza de la estimación",
+        description: "La confianza depende de qué tanto se parecen los resultados anteriores a los cálculos.",
         action: "Revisar el ejemplo",
         placement: "bottom",
         example: {
           title: "Qué revisar en el resultado",
           details: [
-            "Cantidad y rango de períodos de referencia",
-            "Nivel de confiabilidad según los datos disponibles",
-            "Una estimación orienta; no asegura resultados"
+            "Cuántos períodos anteriores se usaron",
+            "Qué tanto se parecieron los resultados anteriores",
+            "La estimación sirve de guía, pero no asegura resultados"
           ]
         }
       },
@@ -1508,16 +1492,16 @@ const usuarioTours = [
         selector: ".projection-controls",
         routeLabel: "Dinero · Proyecciones",
         title: "Resultados estimados",
-        description: "Compara resultado operativo e ingresos/gastos; revisa escenarios, gastos por categoría, fuentes, compromisos y citas futuras.",
+        description: "Compara ingresos y gastos estimados. También puedes revisar gastos por categoría, fuentes, pagos programados y citas futuras.",
         action: "Revisar el ejemplo",
         placement: "bottom",
         example: {
           title: "Lectura del resultado",
           details: [
-            "El resultado operativo es ingresos menos gastos del período, no efectivo acumulado",
-            "Prudente, central y favorable son escenarios, no probabilidades ni garantías",
-            "Compromisos conocidos, citas futuras, gastos por categoría y fuentes aparecen como detalles separados",
-            "Despliega el historial para verificar los períodos que alimentaron el modelo"
+            "El resultado resta los gastos a los ingresos; no es el efectivo que tienes disponible",
+            "Los resultados prudente, intermedio y favorable son posibilidades, no probabilidades ni garantías",
+            "Las citas futuras y los gastos programados aparecen por separado",
+            "Abre la lista para ver los períodos anteriores usados"
           ]
         }
       },
@@ -1542,8 +1526,8 @@ const usuarioTours = [
   {
     id: "historial",
     version: 3,
-    title: "Recorrido del historial",
-    group: "Cierre e Historial",
+    title: "Guía del historial",
+    group: "Períodos e historial",
     route: "historial",
     routeLabel: "Historial",
     steps: [
@@ -1597,7 +1581,7 @@ const usuarioTours = [
         example: {
           title: "Ejemplo de período archivado",
           details: [
-            "Rango y frecuencia del período",
+            "Fechas y opción del período",
             "Ingresos, gastos, diezmo y saldo",
             "La práctica no crea un cierre"
           ]
@@ -1641,15 +1625,15 @@ const usuarioTours = [
   {
     id: "periodo-dialogo",
     version: 2,
-    title: "Resumen · Configurar el período",
-    group: "Resumen y configuración",
+    title: "Resumen · Cambiar las fechas",
+    group: "Resumen y ajustes",
     route: "hoy",
     routeLabel: "Resumen",
     steps: [
       {
         selector: "[data-period-customize]",
-        title: "Abre la configuración",
-        description: "El diálogo permite ajustar solo la frecuencia seleccionada. Si está bloqueado, no agregues datos ni cierres períodos para practicar.",
+        title: "Abre la opción para cambiar fechas",
+        description: "Aquí puedes cambiar las fechas de la opción seleccionada. Si el botón está inactivo, no agregues datos ni cierres períodos para practicar.",
         action: "Revisar el acceso",
         placement: "bottom",
         example: {
@@ -1664,29 +1648,29 @@ const usuarioTours = [
         openSelector: "[data-period-customize]",
         selector: "[data-period-mode]",
         timeout: 700,
-        routeLabel: "Resumen · Personalizar período",
-        title: "Elige cómo delimitarlo",
-        description: "Calendario usa límites naturales. El ciclo desde una fecha propone hoy como ancla inicial y repite intervalos. En rango exacto, las fechas se ajustan según la frecuencia.",
-        action: "Revisar los modos",
+        routeLabel: "Resumen · Cambiar fechas",
+        title: "Elige cómo escoger las fechas",
+        description: "Puedes usar las fechas habituales del calendario, empezar desde una fecha o elegir las fechas de inicio y final.",
+        action: "Revisar las opciones",
         placement: "bottom",
         modal: true
       },
       {
         selector: "[data-period-interval]",
         timeout: 700,
-        routeLabel: "Resumen · Ciclo desde una fecha",
-        title: "Define el intervalo",
-        description: "Este campo aparece al elegir un ciclo anclado. Indica cada cuántos días se repite.",
-        action: "Revisar el intervalo",
+        routeLabel: "Resumen · Desde una fecha",
+        title: "Indica cada cuánto",
+        description: "Este campo aparece al elegir «Desde una fecha». Indica cada cuántos períodos empieza uno nuevo.",
+        action: "Revisar cada cuánto se repite",
         placement: "bottom",
         modal: true
       },
       {
         selector: "[data-period-anchor]",
         timeout: 700,
-        routeLabel: "Resumen · Ciclo desde una fecha",
+        routeLabel: "Resumen · Desde una fecha",
         title: "Define la fecha inicial",
-        description: "Hoy aparece como fecha inicial por defecto, pero puedes cambiarla. Los ciclos siguientes no se solapan.",
+        description: "Hoy aparece como inicio, pero puedes elegir otra fecha. El siguiente período empieza cuando termine el anterior.",
         action: "Revisar la fecha inicial",
         placement: "bottom",
         modal: true
@@ -1694,9 +1678,9 @@ const usuarioTours = [
       {
         selector: "[data-period-start]",
         timeout: 700,
-        routeLabel: "Resumen · Rango exacto",
+        routeLabel: "Resumen · Elegir fechas",
         title: "Elige el inicio del rango",
-        description: "Desde se incluye. Al cambiarla, Hasta se ajusta al final del ciclo de la frecuencia elegida.",
+        description: "La fecha de inicio cuenta como parte del período. Si la cambias, ajustamos la fecha final para conservar su duración.",
         action: "Revisar la fecha inicial",
         placement: "bottom",
         modal: true
@@ -1704,9 +1688,9 @@ const usuarioTours = [
       {
         selector: "[data-period-end]",
         timeout: 700,
-        routeLabel: "Resumen · Rango exacto",
+        routeLabel: "Resumen · Elegir fechas",
         title: "Elige el final del rango",
-        description: "Hasta se incluye. Al cambiarla, Desde se ajusta al inicio del ciclo de la frecuencia elegida.",
+        description: "La fecha final también cuenta como parte del período. Si la cambias, ajustamos la fecha de inicio para conservar su duración.",
         action: "Revisar la fecha final",
         placement: "bottom",
         modal: true
@@ -1714,9 +1698,9 @@ const usuarioTours = [
       {
         selector: "[data-period-apply]",
         timeout: 700,
-        routeLabel: "Resumen · Personalizar período",
-        title: "Aplicar guarda la configuración",
-        description: "No pulses Aplicar durante la práctica: el cambio afecta el período real seleccionado.",
+        routeLabel: "Resumen · Cambiar fechas",
+        title: "Aplicar guarda las fechas",
+        description: "No pulses Aplicar durante la guía: el cambio afecta el período seleccionado.",
         action: "Revisar sin aplicar",
         placement: "top",
         modal: true
@@ -1847,27 +1831,27 @@ const usuarioTours = [
   {
     id: "agenda-editar-personas",
     version: 1,
-    title: "Agenda · Editar personas",
+    title: "Agenda · Editar pacientes",
     group: "Agenda",
     route: "agenda",
-    routeLabel: "Agenda · Personas",
+    routeLabel: "Agenda · Pacientes",
     steps: [
       {
         route: "agenda",
         subtab: "personas",
         selectors: [".agenda-people", ".agenda-tabs"],
-        title: "Selecciona una persona",
-        description: "La edición requiere una ficha existente. Si no tienes personas, revisa el ejemplo y continúa sin crear datos.",
-        action: "Revisar Personas",
+        title: "Selecciona un paciente",
+        description: "La edición requiere una ficha existente. Si aún no tienes pacientes, revisa el ejemplo y continúa sin crear datos.",
+        action: "Revisar pacientes",
         placement: "top"
       },
       {
         openSelector: "[data-edit-persona]",
         selector: "#npPag",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "Revisa el pagador habitual",
-        description: "Indica quién suele pagar; si paga la misma persona, conserva esa opción.",
+        description: "Indica quién suele pagar; si paga el mismo paciente, conserva esa opción.",
         action: "Revisar el pagador",
         placement: "bottom",
         modal: true
@@ -1875,7 +1859,7 @@ const usuarioTours = [
       {
         selector: "#npDir",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "Actualiza la dirección frecuente",
         description: "Es opcional y ayuda a completar citas a domicilio.",
         action: "Revisar la dirección",
@@ -1885,7 +1869,7 @@ const usuarioTours = [
       {
         selector: "#npNota",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "Revisa la nota administrativa",
         description: "Usa este campo para instrucciones administrativas, no para información clínica.",
         action: "Revisar la nota",
@@ -1895,9 +1879,9 @@ const usuarioTours = [
       {
         selector: "#npServices",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "Administra servicios asignados",
-        description: "Solo los servicios marcados podrán seleccionarse al agendar una cita para esta persona.",
+        description: "Solo los servicios marcados podrán seleccionarse al agendar una cita para este paciente.",
         action: "Revisar servicios",
         placement: "bottom",
         modal: true
@@ -1905,7 +1889,7 @@ const usuarioTours = [
       {
         selector: "#npActivo",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "Activa o suspende la ficha",
         description: "Cambiar el estado no borra el historial. No cambies ni guardes la ficha durante la práctica.",
         action: "Revisar el estado",
@@ -1915,7 +1899,7 @@ const usuarioTours = [
       {
         selector: "#btnDeletePac",
         timeout: 700,
-        routeLabel: "Agenda · Editar persona",
+        routeLabel: "Agenda · Editar paciente",
         title: "La eliminación requiere confirmación",
         description: "Al pulsarlo, el botón solicita una segunda confirmación. La guía solo lo resalta y no activa ninguno de los clics.",
         action: "Revisar sin activar la eliminación",
@@ -1924,7 +1908,7 @@ const usuarioTours = [
         example: {
           title: "Efecto de la confirmación final",
           details: [
-            "Eliminar una persona también elimina sus citas asociadas",
+            "Eliminar un paciente también elimina sus citas asociadas",
             "Los ingresos ya cobrados se conservan",
             "La guía cierra la ficha sin ejecutar la segunda confirmación"
           ]
@@ -1932,13 +1916,13 @@ const usuarioTours = [
       },
       {
         selectors: [".agenda-people", ".agenda-tabs"],
-        routeLabel: "Agenda · Personas",
+        routeLabel: "Agenda · Pacientes",
         title: "Cierra sin guardar",
         description: "Avanzar cierra el formulario sin modificar la ficha.",
         action: "Finalizar la práctica",
         placement: "top",
         example: {
-          title: "Si no había personas",
+          title: "Si aún no tienes pacientes",
           details: ["No se crea ni elimina ningún registro para completar este recorrido."]
         }
       }
@@ -2014,7 +1998,7 @@ const usuarioTours = [
         example: {
           title: "Efecto de la confirmación final",
           details: [
-            "Se quita el servicio de las personas asignadas",
+            "Se quita el servicio de los pacientes asignados",
             "Las citas anteriores conservan su fecha y valor",
             "La guía no ejecuta la segunda confirmación"
           ]
@@ -2066,9 +2050,9 @@ const usuarioTours = [
         selector: "#cobMonto",
         timeout: 700,
         routeLabel: "Dinero · Editar cobro",
-        title: "Revisa el monto recibido",
-        description: "Un cobro con devoluciones no puede quedar por debajo del monto ya devuelto.",
-        action: "Revisar el monto",
+        title: "Revisa el valor recibido",
+        description: "Un cobro con devoluciones no puede quedar por debajo del valor ya devuelto.",
+        action: "Revisar el valor",
         placement: "bottom",
         modal: true
       },
@@ -2129,7 +2113,7 @@ const usuarioTours = [
         routeLabel: "Dinero · Devolución",
         title: "No superes el saldo disponible",
         description: "El máximo permitido es el valor que aún queda por devolver.",
-        action: "Revisar el monto",
+        action: "Revisar el valor",
         placement: "bottom",
         modal: true
       },
@@ -2195,7 +2179,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Gasto recurrente",
         title: "Asigna una categoría",
-        description: "La frecuencia de la categoría condiciona las opciones de programación.",
+        description: "Cada cuánto se repiten los gastos de la categoría determina las opciones disponibles al programarlos.",
         action: "Revisar categoría",
         placement: "bottom",
         modal: true
@@ -2204,9 +2188,9 @@ const usuarioTours = [
         selector: "#gastoProgramadoFrecuencia",
         timeout: 700,
         routeLabel: "Dinero · Gasto recurrente",
-        title: "Define la frecuencia",
-        description: "Elige cada cuánto se genera una ocurrencia.",
-        action: "Revisar frecuencia",
+        title: "Elige cada cuánto se repite",
+        description: "Selecciona si el gasto se repite por días, semanas, meses o años.",
+        action: "Revisar la repetición",
         placement: "bottom",
         modal: true
       },
@@ -2214,9 +2198,9 @@ const usuarioTours = [
         selector: "#gastoProgramadoIntervalo",
         timeout: 700,
         routeLabel: "Dinero · Gasto recurrente",
-        title: "Define el intervalo",
-        description: "Indica cada cuántas frecuencias se repite la programación.",
-        action: "Revisar el intervalo",
+        title: "Indica cada cuánto",
+        description: "Si elegiste meses, escribe 2 para repetir el gasto cada 2 meses.",
+        action: "Revisar la repetición",
         placement: "bottom",
         modal: true
       },
@@ -2224,9 +2208,9 @@ const usuarioTours = [
         selector: "#gastoProgramadoTipoImporte",
         timeout: 700,
         routeLabel: "Dinero · Gasto recurrente",
-        title: "Elige el tipo de monto",
-        description: "Fijo mantiene el mismo valor; variable permite actualizar el importe en cada ocurrencia.",
-        action: "Revisar el tipo de monto",
+        title: "Elige el tipo de valor",
+        description: "El valor fijo se mantiene; el variable permite actualizarlo en cada ocurrencia.",
+        action: "Revisar el tipo de valor",
         placement: "bottom",
         modal: true
       },
@@ -2234,9 +2218,9 @@ const usuarioTours = [
         selector: "#gastoProgramadoValor",
         timeout: 700,
         routeLabel: "Dinero · Gasto recurrente",
-        title: "Establece el monto por ocurrencia",
+        title: "Establece el valor por ocurrencia",
         description: "La calculadora puede ayudarte a obtenerlo; aplicar el cálculo no registra un pago.",
-        action: "Revisar el monto",
+        action: "Revisar el valor",
         placement: "bottom",
         modal: true
       },
@@ -2290,7 +2274,7 @@ const usuarioTours = [
         example: {
           title: "Ejemplo, no se guarda",
           details: [
-            "Arriendo: mensual, monto fijo, del 1 de enero al 31 de diciembre",
+            "Arriendo: mensual, valor fijo, del 1 de enero al 31 de diciembre",
             "Pausar evita nuevas ocurrencias; reanudar continúa la programación",
             "Editar o eliminar requiere una programación existente"
           ]
@@ -2367,7 +2351,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Registrar gasto",
         title: "Elige una categoría",
-        description: "Al seleccionar una categoría aparecen los campos de frecuencia, fechas, monto y estado del pago.",
+        description: "Al seleccionar una categoría aparecen los campos para elegir cada cuánto se repite, las fechas, el valor y el estado del pago.",
         action: "Revisar el selector",
         placement: "bottom",
         modal: true
@@ -2377,14 +2361,14 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Registrar gasto",
         title: "Los campos dependen de la categoría",
-        description: "La guía no selecciona ni registra datos. En el uso real, completa los campos requeridos para la frecuencia elegida.",
+        description: "La guía no selecciona ni registra datos. En el uso real, completa los campos que aparecen para la opción elegida.",
         action: "Revisar los campos",
         placement: "bottom",
         modal: true,
         example: {
           title: "Campos del registro",
           details: [
-            "Frecuencia y monto por gasto",
+            "Cada cuánto se repite y valor por gasto",
             "Fechas Desde/Hasta; el rango se muestra antes de registrar",
             "Estado Pagado o Pendiente; si está pagado, indica la fecha real",
             "Nota opcional y calculadora de gastos"
@@ -2396,7 +2380,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Calculadora",
         title: "Calcula sin registrar",
-        description: "La calculadora evalúa una fórmula y permite copiar el resultado al monto; registrar el gasto es una acción separada.",
+        description: "La calculadora evalúa una fórmula y permite copiar el resultado al campo de valor; registrar el gasto es una acción separada.",
         action: "Revisar la calculadora",
         placement: "bottom",
         modal: true
@@ -2457,7 +2441,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Marcar pagado",
         title: "Indica la fecha efectiva",
-        description: "El importe se refleja como desembolso con la fecha real de pago.",
+        description: "El valor se refleja como gasto con la fecha real de pago.",
         action: "Revisar la fecha sin guardar",
         placement: "bottom",
         modal: true
@@ -2482,7 +2466,7 @@ const usuarioTours = [
         example: {
           title: "Ejemplo de gasto pendiente",
           details: [
-            "Ocurrencia: 20 de enero · monto: $120.000 · estado: Pendiente",
+            "Ocurrencia: 20 de enero · valor: $120.000 · estado: Pendiente",
             "Al pagar, registra la fecha real; entonces se refleja como desembolso",
             "La práctica no cambia ningún gasto"
           ]
@@ -2522,9 +2506,9 @@ const usuarioTours = [
         selector: "#aporteMonto",
         timeout: 700,
         routeLabel: "Dinero · Registrar aporte",
-        title: "Registra el monto aportado",
+        title: "Registra el valor aportado",
         description: "El aporte no se cuenta como un gasto adicional.",
-        action: "Revisar el monto",
+        action: "Revisar el valor",
         placement: "bottom",
         modal: true
       },
@@ -2544,7 +2528,7 @@ const usuarioTours = [
         timeout: 700,
         routeLabel: "Dinero · Editar regla",
         title: "Edita una regla de ahorro",
-        description: "Puedes actualizar nombre, tipo, monto, base de cálculo y destino. No guardes cambios durante la guía.",
+        description: "Puedes actualizar el nombre, tipo, valor, base de cálculo y destino. No guardes cambios durante la guía.",
         action: "Revisar la regla",
         placement: "bottom",
         modal: true
@@ -2576,7 +2560,7 @@ const usuarioTours = [
         example: {
           title: "Ejemplo de aporte",
           details: [
-            "Regla: ahorro para equipo · fecha real: 15 de enero · monto: $50.000",
+            "Regla: ahorro para equipo · fecha real: 15 de enero · valor: $50.000",
             "El aporte representa dinero efectivamente separado, no una regla ni un gasto"
           ]
         }
@@ -2585,24 +2569,25 @@ const usuarioTours = [
   },
   {
     id: "cierre-historial-seguro",
-    version: 1,
-    title: "Cierre e Historial · Confirmaciones",
-    group: "Cierre e Historial",
+    version: 3,
+    title: "Cierre de períodos · Confirmaciones",
+    group: "Períodos e historial",
     route: "dinero",
-    routeLabel: "Dinero · Proyecciones",
+    routeLabel: "Dinero",
     steps: [
       {
         route: "dinero",
-        subtab: "proyecciones",
+        subtab: "resumen",
         selector: "[data-close-financial-period]",
-        title: "Revisa el cierre antes de continuar",
+        routeLabel: "Dinero · Análisis",
+        title: "Revisa el cierre junto a las fechas",
         description: "El botón puede estar deshabilitado si el período no se puede cerrar. No crees movimientos para habilitarlo.",
         action: "Revisar el control",
         placement: "top",
         example: {
           title: "El cierre es irreversible",
           details: [
-            "Archiva los movimientos del rango y elimina las citas incluidas",
+            "Archiva los movimientos del rango; conserva las citas existentes en Agenda e historial",
             "Revisa la fecha final, incluidas las fechas futuras, antes de aceptar",
             "No cierres un período como parte de esta práctica"
           ]
@@ -2621,7 +2606,7 @@ const usuarioTours = [
       },
       {
         openSelector: "#btnConfirmCancel",
-        selector: ".projection-controls",
+        selector: ".summary-period-controls",
         timeout: 700,
         routeLabel: "Dinero · Confirmar cierre",
         title: "Cancela la práctica",
@@ -2743,7 +2728,7 @@ const usuarioTours = [
         example: {
           title: "Qué confirma el diálogo",
           details: [
-            "Se borran personas, citas, cobros, gastos, categorías y servicios personalizados",
+            "Se borran pacientes, citas, cobros, gastos, categorías y servicios personalizados",
             "La aplicación restaura los catálogos iniciales y la regla estándar de diezmo",
             "La guía no abre ni acepta esta confirmación"
           ]
@@ -2765,7 +2750,7 @@ const adminTours = [
   {
     id: "administracion",
     version: 2,
-    title: "Recorrido de administración",
+    title: "Guía de administración",
     group: "Administración",
     routeLabel: "Administración",
     steps: [

@@ -21,7 +21,7 @@
     "qa:guard": "node tests/qa-suite/helpers/check-database-safety.mjs",
     "qa:integration": "DATABASE_URL=\"${DATABASE_URL:-postgresql:///fisioclara_local_development?host=/var/run/postgresql}\" DATABASE_MIGRATIONS_URL=\"${DATABASE_MIGRATIONS_URL:-postgresql:///fisioclara_local_development?host=/var/run/postgresql}\" node --test tests/qa-suite/integration/*.test.js",
     "qa:e2e": "frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=chromium",
-    "qa:e2e:matrix": "frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=chromium && frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=firefox && frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=webkit && frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=mobile-chromium && frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=mobile-webkit",
+    "qa:e2e:matrix": "frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=chromium --project=firefox --project=webkit --project=mobile-chromium --project=mobile-webkit --project=tablet-chromium",
     "qa:e2e:tablet": "frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=tablet-chromium",
     "qa:e2e:webkit": "frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=webkit && frontend/node_modules/.bin/playwright test --config tests/qa-suite/e2e/playwright.config.js --project=mobile-webkit",
     "qa:oauth-real": "node tests/real-oauth/real-oauth-runner.mjs",
@@ -39,7 +39,7 @@
     "qa:interactive-demo:virtual": "timeout 600s xvfb-run -a env FISIOCLARA_DEMO_PAUSE_MS=1000 FISIOCLARA_DEMO_KEEP_OPEN=1 node tests/real-demo/interactive-financial-demo.mjs",
     "qa:e2e:demo-server": "NODE_ENV=test node tests/qa-suite/e2e/server.mjs",
     "qa:regression": "node --test tests/qa-suite/regression/*.test.js",
-    "qa:all": "npm run qa:guard && npm run build && npm --prefix database run schema:check && npm run qa:unit && npm run qa:coverage && npm run qa:mutation && npm run qa:integration && npm run qa:security && npm run qa:regression && npm run qa:performance && npm run qa:performance:sustained && npm run qa:performance:long && npm run qa:e2e:matrix && npm run qa:e2e:tablet && npm run qa:e2e:visual && npm run test:backend && npm run test:frontend && npm run test:database && npm run test:e2e",
+    "qa:all": "npm run qa:guard && npm run build && npm --prefix database run schema:check && npm run qa:coverage && npm run qa:mutation && npm run qa:integration && npm run qa:security && npm run qa:regression && npm run qa:performance && npm run qa:performance:sustained && npm run qa:performance:long && npm run qa:e2e:matrix && npm run test:backend && npm run test:frontend && npm run test:database && npm run test:e2e",
     "qa:everything": "npm run qa:all"
   },
   "dependencies": {

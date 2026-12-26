@@ -391,6 +391,10 @@ select.input-box[aria-invalid="true"] {
     min-height: 0;
   }
 
+  .agenda-tabs {
+    gap: 8px;
+  }
+
   .summary-stats,
   .history-overview-grid,
   .income-methods-grid {
@@ -448,5 +452,140 @@ select.input-box[aria-invalid="true"] {
   .dots-btn:active,
   .modal-close:active {
     transform: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .header-top {
+    width: min(100%, var(--premium-page-width));
+  }
+
+  .app-main {
+    width: min(100%, calc(var(--premium-page-width) + 112px));
+  }
+
+  .money-page > .money-navigation-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .money-view-heading > .expense-actions {
+    display: flex;
+    width: auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .money-view-heading > .expense-actions .btn-sm {
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding-right: 14px;
+    padding-left: 14px;
+    white-space: nowrap;
+  }
+
+  .money-view-heading > .expense-actions .btn-sm:first-child {
+    grid-column: auto;
+  }
+
+  .money-apartments .money-period-controls > .mobile-options-disclosure,
+  .money-expenses .money-period-controls > .mobile-options-disclosure,
+  .money-summary .summary-period-controls > .mobile-options-disclosure,
+  .money-projections .projection-period-controls > .mobile-options-disclosure {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .money-apartments .money-period-controls > .mobile-options-disclosure > .mobile-disclosure-content,
+  .money-expenses .money-period-controls > .mobile-options-disclosure > .mobile-disclosure-content,
+  .money-summary .summary-period-controls > .mobile-options-disclosure > .mobile-disclosure-content,
+  .money-projections .projection-period-controls > .mobile-options-disclosure > .mobile-disclosure-content {
+    display: block;
+  }
+
+  .money-apartments .money-period-controls .period-options-control,
+  .money-expenses .money-period-controls .period-options-control,
+  .money-summary .summary-period-controls .period-options-control,
+  .money-projections .projection-period-controls .period-options-control {
+    width: 100%;
+  }
+
+  .money-apartments .money-period-controls .period-options-control .pill-tab,
+  .money-expenses .money-period-controls .period-options-control .pill-tab,
+  .money-summary .summary-period-controls .period-options-control .pill-tab,
+  .money-projections .projection-period-controls .period-options-control .pill-tab {
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  @media (min-width: 768px) and (max-width: 1100px) {
+    .money-period-controls .carousel-shell {
+      display: block;
+    }
+
+    .money-period-controls .carousel-arrow {
+      display: none;
+    }
+
+    .money-period-controls .carousel-track {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      overflow: visible;
+      padding: 2px 0;
+    }
+
+    .money-period-controls .carousel-track .pill-tab {
+      width: 100%;
+      min-width: 0;
+      padding-right: 3px;
+      padding-left: 3px;
+      font-size: 11px;
+      white-space: normal;
+    }
+  }
+
+  .agenda-tabs {
+    width: min(100%, 760px);
+    gap: 12px;
+    padding: 6px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    box-shadow: var(--shadow-card);
+  }
+
+  .money-page .money-tabs {
+    width: 100%;
+    max-width: none;
+    flex: 0 0 auto;
+    gap: 12px;
+    padding: 6px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+    box-shadow: var(--shadow-card);
+  }
+
+  .agenda-tabs .seg-tab,
+  .money-page .money-tabs .seg-tab {
+    min-height: 48px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+  }
+
+  .agenda-tabs .seg-tab.active,
+  .money-page .money-tabs .seg-tab.active {
+    border-color: transparent;
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+    box-shadow: none;
   }
 }

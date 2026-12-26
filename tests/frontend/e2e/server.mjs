@@ -3,7 +3,7 @@ import { inicioServidor } from "../../../backend/src/server.js";
 
 const aplicacion = await inicioServidor({
   host: "127.0.0.1",
-  port: 4174,
+  port: Number(process.env.E2E_API_PORT || 4174),
   schema: `e2e_${randomUUID().replaceAll("-", "")}`,
   dropSchemaOnClose: true,
   authRequired: false,

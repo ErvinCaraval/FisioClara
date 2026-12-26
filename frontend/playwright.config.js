@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 const launchOpciones = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
   ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
   : undefined;
+const apiPort = process.env.E2E_API_PORT || 4174;
+const webPort = process.env.E2E_WEB_PORT || 4176;
 
 export default defineConfig({
   testDir: "../tests/frontend/e2e",
@@ -13,7 +15,7 @@ export default defineConfig({
   reporter: "list",
   outputDir: "./test-results/playwright",
   use: {
-    baseURL: "http://127.0.0.1:4176",
+    baseURL: `http://127.0.0.1:${webPort}`,
     browserName: "chromium",
     headless: true,
     screenshot: "only-on-failure",
@@ -22,16 +24,16 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env.development ../tests/frontend/e2e/server.mjs",
-      url: "http://127.0.0.1:4174/api/health",
+      command: `E2E_API_PORT=${apiPort} FISIOCLARA_INITIAL_ADMIN_EMAIL= FISIOCLARA_SECURE_COOKIES= NODE_ENV=test node --env-file-if-exists=../.env.development ../tests/frontend/e2e/server.mjs`,
+      url: `http://127.0.0.1:${apiPort}/api/health`,
       reuseExistingServer: false,
       timeout: 30000,
       stdout: "pipe",
       stderr: "pipe"
     },
     {
-      command: "FISIOCLARA_API_PROXY_TARGET=http://127.0.0.1:4174 npm run dev -- --mode test --port 4176",
-      url: "http://127.0.0.1:4176/",
+      command: `FISIOCLARA_API_PROXY_TARGET=http://127.0.0.1:${apiPort} npm run dev -- --mode test --port ${webPort}`,
+      url: `http://127.0.0.1:${webPort}/`,
       reuseExistingServer: false,
       timeout: 30000,
       stdout: "pipe",

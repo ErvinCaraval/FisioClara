@@ -44,6 +44,7 @@ export function crearHelpPanel({
 }) {
   const backdrop = crearElemento("div", "onboarding-help-backdrop");
   const panel = crearElemento("aside", "onboarding-help-panel");
+  panel.id = "onboardingHelpPanel";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-labelledby", "onboardingHelpTitle");
@@ -51,8 +52,8 @@ export function crearHelpPanel({
 
   const header = crearElemento("div", "onboarding-help-header");
   const headingWrap = crearElemento("div");
-  const eyebrow = crearElemento("span", "onboarding-eyebrow", "CENTRO DE AYUDA");
-  const title = crearElemento("h2", "onboarding-help-title", "Aprende a tu ritmo");
+  const eyebrow = crearElemento("span", "onboarding-eyebrow", "AYUDA PARA USAR FISIOCLARA");
+  const title = crearElemento("h2", "onboarding-help-title", "Centro de ayuda");
   title.id = "onboardingHelpTitle";
   headingWrap.append(eyebrow, title);
   const close = crearElemento("button", "onboarding-icon-button");
@@ -62,12 +63,37 @@ export function crearHelpPanel({
   header.append(headingWrap, close);
 
   const content = crearElemento("div", "onboarding-help-content");
+  const viewSelector = crearElemento("div", "onboarding-help-tabs");
+  viewSelector.setAttribute("role", "group");
+  viewSelector.setAttribute("aria-label", "Contenido del centro de ayuda");
+  const guidesButton = crearElemento("button", "onboarding-help-tab", "Guías paso a paso");
+  guidesButton.type = "button";
+  guidesButton.setAttribute("aria-pressed", "true");
+  const faqButton = crearElemento("button", "onboarding-help-tab", "Preguntas frecuentes");
+  faqButton.type = "button";
+  faqButton.setAttribute("aria-pressed", "false");
+  viewSelector.append(guidesButton, faqButton);
+  const guidesView = crearElemento("div", "onboarding-help-view onboarding-help-view-guides");
+  const faqView = crearElemento("div", "onboarding-help-view onboarding-help-view-faq");
+  faqView.hidden = true;
+  guidesButton.addEventListener("click", () => {
+    guidesButton.setAttribute("aria-pressed", "true");
+    faqButton.setAttribute("aria-pressed", "false");
+    guidesView.hidden = false;
+    faqView.hidden = true;
+  });
+  faqButton.addEventListener("click", () => {
+    guidesButton.setAttribute("aria-pressed", "false");
+    faqButton.setAttribute("aria-pressed", "true");
+    guidesView.hidden = true;
+    faqView.hidden = false;
+  });
   const checklistSection = crearElemento("section", "onboarding-help-section");
   const checklistTitle = crearElemento("h3", "", "Primeros pasos");
   const checklistIntro = crearElemento(
     "p",
     "onboarding-checklist-intro",
-    "Estos pasos son una práctica guiada. Los recorridos no guardan cambios: al terminarlos verás «Practicado»; la configuración real aparece como «Configurado»."
+    "Las guías te muestran cómo usar cada sección sin guardar cambios. Al terminar una guía aparecerá como «Guía completada»; los pasos que ya realizaste en tu cuenta aparecerán como «Configurado»."
   );
   const progressLabel = crearElemento("p", "onboarding-progress-label");
   const progressTrack = crearElemento("div", "onboarding-progress-track");
@@ -79,7 +105,7 @@ export function crearHelpPanel({
   const checklistHint = crearElemento(
     "p",
     "onboarding-checklist-intro",
-    "Te mostramos el siguiente paso. Puedes desplegar la guía completa cuando quieras."
+    "Te mostramos el siguiente paso. Puedes ver todos los pasos cuando quieras."
   );
   checklistHint.hidden = !checklistEnabled;
   const checklistToggle = crearElemento(
@@ -110,7 +136,7 @@ export function crearHelpPanel({
   );
 
   const toursSection = crearElemento("section", "onboarding-help-section");
-  const toursTitle = crearElemento("h3", "", "Recorridos");
+  const toursTitle = crearElemento("h3", "", "Guías paso a paso");
   toursSection.append(toursTitle);
 
   const faqSection = crearElemento("section", "onboarding-help-section");
@@ -120,21 +146,21 @@ export function crearHelpPanel({
     crearGrupoFaq("Empezar y períodos", [
       crearFaq(
         "¿En qué orden conviene empezar?",
-        "Primero define el período; después crea servicios, personas y citas; registra ingresos y gastos; configura diezmo y apartados; al final analiza, cierra y consulta el período en Historial."
+        "Primero define el período; después crea servicios, agrega pacientes y agenda citas; registra ingresos y gastos; configura el diezmo y los apartados; al final analiza, cierra y consulta el período en Historial."
       ),
       crearFaq(
-        "¿Cómo personalizo un período?",
-        "En Resumen, elige la frecuencia y pulsa «Personalizar período». «Ciclo desde una fecha elegida» propone hoy como inicio, pero puedes cambiarlo. «Rango exacto» incluye ambas fechas y ajusta la otra según la frecuencia. Cada frecuencia conserva su propio ajuste. «Volver al período anterior» solo permite deshacer una personalización mientras el rango siga vacío y abierto; el aviso debajo explica cuándo está inactivo."
+        "¿Cómo cambio las fechas de un período?",
+        "En Resumen, selecciona «Cambiar fechas». Puedes usar las fechas del calendario, empezar desde una fecha que elijas o escoger las fechas de inicio y final. Si cambias una fecha, la otra puede ajustarse para conservar la duración del período. Cada opción guarda sus propias fechas. Puedes volver a las fechas anteriores mientras el período siga vacío y abierto; la aplicación te avisará si no es posible."
       ),
       crearFaq(
-        "¿A qué período se asigna un ingreso o gasto?",
-        "El rango marcado «Período seleccionado» es el destino. Los formularios muestran «Período de registro» y sus fechas; la fecha del movimiento debe estar dentro de ese rango. Puedes avanzar al ciclo siguiente y registrar allí sin cerrar el anterior: los movimientos quedan separados por período."
+        "¿En qué período aparecerá un ingreso o gasto?",
+        "El movimiento queda en el período seleccionado. En el formulario verás las fechas que abarca y debes elegir una fecha dentro de ese período. Puedes avanzar al siguiente período y registrar allí sin cerrar el anterior."
       )
     ], true),
     crearGrupoFaq("Agenda e ingresos", [
       crearFaq(
         "¿Cómo se programa una cita repetida?",
-        "En una cita nueva activa «Repetir esta cita», define frecuencia, días y fin por cantidad o fecha. Revisa la vista previa y decide a cuáles sesiones aplicar el estado y, si ya cobraste, el pago."
+        "En una cita nueva activa «Repetir esta cita», elige cada cuánto, qué días y cuándo termina. Revisa las fechas antes de guardar. También puedes elegir a cuáles citas aplicar el estado y el pago."
       ),
       crearFaq("¿Qué diferencia hay entre ingreso manual y cobro de cita?", "El ingreso manual no pertenece a una cita; el cobro de cita se vincula a una atención."),
       crearFaq("¿Qué es una fuente de ingreso?", "Una etiqueta que ayuda a clasificar de dónde llegó el dinero.")
@@ -142,27 +168,27 @@ export function crearHelpPanel({
     crearGrupoFaq("Gastos y apartados", [
       crearFaq(
         "¿Cómo organizo y registro los gastos?",
-        "Crea primero las categorías y define su frecuencia y tipo. Después puedes programar un gasto recurrente o registrar uno pagado o pendiente; la calculadora ayuda a obtener el monto, pero no registra el gasto hasta confirmar."
+        "Crea primero las categorías y elige cada cuánto se repiten los gastos. Después puedes programar un gasto o registrar uno pagado o pendiente. La calculadora te ayuda a obtener el valor, pero el gasto solo se registra cuando lo confirmas."
       ),
-      crearFaq("¿Qué significa gasto pendiente?", "Es una obligación futura que no cambia el total real hasta pagarse."),
+      crearFaq("¿Qué significa gasto pendiente?", "Es un gasto que registraste pero todavía no has pagado. No se suma al total de lo que ya pagaste hasta que lo marques como pagado."),
       crearFaq(
         "¿Cómo se calcula la ganancia y el diezmo?",
-        "Se restan los gastos de la frecuencia mostrada a los ingresos; el porcentaje configurado se calcula sobre esa ganancia. La regla estándar es 10% y se administra en Dinero → Apartados. En el período vigente el diezmo aparece como estimación provisional y se confirma al cierre. En un ciclo futuro que aún no está vigente puede mostrarse en $0 provisionalmente; revisa el cálculo cuando ese ciclo comience."
+        "Restamos los gastos pagados de los ingresos para calcular la ganancia. Los gastos pendientes se descuentan cuando los marcas como pagados. Si tienes una regla de diezmo, se calcula sobre esa ganancia. La regla inicial es del 10% y se administra en Dinero → Apartados. Mientras el período está abierto, el valor del diezmo es aproximado; se confirma al cerrar. Si el período es futuro, puede aparecer en $0 hasta que comience."
       ),
       crearFaq(
-        "¿Qué diferencia hay entre una regla de apartado y un aporte?",
-        "La regla calcula cuánto separar; el aporte registra el dinero que realmente guardaste o entregaste. Un aporte no se cuenta como gasto adicional."
+        "¿Qué diferencia hay entre una regla de ahorro y un aporte?",
+        "La regla te indica cuánto separar. El aporte registra el dinero que realmente guardaste o entregaste. No se cuenta como un gasto adicional."
       )
     ]),
     crearGrupoFaq("Cierre, historial y respaldos", [
       crearFaq(
         "¿Qué pasa al cerrar un período?",
-        "Solo se habilita cuando el rango terminó, tiene al menos un ingreso o gasto y no se cruza con otro período cerrado. El cierre archiva ingresos, gastos y aportes fechados en el rango y los bloquea para edición. Las citas ya existentes se conservan en Agenda e historial; puedes actualizar su estado o nota, pero no moverlas dentro de un período cerrado ni crear citas nuevas en él. Revisa las fechas antes de confirmar: el cierre financiero no se puede deshacer."
+        "En Dinero → Análisis, el botón «Cerrar y guardar período» está junto a las fechas. Solo podrás usarlo cuando el período haya terminado, tenga al menos un ingreso o gasto y no se cruce con otro período cerrado. Al cerrar, los ingresos, gastos y aportes quedan guardados en Historial y ya no se pueden editar. Las citas existentes se conservan en Agenda e Historial: puedes cambiar su estado o nota, pero no moverlas ni crear citas nuevas en un período cerrado. Revisa las fechas antes de confirmar; el cierre no se puede deshacer."
       ),
-      crearFaq("¿Qué contiene el historial?", "Resultados acumulados, movimientos, exportaciones y períodos cerrados. Puedes descargar PDF o Excel; eliminar un período o todo el historial requiere confirmación y no se puede deshacer."),
+      crearFaq("¿Qué contiene el historial?", "Aquí consultas los períodos cerrados y sus movimientos, y puedes descargar un informe en PDF o Excel. Borrar un período o todo el historial requiere confirmación y no se puede deshacer."),
       crearFaq(
         "¿Qué pasa al restaurar o restablecer datos?",
-        "Restaurar un JSON reemplaza los datos guardados. «Restablecer datos» borra todos los datos, incluidas personas, citas, cobros, gastos, categorías y servicios personalizados; también restaura los catálogos iniciales y la regla estándar de diezmo. No se puede deshacer: exporta un respaldo antes y no uses ninguna de estas acciones como práctica."
+        "Restaurar un archivo de respaldo reemplaza los datos actuales. «Restablecer datos» borra pacientes, citas, cobros, gastos, categorías y servicios personalizados; también recupera las listas iniciales y la regla de diezmo del 10%. No se puede deshacer: descarga un respaldo antes de continuar y no uses estas acciones para practicar."
       )
     ])
   );
@@ -184,18 +210,18 @@ export function crearHelpPanel({
     return {
       ...item,
       completed: configured || practiced,
-      statusLabel: configured ? "Configurado" : practiced ? "Practicado" : "Pendiente"
+      statusLabel: configured ? "Configurado" : practiced ? "Guía completada" : "Pendiente"
     };
   }) : [];
   const completedCount = checklistItems.filter((item) => item.completed).length;
-  progressLabel.textContent = `${completedCount} de ${checklistItems.length} practicados o configurados`;
+  progressLabel.textContent = `${completedCount} de ${checklistItems.length} pasos completados o configurados`;
   progressBar.style.width = `${checklistItems.length ? completedCount / checklistItems.length * 100 : 0}%`;
   if (checklistItems.length && completedCount === checklistItems.length) {
     checklistSection.classList.add("is-celebrated");
     const celebration = crearElemento(
       "p",
       "onboarding-checklist-celebration",
-      "Todos los pasos están practicados o configurados."
+      "Ya completaste o configuraste todos los pasos."
     );
     checklistSection.append(celebration);
   }
@@ -228,16 +254,16 @@ export function crearHelpPanel({
 
   const toursByGroup = new Map();
   availableTours.forEach((tour) => {
-    const group = tour.group || "Otros recorridos";
+    const group = tour.group || "Otras guías";
     const tours = toursByGroup.get(group) || [];
     tours.push(tour);
     toursByGroup.set(group, tours);
   });
   const groupOrder = [
-    "Resumen y configuración",
+    "Resumen y ajustes",
     "Agenda",
     "Dinero",
-    "Cierre e Historial",
+    "Períodos e historial",
     "Cuenta y seguridad",
     "Administración",
     "Otros recorridos"
@@ -258,7 +284,7 @@ export function crearHelpPanel({
     const groupCount = crearElemento(
       "span",
       "onboarding-tour-group-count",
-      `${tours.length} ${tours.length === 1 ? "recorrido" : "recorridos"}`
+      `${tours.length} ${tours.length === 1 ? "guía" : "guías"}`
     );
     groupSummary.append(groupName, groupCount);
 
@@ -269,7 +295,7 @@ export function crearHelpPanel({
       button.type = "button";
       const name = crearElemento("strong", "", tour.title);
       const state = crearElemento("span", "", status === "completed"
-        ? "Practicado"
+        ? "Guía completada"
         : status === "skipped"
           ? "Omitido"
           : "Disponible");
@@ -282,7 +308,9 @@ export function crearHelpPanel({
     toursSection.append(groupDetails);
   });
 
-  content.append(checklistSection, toursSection, faqSection);
+  guidesView.append(checklistSection, toursSection);
+  faqView.append(faqSection);
+  content.append(viewSelector, guidesView, faqView);
 
   let cerrado = false;
   const cerrar = () => {

@@ -123,7 +123,7 @@ export async function guardarCita({
   if (!servicioIds.length || (!allServiciosDisponible && !conservarExistenteSeleccion)) {
     toast(
       estado.servicios.length
-        ? "Selecciona uno o más servicios válidos para esta persona"
+        ? "Selecciona uno o más servicios válidos para este paciente"
         : "Crea un servicio en Agenda → Servicios antes de agendar la cita"
     );
     return;
@@ -357,7 +357,7 @@ export async function guardarCita({
   const paymentDateSet = new Set(paymentDates);
   const pagoFecha = esPagado ? panel.querySelector("#citFechaCobro").value : null;
   if (paymentDates.length && (!esValidoISOFecha(pagoFecha) || pagadoMonto === null || pagadoMonto <= 0)) {
-    toast("Indica una fecha real y un monto válido para el cobro");
+    toast("Indica una fecha real y un valor válido para el cobro");
     return;
   }
 

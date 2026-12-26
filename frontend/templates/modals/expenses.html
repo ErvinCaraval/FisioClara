@@ -30,16 +30,16 @@
 <template id="modal-expense-register-category">
   <section class="expense-schedule-section" aria-labelledby="expenseRegisterFrequencyTitle">
     <div class="expense-schedule-section-heading">
-      <h4 id="expenseRegisterFrequencyTitle">Frecuencia y monto</h4>
+      <h4 id="expenseRegisterFrequencyTitle">Cada cuánto y valor</h4>
     </div>
     <div class="field-group">
-      <label class="field-label" for="registroGastoFrecuencia">Frecuencia del gasto</label>
+      <label class="field-label" for="registroGastoFrecuencia">Cada cuánto se repite</label>
       <select id="registroGastoFrecuencia" class="input-box">
         {{#frequencies}}<option {{#selected}}selected{{/selected}}>{{name}}</option>{{/frequencies}}
       </select>
     </div>
     <div class="field-group">
-      <label class="field-label" for="registroGastoValor">Monto por gasto (COP)</label>
+      <label class="field-label" for="registroGastoValor">Valor por gasto (COP)</label>
       <input type="number" id="registroGastoValor" class="input-box num" min="1" step="1" placeholder="Ej. 25.000" />
     </div>
   </section>
@@ -130,7 +130,7 @@
         <strong id="expenseFormulaResult" class="num"></strong>
       </div>
     </div>
-    <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar monto calculado</button>
+    <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar valor calculado</button>
   </details>
   <div class="field-group">
     <label class="field-label" for="registroGastoNota">Nota (opcional)</label>
@@ -146,7 +146,7 @@
   </div>
   {{{periodAssignment}}}
   <div class="field-group">
-    <span class="field-label">Frecuencia de la categoría</span>
+    <span class="field-label">Cada cuánto se repite</span>
     <div id="otroGastoFrecuencia" class="input-box" aria-readonly="true">{{initialFrequency}}</div>
   </div>
   <div class="field-group">
@@ -167,7 +167,7 @@
       <input type="date" id="otroGastoFecha" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultOccurrenceDate}}" />
     </div>
     <div class="field-group">
-      <label class="field-label" for="otroGastoValor">Monto (COP)</label>
+      <label class="field-label" for="otroGastoValor">Valor (COP)</label>
       <input type="number" id="otroGastoValor" class="input-box num" value="{{defaultAmount}}" min="1" step="1" placeholder="Ej. 25.000" />
     </div>
   </div>
@@ -224,7 +224,7 @@
         <strong id="expenseFormulaResult" class="num"></strong>
       </div>
     </div>
-    <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar monto calculado</button>
+    <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar valor calculado</button>
   </details>
   <div class="form-grid-2">
     <div class="field-group">
@@ -285,10 +285,10 @@
   </section>
   <section class="expense-schedule-section" aria-labelledby="expenseScheduleSetupTitle">
     <div class="expense-schedule-section-heading">
-      <h4 id="expenseScheduleSetupTitle">Frecuencia y monto</h4>
+      <h4 id="expenseScheduleSetupTitle">Cada cuánto y valor</h4>
     </div>
     <div class="field-group">
-      <label class="field-label" for="gastoProgramadoFrecuencia">Frecuencia del gasto</label>
+      <label class="field-label" for="gastoProgramadoFrecuencia">Cada cuánto se repite</label>
       <select id="gastoProgramadoFrecuencia" class="input-box">
         {{#frequencies}}<option value="{{name}}" {{#disabled}}disabled{{/disabled}} {{#selected}}selected{{/selected}}>{{label}}</option>{{/frequencies}}
       </select>
@@ -299,14 +299,14 @@
         <input type="number" id="gastoProgramadoIntervalo" class="input-box num" min="1" max="365" step="1" value="{{defaultInterval}}" />
       </div>
       <div class="field-group">
-        <label class="field-label" for="gastoProgramadoTipoImporte">Tipo de monto</label>
+        <label class="field-label" for="gastoProgramadoTipoImporte">Tipo de valor</label>
         <select id="gastoProgramadoTipoImporte" class="input-box">
           {{#types}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/types}}
         </select>
       </div>
     </div>
     <div class="field-group">
-      <label class="field-label" for="gastoProgramadoValor">Monto por ocurrencia (COP)</label>
+      <label class="field-label" for="gastoProgramadoValor">Valor por ocurrencia (COP)</label>
       <input type="number" id="gastoProgramadoValor" class="input-box num" min="1" step="1" value="{{defaultAmount}}" placeholder="Ej. 250.000" />
     </div>
     <details class="expense-formula-editor">
@@ -360,7 +360,7 @@
           <strong id="expenseFormulaResult" class="num"></strong>
         </div>
       </div>
-      <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar monto calculado</button>
+      <button type="button" class="btn-sm btn-primary btn-full expense-formula-apply" id="expenseFormulaApply" disabled>Usar valor calculado</button>
     </details>
   </section>
   <section class="expense-schedule-section" aria-labelledby="expenseScheduleDatesTitle">
@@ -444,7 +444,7 @@
     <input type="text" id="nombreCategoriaGasto" class="input-box" maxlength="50" value="{{name}}" placeholder="Ej. Insumos de consulta" />
   </div>
   <div class="field-group">
-    <label class="field-label" for="frecuenciaCategoriaGasto">Frecuencia de la categoría</label>
+    <label class="field-label" for="frecuenciaCategoriaGasto">Cada cuánto se repiten los gastos</label>
     <select id="frecuenciaCategoriaGasto" class="input-box">
       {{#frequencies}}
       <option {{#selected}}selected{{/selected}}>{{label}}</option>

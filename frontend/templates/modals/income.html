@@ -27,8 +27,8 @@
     </div>
   </div>
   <div class="field-group">
-    <span class="field-label">Tipo de pago</span>
-    <div class="chip-select" role="group" aria-label="Tipo de pago">
+    <span class="field-label">Medio de pago</span>
+    <div class="chip-select" role="group" aria-label="Medio de pago">
       {{#methods}}
       <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
       {{/methods}}
@@ -75,7 +75,7 @@
     <input type="date" id="devFecha" class="input-box" value="{{defaultDate}}" min="{{periodStart}}" max="{{periodEnd}}" />
   </div>
   <div class="field-group">
-    <label class="field-label" for="devMonto">Monto a devolver (COP)</label>
+    <label class="field-label" for="devMonto">Valor a devolver (COP)</label>
     <input type="number" id="devMonto" class="input-box num" value="{{maxRefund}}" max="{{maxRefund}}" min="1" step="1" />
   </div>
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnGuardarDev">Confirmar devolución</button>
@@ -113,7 +113,7 @@
       <input type="date" class="input-box" id="manualIncomeDate" value="{{date}}" min="{{periodStart}}" max="{{periodEnd}}" />
     </div>
     <div class="field-group">
-      <label class="field-label" for="manualIncomeAmount">Importe recibido (COP)</label>
+      <label class="field-label" for="manualIncomeAmount">Valor recibido (COP)</label>
       <input type="number" class="input-box num" id="manualIncomeAmount" value="{{amount}}" min="1" step="1" />
     </div>
   </div>

@@ -76,7 +76,7 @@ export function crearAgendaModelo(estado, { tab: pestana, viewMode: vistaModo, s
       const pagoSaldo = obtenerPendienteMonto(cita, estado.cobros);
       return {
         appointment: cita,
-        personName: persona ? persona.nombre : "Cliente",
+        personName: persona ? persona.nombre : "Paciente",
         serviceSummary: servicioResumen,
         paymentReceived: pagoRecibido,
         paymentBalance: pagoSaldo,

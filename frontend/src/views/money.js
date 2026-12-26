@@ -20,7 +20,7 @@ function controlCierrePeriodo(modelo) {
   return modelo.periodClosed
     ? `<div class="period-close-status" role="status">Período cerrado · ${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)} · <a href="/historial">Ver historial</a></div>`
     : `<button type="button" class="btn-sm btn-soft period-close-button" data-close-financial-period${puedeCerrar ? "" : " disabled"}>
-        <span class="period-close-main">Cerrar período seleccionado</span>
+        <span class="period-close-main">Cerrar y guardar período</span>
         <span class="period-close-range">${formatearRangoEtiqueta(modelo.periodContext.inicio, modelo.periodContext.fin)}</span>
         ${puedeCerrar ? "" : `<span class="period-close-disabled-note">${notaBloqueo}</span>`}
       </button>`;
@@ -173,10 +173,10 @@ function representarGastos(modelo) {
     expenseActionNotice: periodoCerrado
       ? "El período está cerrado. Selecciona un período abierto para registrar o programar gastos."
       : "Primero crea una categoría en «Categorías» para poder registrar o programar gastos.",
-    expenseSummaryLabel: frecuencia === "Todos" ? "Total real del período" : `Subtotal por frecuencia · ${frecuencia}`,
+    expenseSummaryLabel: frecuencia === "Todos" ? "Total pagado en el período" : `Subtotal del período · ${frecuencia}`,
     expenseSummaryNote: periodoFrecuencia
-      ? `Los resultados reales incluyen los gastos pagados correspondientes a este período (${formatearCOP(periodoMatchedTotal)}).`
-      : "El filtro por frecuencia cambia el subtotal mostrado.",
+      ? `Incluye gastos pagados de este período por ${formatearCOP(periodoMatchedTotal)}.`
+      : "El filtro cambia el subtotal que ves.",
     expenseTotal: formatearCOP(total),
     breakdownRows,
     typeSummary: tipoResumen,
@@ -234,16 +234,16 @@ function representarApartments(modelo) {
     ? `${formatearFechaCorto(metricas.diezmoProvisionalInicio)}–${formatearFechaCorto(metricas.diezmoProvisionalFin)}`
     : "";
   const provisionalBase = metricas.diezmoTipo === "porcentaje" && Number.isFinite(metricas.diezmoProvisionalBaseMonto)
-    ? `${metricas.diezmoPorcentaje}% de ganancia ${formatearCOP(metricas.diezmoProvisionalBaseMonto)}`
-    : "monto fijo configurado";
+    ? `${metricas.diezmoPorcentaje}% de la ganancia (${formatearCOP(metricas.diezmoProvisionalBaseMonto)})`
+    : "valor fijo";
   const resumenRows = [
-    { label: "Ingresos cobrados (Agenda)", value: formatearCOP(metricas.ingresos), valueClass: "val-primary", rowClass: "" },
-    { label: `− Gastos del período (${freqEtiqueta})`, value: `− ${formatearCOP(metricas.totalGastos)}`, valueClass: "val-rose", rowClass: "" },
+    { label: "Ingresos recibidos", value: formatearCOP(metricas.ingresos), valueClass: "val-primary", rowClass: "" },
+    { label: `− Gastos pagados (${freqEtiqueta})`, value: `− ${formatearCOP(metricas.totalGastos)}`, valueClass: "val-rose", rowClass: "" },
     { label: "= Ganancia antes del diezmo", value: formatearCOP(metricas.gananciaAntesDiezmo), valueClass: "", rowClass: "" },
     {
-      label: `− ${tieneProvisionalDiezmo ? "Diezmo definitivo" : `Diezmo${
+      label: `− ${tieneProvisionalDiezmo ? "Diezmo confirmado" : `Diezmo${
         metricas.diezmoReglaConfigurada
-          ? ` (${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "monto fijo"})`
+          ? ` (${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "valor fijo"})`
           : " (sin regla)"
       }`}`,
       value: `− ${formatearCOP(metricas.diezmoMonto)}`,
@@ -252,19 +252,19 @@ function representarApartments(modelo) {
     },
     ...(tieneProvisionalDiezmo
       ? [{
-          label: `− Diezmo provisional (estimado, aún no definitivo) · ${provisionalBase}${provisionalIntervalo ? ` · ${provisionalIntervalo}` : ""}`,
+          label: `− Diezmo estimado (se confirma al cerrar) · ${provisionalBase}${provisionalIntervalo ? ` · ${provisionalIntervalo}` : ""}`,
           value: `− ${formatearCOP(provisionalDiezmo)}`,
           valueClass: "val-indigo",
           rowClass: ""
         }]
       : []),
     {
-      label: `= Ganancia ${tieneProvisionalDiezmo ? "estimada" : "neta"} después del diezmo`,
+      label: `= Ganancia ${tieneProvisionalDiezmo ? "estimada" : "del período"} después del diezmo`,
       value: formatearCOP(saldoEstimado),
       valueClass: "",
       rowClass: "apartments-summary-row-divider"
     },
-    { label: "− Otros apartados", value: `− ${formatearCOP(otroApartmentsTotal)}`, valueClass: "val-indigo", rowClass: "" },
+    { label: "− Otros ahorros", value: `− ${formatearCOP(otroApartmentsTotal)}`, valueClass: "val-indigo", rowClass: "" },
   ];
 
   return {
@@ -275,17 +275,17 @@ function representarApartments(modelo) {
     ),
     periodNavigation: periodoNavegacion(informacion.range, informacion.config, mostrarHoyBoton),
     apartmentCallout: metricas.diezmoReglaConfigurada
-      ? `el diezmo se calcula con la regla configurada (${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "monto fijo"}) sobre los ingresos menos los gastos del período con frecuencia ${freqEtiqueta}.`
-      : `no hay una regla de diezmo configurada. Crea una regla para que se calcule después de restar los gastos con frecuencia ${freqEtiqueta}.`,
+      ? `El diezmo se calcula sobre la ganancia del período (ingresos menos gastos pagados). Los pendientes se descuentan cuando los marcas como pagados. Regla actual: ${metricas.diezmoTipo === "porcentaje" ? `${metricas.diezmoPorcentaje}%` : "valor fijo"}.`
+      : "No hay una regla de diezmo. Crea una para calcularlo sobre la ganancia del período, después de restar los gastos pagados.",
     apartmentSummaryRows: resumenRows,
     availableAfterApartments: formatearCOP(metricas.saldoTrasApartados),
     plannedApartments: formatearCOP(metricas.apartadosTotal),
     pendingApartments: formatearCOP(metricas.apartadosPendientes),
     hasTitheConfiguration: Boolean(diezmoConfiguracion),
-    titheConfigurationValue: diezmoConfiguracion?.value || "Sin configurar",
+    titheConfigurationValue: diezmoConfiguracion?.value || "Sin regla de diezmo",
     titheConfigurationMeta: diezmoConfiguracion
-      ? `Período actual: ${diezmoConfiguracion.period} · ${diezmoConfiguracion.status}`
-      : "Configura el porcentaje para el período seleccionado",
+      ? `Período seleccionado: ${diezmoConfiguracion.period} · ${diezmoConfiguracion.status}`
+      : "Elige un porcentaje o un valor fijo para el período seleccionado",
     titheDeductions: diezmoDeducciones,
     hasTitheDeductions: tieneDiezmoDeducciones,
     ruleCount: metricas.apartadosDetalle.length,
@@ -293,10 +293,10 @@ function representarApartments(modelo) {
     rules: metricas.apartadosDetalle.map((apartment) => {
       const baseEtiqueta =
         apartment.base === "d"
-          ? `sobre ganancia después del diezmo (${formatearCOP(apartment.baseMonto)})`
+          ? `sobre la ganancia después de gastos y diezmo (${formatearCOP(apartment.baseMonto)})`
           : apartment.base === "c" || apartment.base === "b"
-            ? `sobre ganancia antes del diezmo (${formatearCOP(apartment.baseMonto)})`
-            : `sobre ingresos brutos (${formatearCOP(apartment.baseMonto)})`;
+            ? `sobre la ganancia después de gastos (${formatearCOP(apartment.baseMonto)})`
+            : `sobre los ingresos antes de restar gastos (${formatearCOP(apartment.baseMonto)})`;
       const percent =
         apartment.debia > 0
           ? Math.min(100, Math.round((apartment.entregado / apartment.debia) * 100))
@@ -313,13 +313,13 @@ function representarApartments(modelo) {
         formula:
           apartment.tipo === "porcentaje"
             ? `${apartment.valor} % ${baseEtiqueta}`
-            : `Monto fijo del período (${formatearCOP(apartment.valor)})`,
+            : `Valor fijo del período (${formatearCOP(apartment.valor)})`,
         delivered: formatearCOP(apartment.entregado),
         remaining: formatearCOP(apartment.falta),
         percent,
         progressLabel: `${percent}% separado`,
         progressStyle: `width:${percent}%`,
-        statusLabel: esUpAFecha ? "Al día ✓" : apartment.debia > 0 ? "Por separar" : "Sin monto aún",
+        statusLabel: esUpAFecha ? "Al día ✓" : apartment.debia > 0 ? "Por separar" : "Sin valor asignado",
         statusBadgeClass: esUpAFecha ? "badge-green" : "badge-indigo"
       };
     })
@@ -336,7 +336,7 @@ function representarAnalisis(modelo) {
     : "";
   const provisionalBase = metricas.diezmoTipo === "porcentaje" && Number.isFinite(metricas.diezmoProvisionalBaseMonto)
     ? `${metricas.diezmoPorcentaje}% de ganancia ${formatearCOP(metricas.diezmoProvisionalBaseMonto)}`
-    : "monto fijo configurado";
+    : "valor fijo configurado";
   const diezmoEtiqueta = !metricas.diezmoReglaConfigurada
     ? "Sin regla"
     : metricas.diezmoTipo === "porcentaje"
@@ -364,7 +364,7 @@ function representarAnalisis(modelo) {
       x: 180,
       textX: 201,
       height: barraHeight.tithe,
-      label: provisionalDiezmo > 0 ? "Diezmo est." : diezmoEtiqueta,
+      label: provisionalDiezmo > 0 ? "Diezmo aprox." : diezmoEtiqueta,
       valueLabel: formatearCompactoGraficaEtiqueta(diezmoTotal, formatearCOP),
       color: "var(--indigo)"
     },
@@ -407,41 +407,41 @@ function representarAnalisis(modelo) {
       hint: `Ingresos cobrados − gastos (${freqEtiqueta})`
     },
     {
-      name: "Resultado real antes del diezmo",
+      name: "Ganancia con pagos realizados",
       value: formatearCOP(metricas.resultadoReal ?? metricas.gananciaAntesDiezmo),
       valueClass: "val-primary",
-      hint: "Solo cobros recibidos y gastos efectivamente pagados"
+      hint: "Cuenta el dinero recibido y los gastos que ya pagaste"
     },
     {
-      name: "Proyección antes del diezmo",
+      name: "Estimación antes del diezmo",
       value: formatearCOP(metricas.resultadoProyectado),
       valueClass: "val-indigo",
-      hint: `${formatearCOP(metricas.ingresosProyectados)} recibidos y por cobrar − ${formatearCOP(metricas.gastosProyectados)} pagados y registrados pendientes de pago`
+      hint: `${formatearCOP(metricas.ingresosProyectados)} recibidos o por cobrar − ${formatearCOP(metricas.gastosProyectados)} pagados o pendientes`
     },
     {
       name: !metricas.diezmoReglaConfigurada
         ? "Diezmo (sin regla)"
         : metricas.diezmoTipo === "porcentaje"
-          ? `Diezmo definitivo (${metricas.diezmoPorcentaje}%)`
-          : "Diezmo definitivo (monto fijo)",
+          ? `Diezmo confirmado (${metricas.diezmoPorcentaje}%)`
+          : "Diezmo confirmado (valor fijo)",
       value: formatearCOP(metricas.diezmoMonto),
       valueClass: "val-indigo",
       hint: !metricas.diezmoReglaConfigurada
-        ? "Configura una regla en Apartados para calcularlo"
+        ? "Crea una regla de diezmo en Apartados para calcularlo"
         : metricas.diezmoTipo === "porcentaje"
-          ? `${metricas.diezmoPorcentaje}% sobre la ganancia de los intervalos cerrados (${formatearCOP(metricas.diezmoBaseMonto)})`
-          : `Monto fijo de los intervalos cerrados (${formatearCOP(metricas.diezmoMonto)})`
+          ? `${metricas.diezmoPorcentaje}% de la ganancia en períodos cerrados (${formatearCOP(metricas.diezmoBaseMonto)})`
+          : `Valor fijo en períodos cerrados (${formatearCOP(metricas.diezmoMonto)})`
     },
     ...(provisionalDiezmo > 0
       ? [{
-          name: "Diezmo provisional (estimado, aún no definitivo)",
+          name: "Diezmo estimado (se confirma al cerrar)",
           value: formatearCOP(provisionalDiezmo),
           valueClass: "val-indigo",
-          hint: `Estimación ${metricas.diezmoFrecuencia || "del intervalo abierto"}${provisionalIntervalo ? ` ${provisionalIntervalo}` : ""}: ${provisionalBase}`
+          hint: `Cálculo aproximado${provisionalIntervalo ? ` para ${provisionalIntervalo}` : ""}; se confirma al cerrar`
         }]
       : []),
     {
-      name: "Citas pendientes",
+      name: "Citas por cobrar",
       value: formatearCOP(metricas.pendienteCobro),
       hint: `${metricas.citasPendientesCobro.length} por cobrar en Agenda`
     },
@@ -451,7 +451,7 @@ function representarAnalisis(modelo) {
       hint: `De ${metricas.citasCount} en el período`
     },
     {
-      name: `Ganancia ${provisionalDiezmo > 0 ? "estimada" : "neta"} después del diezmo`,
+      name: `Ganancia ${provisionalDiezmo > 0 ? "estimada" : "del período"} después del diezmo`,
       value: formatearCOP(saldoEstimado),
       valueClass: "val-primary",
       wide: true,
@@ -462,7 +462,7 @@ function representarAnalisis(modelo) {
             ? `Diezmo ${metricas.diezmoPorcentaje}%`
             : "Diezmo fijo"
       } (${formatearCOP(metricas.diezmoMonto)})${
-        provisionalDiezmo > 0 ? ` − provisional (${formatearCOP(provisionalDiezmo)})` : ""
+        provisionalDiezmo > 0 ? ` − estimación (${formatearCOP(provisionalDiezmo)})` : ""
       }`
     }
   ];
@@ -500,6 +500,7 @@ export function representarMoneyVista(modelo) {
   const vistaBase = {
     tabs,
     metricsUnavailable: Boolean(modelo.metricsUnavailable),
+    periodCloseControl: controlCierrePeriodo(modelo),
     showProjections: modelo.tab === "proyecciones",
     showIncome: modelo.tab === "ingresos",
     showExpenses: modelo.tab === "gastos",
@@ -512,8 +513,7 @@ export function representarMoneyVista(modelo) {
       ...vistaBase,
       ...representarProyecciones(modelo),
       periodCarousel: periodoCarousel(modelo.config, "Proyecciones", modelo.periodOptions),
-      periodNavigation: periodoNavegacion(modelo.range, modelo.config, modelo.showTodayButton),
-      periodCloseControl: controlCierrePeriodo(modelo)
+      periodNavigation: periodoNavegacion(modelo.range, modelo.config, modelo.showTodayButton)
     });
   }
 

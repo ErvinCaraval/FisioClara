@@ -41,7 +41,7 @@
       {{/hasServices}}
       {{^hasServices}}
         {{#hasServiceCatalog}}
-        <p class="service-choice-empty">No hay servicios asignados a esta persona. Asígnale uno desde su ficha.</p>
+        <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
         {{/hasServiceCatalog}}
         {{^hasServiceCatalog}}
         <p class="service-choice-empty">Aún no tienes servicios. Crea uno en Agenda → Servicios para poder agendar citas.</p>
@@ -90,7 +90,7 @@
       <div class="recurrence-panel hidden" id="citRecFields">
         <div class="form-grid-2">
           <div class="field-group">
-            <label class="field-label" for="citRecInterval">Frecuencia</label>
+            <label class="field-label" for="citRecInterval">Cada cuánto se repite</label>
             <select id="citRecInterval" class="input-box">
               <option value="1">Cada semana</option>
               <option value="2">Cada 2 semanas</option>
@@ -187,15 +187,15 @@
         <input type="date" id="citFechaCobro" class="input-box" value="{{paymentDateDefault}}" />
       </div>
       <div class="field-group">
-        <span class="field-label">Tipo de pago</span>
-        <div class="chip-select" role="group" aria-label="Tipo de pago">
+        <span class="field-label">Medio de pago</span>
+        <div class="chip-select" role="group" aria-label="Medio de pago">
           {{#methods}}
           <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-cit-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
           {{/methods}}
         </div>
       </div>
       <div class="field-group">
-        <label class="field-label" for="citMontoPagado">Monto recibido (COP)</label>
+        <label class="field-label" for="citMontoPagado">Valor recibido (COP)</label>
         <input type="number" id="citMontoPagado" class="input-box num" value="{{defaultPaymentAmount}}" min="1" step="1000" />
       </div>
       <div class="field-group hidden" id="citRecPaymentSettings">
@@ -237,7 +237,7 @@
   </button>
   <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarCita">Eliminar cita</button>
   {{#hasSeries}}
-  <span class="field-help">Eliminar cita afecta solo a esta fecha de la serie.</span>
+  <span class="field-help">Eliminar la cita afecta solo a esta fecha de la serie.</span>
   {{/hasSeries}}
   <span class="field-help">Al eliminarla, los cobros ya registrados se conservan.</span>
   {{/isEdit}}
@@ -266,7 +266,7 @@
   {{/hasServices}}
   {{^hasServices}}
     {{#hasServiceCatalog}}
-    <p class="service-choice-empty">No hay servicios asignados a esta persona. Asígnale uno desde su ficha.</p>
+    <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
     {{/hasServiceCatalog}}
     {{^hasServiceCatalog}}
     <p class="service-choice-empty">Aún no tienes servicios. Crea uno en Agenda → Servicios para poder agendar citas.</p>
@@ -303,10 +303,10 @@
       {{/hasServices}}
       {{^hasServices}}
         {{#hasServiceCatalog}}
-        <p class="service-choice-empty">No hay servicios asignados a esta persona. Asígnale uno desde su ficha.</p>
+        <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
         {{/hasServiceCatalog}}
         {{^hasServiceCatalog}}
-        <p class="service-choice-empty">Aún no tienes servicios. Puedes guardar esta persona sin asignarle uno y hacerlo más adelante.</p>
+        <p class="service-choice-empty">Aún no tienes servicios. Puedes guardar este paciente sin asignarle uno y hacerlo más adelante.</p>
         {{/hasServiceCatalog}}
       {{/hasServices}}
     </div>
@@ -332,23 +332,24 @@
   </div>
   {{#isEdit}}
   <div class="switch-row">
-    <strong class="switch-label">Persona activa</strong>
-    <button type="button" class="toggle-btn {{#isActive}}on{{/isActive}}" id="npActivo" role="switch" aria-checked="{{#isActive}}true{{/isActive}}{{^isActive}}false{{/isActive}}" aria-label="Persona activa"></button>
+    <strong class="switch-label">Paciente activo</strong>
+    <button type="button" class="toggle-btn {{#isActive}}on{{/isActive}}" id="npActivo" role="switch" aria-checked="{{#isActive}}true{{/isActive}}{{^isActive}}false{{/isActive}}" aria-label="Paciente activo"></button>
   </div>
   {{/isEdit}}
   <button type="button" class="btn-sm btn-primary btn-full" id="btnSavePac">{{submitLabel}}</button>
   {{#isEdit}}
-  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnDeletePac">Eliminar persona</button>
+  <p class="field-help" id="patient-delete-help">Al eliminar al paciente, también se eliminarán sus citas asociadas. Los ingresos históricos ya cobrados se conservan.</p>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnDeletePac" aria-describedby="patient-delete-help">Eliminar paciente</button>
   {{/isEdit}}
 </template>
 
 <template id="modal-person-delete-confirm">
   <div class="modal-head">
-    <h3>Eliminar persona</h3>
+    <h3>Eliminar paciente</h3>
     <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
   </div>
   <div class="callout callout-warn">
-    ¿Seguro que deseas eliminar a <strong>{{name}}</strong>? También se eliminarán sus <strong>{{appointmentCount}}</strong> citas asociadas. Los ingresos históricos ya cobrados no se pierden.
+    ¿Seguro que deseas eliminar a <strong>{{name}}</strong>? También se eliminarán sus <strong>{{appointmentCount}}</strong> citas asociadas. Los ingresos históricos ya cobrados se conservan.
   </div>
-  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnConfDelPac">Sí, eliminar registro</button>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnConfDelPac">Sí, eliminar paciente</button>
 </template>

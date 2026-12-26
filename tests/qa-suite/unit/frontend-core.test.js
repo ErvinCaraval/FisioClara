@@ -238,7 +238,7 @@ test("contexto financiero bloquea personalización hasta registrar y cerrar movi
   assert.match(obtenerBloqueoPersonalizacionPeriodo(state, context), /no se puede cerrar/);
 
   state.cobros.push({ id: "p1", periodoId: lockId, fecha: "2026-03-20", monto: 1000 });
-  assert.match(obtenerBloqueoPersonalizacionPeriodo(state, context), /selecciona y cierra/);
+  assert.match(obtenerBloqueoPersonalizacionPeriodo(state, context), /selecciona el mismo período.*y ciérralo/);
   assert.equal(asegurarPeriodoAbierto(state, context).estado, "abierto");
   state.periodosFinancieros[0].estado = "cerrado";
   assert.equal(asegurarPeriodoAbierto(state, context), null);

@@ -1,31 +1,36 @@
 <div class="period-customize">
-  <div class="period-customize-actions">
-    <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-customize aria-expanded="false" {{#locked}}disabled aria-disabled="true"{{/locked}}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path><path d="M13 4v6M7 14v6"></path></svg>
-      <span>Personalizar período</span>
-    </button>
-    <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-restore aria-describedby="periodRestoreStatus" {{^restoreAvailable}}disabled aria-disabled="true"{{/restoreAvailable}}>{{restoreLabel}}</button>
-  </div>
+  <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+    <summary>Ajustes del período</summary>
+    <div class="mobile-disclosure-content">
+      <div class="period-customize-actions">
+        <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-customize aria-expanded="false" {{#locked}}disabled aria-disabled="true"{{/locked}}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"></path><path d="M13 4v6M7 14v6"></path></svg>
+          <span>Cambiar fechas</span>
+        </button>
+        <button type="button" class="btn-sm btn-soft period-customize-trigger" data-period-restore aria-describedby="periodRestoreStatus" {{^restoreAvailable}}disabled aria-disabled="true"{{/restoreAvailable}}>{{restoreLabel}}</button>
+      </div>
+    </div>
+  </details>
   <p class="field-help period-customize-status" id="periodRestoreStatus" role="status">{{restoreStatusMessage}}</p>
   <dialog class="period-config-dialog" data-period-config-panel aria-modal="true" aria-labelledby="periodConfigTitle">
     <section class="period-config">
       <header class="period-config-header">
         <div>
-          <span class="period-config-eyebrow">AJUSTES DEL PERÍODO</span>
-          <h3 id="periodConfigTitle">Personalizar período {{optionLabel}}</h3>
+          <span class="period-config-eyebrow">FECHAS DEL PERÍODO</span>
+          <h3 id="periodConfigTitle">Cambiar fechas del período {{optionLabel}}</h3>
         </div>
-        <button type="button" class="period-config-close" data-period-cancel aria-label="Cerrar personalización">
+        <button type="button" class="period-config-close" data-period-cancel aria-label="Cerrar el cambio de fechas">
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <p class="period-config-intro">Elige cómo quieres delimitar esta frecuencia. El ajuste se guarda solo para esta opción.</p>
+      <p class="period-config-intro">Elige cómo quieres organizar las fechas de este período. El cambio solo afecta la opción seleccionada.</p>
       <div class="period-config-body">
         <label class="field-group">
-          <span class="field-label">Tipo de período</span>
+          <span class="field-label">¿Cómo quieres elegir las fechas?</span>
           <select class="input-box" data-period-mode>
-            <option value="calendario" {{#calendarMode}}selected{{/calendarMode}}>Período de calendario</option>
-            <option value="anclado" {{#anchoredMode}}selected{{/anchoredMode}}>Ciclo desde una fecha elegida</option>
-            <option value="rango" {{#rangeMode}}selected{{/rangeMode}}>Rango exacto</option>
+            <option value="calendario" {{#calendarMode}}selected{{/calendarMode}}>Según el calendario</option>
+            <option value="anclado" {{#anchoredMode}}selected{{/anchoredMode}}>Desde una fecha</option>
+            <option value="rango" {{#rangeMode}}selected{{/rangeMode}}>Elegir fechas</option>
           </select>
         </label>
         <div class="period-config-fields" data-period-anchored-fields>
@@ -37,7 +42,7 @@
             <span class="field-label">Fecha de inicio</span>
             <input type="date" class="input-box" data-period-anchor value="{{anchorDate}}" />
           </label>
-          <p class="field-help">Los ciclos consecutivos no se solapan: el siguiente comienza el día posterior al anterior.</p>
+          <p class="field-help">El siguiente período empieza el día después de que termina el anterior.</p>
         </div>
         <div class="period-config-fields" data-period-range-fields>
           <label class="field-group">
@@ -48,12 +53,12 @@
             <span class="field-label">Hasta (incluida)</span>
             <input type="date" class="input-box" data-period-end value="{{rangeEnd}}" />
           </label>
-          <p class="field-help">Al cambiar una fecha, la otra se ajusta para conservar el ciclo de la frecuencia elegida.</p>
+          <p class="field-help">Si cambias una fecha, ajustaremos la otra para conservar la duración del período.</p>
         </div>
       </div>
       <footer class="period-config-actions">
         <button type="button" class="btn-sm btn-ghost" data-period-cancel>Cancelar</button>
-        <button type="button" class="btn-sm btn-primary" data-period-apply>Aplicar período</button>
+        <button type="button" class="btn-sm btn-primary" data-period-apply>Aplicar fechas</button>
       </footer>
     </section>
   </dialog>

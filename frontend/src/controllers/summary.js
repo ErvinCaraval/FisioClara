@@ -111,7 +111,7 @@ export function crearResumenControlador({ store: almacen = obtenerAlmacen(), mod
     container.querySelector("[data-period-restore]")?.addEventListener("click", () => {
       const vuelveAlAnterior = Boolean(estado.config.periodCustomizationPrevious);
       if (!restaurarPersonalizacionPeriodo(estado, obtenerContextoPeriodo(estado))) {
-        mostrarToast("No se puede restaurar: el período tiene movimientos o ya está cerrado.");
+        mostrarToast("No puedes volver a las fechas anteriores: el período ya tiene movimientos o está cerrado.");
         alRepresentar();
         return;
       }

@@ -50,7 +50,7 @@ export function configurarEditorFormulaGasto(panel, { almacen, inputMonto, formu
   let timer = null;
   let solicitudId = 0;
 
-  function invalidarFormula(mensaje = "Aún no se ha aplicado una fórmula a este monto.") {
+  function invalidarFormula(mensaje = "Aún no se ha aplicado una fórmula a este valor.") {
     formulaAplicada = null;
     montoFormula = null;
     calculoConfirmado = false;
@@ -194,7 +194,7 @@ export function configurarEditorFormulaGasto(panel, { almacen, inputMonto, formu
   });
   inputMonto.addEventListener("input", () => {
     if (formulaAplicada && Number(inputMonto.value) !== montoFormula) {
-      invalidarFormula("Se modificó el monto manualmente; no se guardará la fórmula anterior.");
+      invalidarFormula("Se modificó el valor manualmente; no se guardará la fórmula anterior.");
     }
   });
   applyButton.addEventListener("click", () => {
@@ -202,7 +202,7 @@ export function configurarEditorFormulaGasto(panel, { almacen, inputMonto, formu
     inputMonto.value = String(montoFormula);
     calculoConfirmado = true;
     inputMonto.dispatchEvent(new Event("input", { bubbles: true }));
-    statusElement.textContent = "Monto calculado y fórmula listos para guardar.";
+    statusElement.textContent = "Valor calculado y fórmula listos para guardar.";
     statusElement.dataset.state = "success";
   });
 
@@ -213,7 +213,7 @@ export function configurarEditorFormulaGasto(panel, { almacen, inputMonto, formu
     statusElement.textContent = "Fórmula guardada. Puedes cambiarla o aplicar una vista previa.";
     statusElement.dataset.state = "success";
   } else {
-    statusElement.textContent = "Escribe una fórmula para obtener una vista previa del monto.";
+    statusElement.textContent = "Escribe una fórmula para obtener una vista previa del valor.";
     statusElement.dataset.state = "idle";
   }
 

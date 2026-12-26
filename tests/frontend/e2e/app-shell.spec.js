@@ -9,6 +9,22 @@ import { agregarDiasISO, resolverPeriodoRango } from "../../../frontend/src/core
 
 const periods = ["1d", "7d", "15d", "1m", "3m", "6m", "1y"];
 
+async function asegurarDisclosureAbierto(pagina, disclosure, contenido) {
+  const viewport = pagina.viewportSize();
+  if (viewport && viewport.width <= 767) {
+    if (!(await disclosure.evaluate((element) => element.open))) {
+      await expect(disclosure.locator("summary")).toBeVisible();
+      await disclosure.locator("summary").click();
+    }
+  } else if (!(await disclosure.evaluate((element) => element.open))) {
+    await disclosure.evaluate((element) => {
+      element.open = true;
+    });
+  }
+  await expect(disclosure).toHaveJSProperty("open", true);
+  await expect(contenido).toBeVisible();
+}
+
 async function registrarMovimientoParaPeriodoActual(pagina, solicitud) {
   const inicial = await leerRemotoEstado(solicitud);
   const rango = resolverPeriodoRango(
@@ -31,7 +47,7 @@ async function registrarMovimientoParaPeriodoActual(pagina, solicitud) {
   expect(respuesta.ok()).toBeTruthy();
   await pagina.reload();
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
 }
 
 pruebaSinBootstrap("unauthenticated visitors only see the Google login gate", async ({ page }) => {
@@ -76,7 +92,7 @@ pruebaSinBootstrap("tabs only replace the session when the active account matche
       sessionStorage.setItem("fisioclara-tab-id", id);
     }, tabId);
     await pagina.goto("/");
-    await expect(pagina.locator("#appMain")).toContainText("Ganancia neta");
+    await expect(pagina.locator("#appMain")).toContainText("Ganancia del período");
   }
 
   await abrirSesion(page, 1, "a".repeat(32));
@@ -141,7 +157,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator("[data-period-end]").fill(hoy);
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar porque no tiene ingresos ni gastos");
   await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
   let { state: estado } = await leerRemotoEstado(solicitud);
   const rangoPersonalizado = resolverPeriodoRango(
@@ -162,7 +178,7 @@ prueba("custom inclusive period ranges are saved and restored from PostgreSQL", 
   await pagina.locator('.nav-item[data-tab="agenda"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
   await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
   await registrarMovimientoParaPeriodoActual(pagina, solicitud);
   await pagina.locator("[data-close-financial-period]").click();
@@ -286,18 +302,14 @@ prueba("period customization appears only in Summary global period controls", as
     await pagina.locator(`[data-din-tab="${pestana}"]`).click();
     await expect(pagina.locator("[data-period-customize]")).toHaveCount(0);
     await expect(pagina.locator("[data-close-financial-period]")).toHaveCount(
-      pestana === "proyecciones" ? 1 : 0
+      pestana === "resumen" ? 1 : 0
     );
     const filaPeriodo = pestana === "ingresos"
       ? ".income-period-controls .period-options-row"
       : ".money-period-controls .period-options-row";
     await verificarFilaCentrada(filaPeriodo);
-    if (pestana !== "proyecciones") {
-      await verificarFechaCentrada(
-        pestana === "ingresos" ? ".income-period-controls" : ".money-period-controls"
-      );
-    } else {
-      const posiciones = await pagina.locator(".projection-period-controls").evaluate((panel) => {
+    if (pestana === "resumen") {
+      const posiciones = await pagina.locator(".summary-period-controls").evaluate((panel) => {
         const fecha = panel.querySelector(".period-navigation-shell").getBoundingClientRect();
         const cierre = panel.querySelector(".period-close-button, .period-close-status").getBoundingClientRect();
         return {
@@ -309,11 +321,23 @@ prueba("period customization appears only in Summary global period controls", as
       });
       expect(Math.abs(posiciones.fechaWidth - posiciones.cierreWidth)).toBeLessThan(2);
       expect(Math.abs(posiciones.fechaCentroY - posiciones.cierreCentroY)).toBeLessThan(2);
+    } else {
+      await verificarFechaCentrada(
+        pestana === "ingresos" ? ".income-period-controls" : ".money-period-controls"
+      );
     }
   }
 
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
   await pagina.setViewportSize({ width: 320, height: 640 });
+  const summaryPeriodDisclosure = pagina.locator(
+    ".summary-toolbar > details[data-mobile-disclosure]"
+  );
+  const periodSettingsDisclosure = pagina.locator(
+    ".summary-period-customization details[data-mobile-disclosure]"
+  );
+  await summaryPeriodDisclosure.locator("summary").click();
+  await periodSettingsDisclosure.locator("summary").click();
   const toolbarMobile = await pagina.locator(".summary-toolbar").boundingBox();
   const opcionesMobile = await pagina.locator(".summary-toolbar .period-options-control").boundingBox();
   const personalizarMobile = await personalizar.boundingBox();
@@ -364,7 +388,13 @@ prueba("period customization appears only in Summary global period controls", as
   await verificarAccionesVisibles();
   await pagina.getByRole("button", { name: "Cancelar" }).click();
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
+
   await pagina.setViewportSize({ width: 320, height: 640 });
+  await asegurarDisclosureAbierto(
+    pagina,
+    periodSettingsDisclosure,
+    pagina.locator("[data-period-customize]")
+  );
   await pagina.locator("[data-period-customize]").click();
   await verificarAccionesVisibles();
   const dialogoMovil = await pagina.locator("[data-period-config-panel]").boundingBox();
@@ -376,9 +406,13 @@ prueba("period customization appears only in Summary global period controls", as
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
 
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
-  await expect(pagina.locator(".projection-period-controls")).toBeVisible();
-  const distribucionMovil = await pagina.locator(".projection-period-controls").evaluate((panel) => {
+  const moneyNavigationDisclosure = pagina.locator(
+    ".money-navigation-row > details[data-mobile-disclosure]"
+  );
+  await asegurarDisclosureAbierto(pagina, moneyNavigationDisclosure, pagina.locator(".money-tabs"));
+  await pagina.locator('[data-din-tab="resumen"]').click();
+  await expect(pagina.locator(".summary-period-controls")).toBeVisible();
+  const distribucionMovil = await pagina.locator(".summary-period-controls").evaluate((panel) => {
     const fecha = panel.querySelector(".period-navigation-shell").getBoundingClientRect();
     const cierre = panel.querySelector(".period-close-button, .period-close-status").getBoundingClientRect();
     return {
@@ -407,6 +441,8 @@ prueba("period customization appears only in Summary global period controls", as
 
 prueba("main navigation, every period, theme persistence, backup modal and mobile layout", async ({ page: pagina }) => {
   const verificarPeriodosEnDosFilas = async () => {
+    const disclosure = pagina.locator(".income-period-controls > details[data-mobile-disclosure]");
+    await asegurarDisclosureAbierto(pagina, disclosure, disclosure.locator(".carousel-track"));
     const distribucion = await pagina
       .locator(".income-period-controls .carousel-track")
       .evaluate((track) => {
@@ -443,6 +479,17 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   await expect(pagina.locator(".skip-link")).toBeFocused();
   await pagina.keyboard.press("Enter");
   await expect(pagina.locator("#appMain")).toBeFocused();
+  const summaryDisclosure = pagina.locator(".summary-toolbar > details[data-mobile-disclosure]");
+  await expect(summaryDisclosure).toHaveAttribute("open", "");
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await expect(summaryDisclosure).not.toHaveAttribute("open", "");
+  await expect(summaryDisclosure.locator("summary")).toBeVisible();
+  await expect(pagina.locator('[data-hoy-per="1m"]')).toBeHidden();
+  await summaryDisclosure.locator("summary").click();
+  await expect(pagina.locator('[data-hoy-per="1m"]')).toBeVisible();
+  await pagina.setViewportSize({ width: 1280, height: 800 });
+  await expect(summaryDisclosure).toHaveAttribute("open", "");
+  await expect(summaryDisclosure.locator("summary")).toBeHidden();
 
   for (const periodo of periods) {
     const opcion = pagina.locator(`[data-hoy-per="${periodo}"]`);
@@ -465,26 +512,83 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     await pagina.locator(`[data-ag-tab="${pestana}"]`).click();
     await expect(pagina.locator(`[data-ag-tab="${pestana}"]`)).toHaveAttribute("aria-selected", "true");
   }
-  const verificarEtiquetasAgendaCentradas = async () => {
-    const posiciones = await pagina.locator(".agenda-tabs").evaluate((tabs) =>
-      [...tabs.querySelectorAll(".agenda-tab-label")].map((label) => {
-        const labelBounds = label.getBoundingClientRect();
-        const tabBounds = label.closest(".seg-tab").getBoundingClientRect();
+  const verificarEtiquetasAgendaCentradas = async (espacioMinimo) => {
+    const navigationDisclosure = pagina.locator(
+      ".agenda-page > .agenda-navigation-disclosure[data-mobile-disclosure]"
+    );
+    await asegurarDisclosureAbierto(
+      pagina,
+      navigationDisclosure,
+      pagina.locator(".agenda-tabs")
+    );
+    await expect(pagina.locator(".agenda-tabs .seg-tab")).toHaveCount(3);
+    const mediciones = await pagina.locator(".agenda-tabs").evaluate((tabs) => {
+      const botones = [...tabs.querySelectorAll(".seg-tab")];
+      const posiciones = botones.map((tab) => {
+        const etiqueta = tab.querySelector(".agenda-tab-label");
+        const etiquetaBounds = etiqueta.getBoundingClientRect();
+        const tabBounds = tab.getBoundingClientRect();
         return {
-          text: label.textContent.trim(),
-          labelCenter: labelBounds.left + labelBounds.width / 2,
+          text: etiqueta.textContent.trim(),
+          labelCenter: etiquetaBounds.left + etiquetaBounds.width / 2,
           tabCenter: tabBounds.left + tabBounds.width / 2
         };
-      })
-    );
-    for (const etiqueta of posiciones) {
+      });
+      const espacios = botones.slice(1).map((tab, index) => {
+        const anterior = botones[index].getBoundingClientRect();
+        return tab.getBoundingClientRect().left - anterior.right;
+      });
+      return { posiciones, espacios };
+    });
+    for (const etiqueta of mediciones.posiciones) {
       expect(Math.abs(etiqueta.labelCenter - etiqueta.tabCenter)).toBeLessThan(2);
+    }
+    for (const espacio of mediciones.espacios) {
+      expect(espacio).toBeGreaterThanOrEqual(espacioMinimo);
     }
   };
   await pagina.setViewportSize({ width: 1024, height: 768 });
-  await verificarEtiquetasAgendaCentradas();
+  const desktopAgendaTabs = await pagina.locator(".agenda-tabs").evaluate((tabs) => ({
+    gap: getComputedStyle(tabs).gap,
+    borderRadius: getComputedStyle(tabs).borderRadius,
+    activeTabRadius: getComputedStyle(tabs.querySelector(".seg-tab.active")).borderRadius
+  }));
+  expect(desktopAgendaTabs.gap).toBe("12px");
+  expect(desktopAgendaTabs.borderRadius).toBe("28px");
+  expect(desktopAgendaTabs.activeTabRadius).toBe("16px");
+  await verificarEtiquetasAgendaCentradas(12);
   await pagina.setViewportSize({ width: 390, height: 844 });
-  await verificarEtiquetasAgendaCentradas();
+  await verificarEtiquetasAgendaCentradas(8);
+  await pagina.setViewportSize({ width: 320, height: 844 });
+  await verificarEtiquetasAgendaCentradas(8);
+  const agendaNavigation = pagina.locator(
+    ".agenda-page > .agenda-navigation-disclosure[data-mobile-disclosure]"
+  );
+  const agendaNavigationSummary = agendaNavigation.locator("summary");
+  const agendaChevron = await agendaNavigationSummary.evaluate((summary) => {
+    const style = getComputedStyle(summary, "::after");
+    return {
+      content: style.content,
+      borderRightStyle: style.borderRightStyle,
+      borderBottomStyle: style.borderBottomStyle
+    };
+  });
+  expect(agendaChevron.content).toBe('""');
+  expect(agendaChevron.borderRightStyle).toBe("solid");
+  expect(agendaChevron.borderBottomStyle).toBe("solid");
+  await pagina.locator('[data-ag-tab="personas"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Pacientes");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await agendaNavigationSummary.click();
+  await pagina.locator('[data-ag-tab="servicios"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Servicios");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await agendaNavigationSummary.click();
+  await pagina.locator('[data-ag-tab="citas"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Citas");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await pagina.setViewportSize({ width: 1024, height: 768 });
+  await expect(pagina.locator(".agenda-tabs")).toBeVisible();
   for (const [tab, section] of [
     ["personas", ".agenda-people"],
     ["servicios", ".agenda-services"]
@@ -492,17 +596,112 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     await pagina.locator(`[data-ag-tab="${tab}"]`).click();
     for (const width of [390, 1024]) {
       await pagina.setViewportSize({ width, height: 844 });
-      const inset = await pagina.locator(section).evaluate((content) => {
+      const insets = await pagina.locator(section).evaluate((content) => {
         const bounds = content.getBoundingClientRect();
         const headingText = content.querySelector(".view-section-heading > div").getBoundingClientRect();
-        return headingText.left - bounds.left;
+        const cards = content.querySelector(".service-grid, .people-grid");
+        return {
+          heading: headingText.left - bounds.left,
+          sectionPadding: Number.parseFloat(getComputedStyle(content).paddingLeft),
+          cards: cards ? cards.getBoundingClientRect().left - bounds.left : null
+        };
       });
-      expect(inset).toBeGreaterThanOrEqual(7);
-      expect(inset).toBeLessThanOrEqual(9);
+      const minInset = width === 390 ? 14 : 18;
+      for (const inset of Object.values(insets).filter(Number.isFinite)) {
+        expect(inset).toBeGreaterThanOrEqual(minInset);
+        expect(inset).toBeLessThanOrEqual(minInset + 2);
+      }
+    }
+  }
+  await pagina.locator('[data-ag-tab="citas"]').click();
+  for (const width of [390, 1024]) {
+    await pagina.setViewportSize({ width, height: 844 });
+    const insets = await pagina.locator(".agenda-appointments").evaluate((section) => {
+      const bounds = section.getBoundingClientRect();
+      const heading = section.querySelector(".view-section-heading > div").getBoundingClientRect();
+      const period = section.querySelector(".agenda-period-navigation").getBoundingClientRect();
+      return {
+        heading: heading.left - bounds.left,
+        period: period.left - bounds.left
+      };
+    });
+    const minInset = width === 390 ? 14 : 18;
+    for (const inset of Object.values(insets)) {
+      expect(inset).toBeGreaterThanOrEqual(minInset);
+      expect(inset).toBeLessThanOrEqual(minInset + 2);
     }
   }
 
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  const agendaPeriodDisclosure = pagina.locator(
+    ".agenda-appointments-toolbar > details[data-mobile-disclosure]"
+  );
+  await expect(pagina.locator("[data-agenda-view]").first()).toBeHidden();
+  await agendaPeriodDisclosure.locator("summary").click();
+  await expect(pagina.locator("[data-agenda-view]").first()).toBeVisible();
+  const agendaStatusDisclosure = pagina.locator(
+    ".agenda-toolbar-footer > details[data-mobile-disclosure]"
+  );
+  if (await agendaStatusDisclosure.count()) {
+    await expect(pagina.locator("[data-agenda-status-filter]").first()).toBeHidden();
+    await agendaStatusDisclosure.locator("summary").click();
+    await expect(pagina.locator("[data-agenda-status-filter]").first()).toBeVisible();
+  }
+
+  await pagina.setViewportSize({ width: 1024, height: 844 });
   await navegarA(pagina, "dinero");
+  const moneyNavigationSurface = await pagina
+    .locator(".money-navigation-row")
+    .evaluate((row) => ({
+      outer: getComputedStyle(row).backgroundColor,
+      inner: getComputedStyle(row.querySelector(".money-tabs")).backgroundColor
+    }));
+  expect(moneyNavigationSurface.outer).toBe("rgba(0, 0, 0, 0)");
+  expect(moneyNavigationSurface.inner).not.toBe(moneyNavigationSurface.outer);
+  await pagina.setViewportSize({ width: 840, height: 844 });
+  for (const pestana of ["gastos", "apartados", "resumen", "proyecciones"]) {
+    await pagina.locator(`[data-din-tab="${pestana}"]`).click();
+    const visiblePeriodOptions = await pagina
+      .locator(".money-period-controls .carousel-track")
+      .evaluate((track) => {
+        const bounds = track.getBoundingClientRect();
+        return [...track.querySelectorAll(".pill-tab")].filter((option) => {
+          const optionBounds = option.getBoundingClientRect();
+          return optionBounds.left >= bounds.left && optionBounds.right <= bounds.right;
+        }).length;
+      });
+    expect(visiblePeriodOptions).toBe(7);
+  }
+  const moneyTabAlignment = await pagina.locator(".money-navigation-row").evaluate((row) => {
+    const tabs = row.querySelector(".money-tabs").getBoundingClientRect();
+    const section = row.closest(".money-page").querySelector(".money-section").getBoundingClientRect();
+    return {
+      tabsLeft: tabs.left,
+      tabsWidth: tabs.width,
+      sectionLeft: section.left,
+      sectionWidth: section.width
+    };
+  });
+  expect(Math.abs(moneyTabAlignment.tabsLeft - moneyTabAlignment.sectionLeft)).toBeLessThan(2);
+  expect(Math.abs(moneyTabAlignment.tabsWidth - moneyTabAlignment.sectionWidth)).toBeLessThan(2);
+  await pagina.locator('[data-din-tab="gastos"]').click();
+  const expenseActionLayout = await pagina
+    .locator(".money-view-heading > .expense-management-actions")
+    .evaluate((actions) => ({
+      display: getComputedStyle(actions).display,
+      buttonRects: [...actions.querySelectorAll(".btn-sm")].map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { top: rect.top, width: rect.width };
+      })
+    }));
+  expect(expenseActionLayout.display).toBe("flex");
+  expect(expenseActionLayout.buttonRects).toHaveLength(3);
+  expect(expenseActionLayout.buttonRects.every((button) => button.width < 180)).toBe(true);
+  expect(Math.max(...expenseActionLayout.buttonRects.map((button) => button.top))
+    - Math.min(...expenseActionLayout.buttonRects.map((button) => button.top))).toBeLessThan(2);
+  await pagina.setViewportSize({ width: 1024, height: 844 });
+  await pagina.locator('[data-din-tab="ingresos"]').click();
+  await pagina.setViewportSize({ width: 390, height: 844 });
   for (const [pestana, etiqueta] of [
     ["ingresos", "Ingresos"],
     ["gastos", "Gastos"],
@@ -510,13 +709,63 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     ["resumen", "Análisis"]
   ]) {
     const pestanaBoton = pagina.locator(`[data-din-tab="${pestana}"]`);
+    const navigationDisclosure = pagina.locator(".money-navigation-row > details[data-mobile-disclosure]");
+    await asegurarDisclosureAbierto(pagina, navigationDisclosure, pagina.locator(".money-tabs"));
+    if (pestana === "ingresos") {
+      const navigationHeight = await pagina.locator(".money-tabs").evaluate((tabs) => ({
+        height: tabs.getBoundingClientRect().height,
+        tabHeights: [...tabs.querySelectorAll(".seg-tab")].map(
+          (tab) => tab.getBoundingClientRect().height
+        )
+      }));
+      expect(navigationHeight.height).toBeLessThanOrEqual(60);
+      expect(navigationHeight.tabHeights.every((height) => height <= 52)).toBe(true);
+    }
     await pestanaBoton.click();
     await expect(pestanaBoton).toHaveAttribute("aria-selected", "true");
     await expect(pagina.locator("#headerSubtitle")).toContainText(etiqueta);
+    if (pestana === "gastos") {
+      await expect(pagina.locator("#btnAddOtroGasto")).toBeVisible();
+      await expect(pagina.locator("#btnProgramarGasto")).toBeHidden();
+      await pagina.locator(".expense-management-actions summary").click();
+      await expect(pagina.locator("#btnProgramarGasto")).toBeVisible();
+    }
+    if (pestana === "apartados") {
+      const titheActions = pagina.locator(".apartments-tithe .mobile-action-disclosure");
+      await expect(pagina.locator('.apartments-tithe [data-edit-ap="apa_diezmo"]')).toBeHidden();
+      await titheActions.locator("summary").click();
+      await expect(pagina.locator('.apartments-tithe [data-edit-ap="apa_diezmo"]')).toBeVisible();
+      const ruleActions = pagina.locator(".rule-card-actions").first();
+      if (await ruleActions.count()) {
+        await expect(ruleActions.locator("[data-record-ap]")).toBeVisible();
+        await expect(ruleActions.locator("[data-edit-ap]")).toBeHidden();
+        await ruleActions.locator("summary").click();
+        await expect(ruleActions.locator("[data-edit-ap]")).toBeVisible();
+      }
+    }
+    if (pestana === "resumen") {
+      await expect(pagina.locator(".period-close-button")).toBeVisible();
+      await expect(pagina.locator("#btnExportFinanceCsv")).toBeHidden();
+      await pagina.locator(".money-report-actions summary").click();
+      await expect(pagina.locator("#btnExportFinanceCsv")).toBeVisible();
+    }
   }
 
+  const navigationDisclosure = pagina.locator(".money-navigation-row > details[data-mobile-disclosure]");
+  await asegurarDisclosureAbierto(pagina, navigationDisclosure, pagina.locator(".money-tabs"));
   await pagina.locator('[data-din-tab="ingresos"]').click();
+  const incomeActions = pagina.locator(".income-management-actions > details[data-mobile-disclosure]");
+  await expect(pagina.locator("#btnAddManualIncome")).toBeVisible();
+  await expect(pagina.locator("#btnManageIncomeSources")).toBeHidden();
+  await incomeActions.locator("summary").click();
+  await expect(pagina.locator("#btnManageIncomeSources")).toBeVisible();
+  const incomePeriodDisclosure = pagina.locator(".income-period-controls > details[data-mobile-disclosure]");
   for (const periodo of periods) {
+    await asegurarDisclosureAbierto(
+      pagina,
+      incomePeriodDisclosure,
+      pagina.locator(".income-period-controls .carousel-track")
+    );
     const opcion = pagina.locator(`[data-period-option="${periodo}"]`);
     await opcion.click();
     await expect(opcion).toHaveClass(/active/);
@@ -641,6 +890,10 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     }
     if (pestana === "dinero") {
       for (const section of ["ingresos", "gastos", "apartados", "resumen"]) {
+        const moneyNavigationDisclosure = pagina.locator(
+          ".money-navigation-row > details[data-mobile-disclosure]"
+        );
+        await asegurarDisclosureAbierto(pagina, moneyNavigationDisclosure, pagina.locator(".money-tabs"));
         await pagina.locator(`[data-din-tab="${section}"]`).click();
         for (const ancho of adaptableWidths) {
           await pagina.setViewportSize({ width: ancho, height: 900 });
@@ -659,6 +912,10 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
         }
       }
       await pagina.setViewportSize({ width: 320, height: 900 });
+      const narrowMoneyNavigation = pagina.locator(
+        ".money-navigation-row > details[data-mobile-disclosure]"
+      );
+      await asegurarDisclosureAbierto(pagina, narrowMoneyNavigation, pagina.locator(".money-tabs"));
       const pestañasDinero = await pagina.locator(".money-tabs").evaluate((navigation) => {
         const last = navigation.querySelector(".seg-tab:last-child");
         navigation.scrollLeft = navigation.scrollWidth;

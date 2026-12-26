@@ -28,7 +28,7 @@ export function crearAgendaControlador({ store: almacen = obtenerAlmacen(), moda
   function obtenerEncabezadoMeta() {
     const subtitles = {
       citas: "Agenda · Gestión de citas",
-      personas: "Agenda · Personas y clientes",
+      personas: "Agenda · Pacientes",
       servicios: "Agenda · Servicios y tarifas"
     };
     return {

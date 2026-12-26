@@ -134,7 +134,7 @@ function crearIngresoModelo(estado, obtenerActivoRango, servidorMetricas, filtro
       return {
         ...cita,
         personName:
-          (estado.pacientes || []).find((persona) => persona.id === cita.pacienteId)?.nombre || "Cliente",
+          (estado.pacientes || []).find((persona) => persona.id === cita.pacienteId)?.nombre || "Paciente",
         serviceSummary: servicioResumen,
         received: recibido
       };
@@ -201,7 +201,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
       category: programacion.categoria,
       cadence: `Cada ${programacion.intervalo} ${unidadesFrecuencia[programacion.frecuencia]}`,
       amount: formatearCOP(programacion.valor),
-      amountType: programacion.tipoImporte === "variable" ? "Monto variable" : "Monto fijo",
+      amountType: programacion.tipoImporte === "variable" ? "Valor variable" : "Valor fijo",
       dateRange: `${formatearFechaCorto(programacion.fechaInicio)}${
         programacion.fechaFin ? ` – ${formatearFechaCorto(programacion.fechaFin)}` : " · Sin fecha final"
       }`,
@@ -266,7 +266,7 @@ function crearGastoModelo(estado, frecuencia, servidorMetricas) {
     emptyMovements:
       frecuencia === "Todos"
         ? `No hay gastos registrados en ${rango.label}.`
-        : `No hay gastos de frecuencia ${frecuencia.toLowerCase()} en ${rango.label}.`,
+        : `No hay gastos con la opción «${frecuencia}» en ${rango.label}.`,
     hasPendingExpenses: gastosPendientes > 0,
     pendingExpenses: formatearCOP(gastosPendientes),
     projectedExpenseTotal: formatearCOP(totalPrevisto)
@@ -311,7 +311,7 @@ function crearApartmentsModelo(estado, obtenerActivoRango, servidorMetricas) {
       status: elemento.estado || "definitivo",
       amount: formatearCOP(elemento.monto),
       base: formatearCOP(elemento.gananciaNeta),
-      percentage: elemento.porcentaje === null ? "Monto fijo" : `${elemento.porcentaje}%`
+      percentage: elemento.porcentaje === null ? "Valor fijo" : `${elemento.porcentaje}%`
     }));
 
   return {
@@ -528,6 +528,12 @@ export function crearMoneyModelo(estado, {
   modelo.periodClosed = estado.periodosFinancieros?.some(
     (periodo) => periodo.id === modelo.periodContext.id && periodo.estado === "cerrado"
   ) || false;
+  modelo.periodOverlap = buscarPeriodoCerradoSuperpuesto(
+    estado.periodosFinancieros,
+    modelo.periodContext
+  );
+  modelo.periodCanClose = periodoTieneIngresosOGastos(estado, modelo.periodContext);
+  modelo.periodCanCloseByEndDate = modelo.periodContext.fin <= estado.meta.hoyISO;
   modelo.activeRange = modelo.range || modelo.info.range;
   modelo.showTodayButton = estado.meta.hoyISO < modelo.activeRange.start || estado.meta.hoyISO > modelo.activeRange.end;
   modelo.periodOptions = PERIODO_OPCIONES;

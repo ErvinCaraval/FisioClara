@@ -43,7 +43,7 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
       isEdit: Boolean(existente),
       isActive: existente ? existente.activo : true,
       appointmentCount: existente ? estado.citas.filter((cita) => cita.pacienteId === existente.id).length : 0,
-      submitLabel: existente ? "Guardar cambios" : "Guardar persona"
+      submitLabel: existente ? "Guardar cambios" : "Guardar paciente"
     }),
     (panel, cerrar) => {
       let esActivo = existente ? existente.activo : true;
@@ -68,7 +68,7 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
           .map((entrada) => entrada.getAttribute("data-person-service"))
           .filter((servicioIdentificador) => estado.servicios.some((servicio) => servicio.id === servicioIdentificador));
         if (estado.servicios.length > 0 && !servicioIds.length) {
-          mostrarToast("Asigna al menos un servicio a esta persona");
+          mostrarToast("Asigna al menos un servicio a este paciente");
           return;
         }
         const payload = {
@@ -106,8 +106,8 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
           confirmarDel = true;
           const citasAsociadas = estado.citas.filter((cita) => cita.pacienteId === existente.id).length;
           evento.target.textContent = citasAsociadas > 0
-            ? `Confirmar eliminación (borrará ${citasAsociadas} citas)`
-            : "Confirmar eliminación definitiva";
+            ? `Confirmar: eliminar paciente y ${citasAsociadas} citas`
+            : "Confirmar: eliminar paciente";
           return;
         }
         estado.pacientes = estado.pacientes.filter((persona) => persona.id !== existente.id);
@@ -116,7 +116,7 @@ export function abrirPersonaModal(personaIdentificador, alGuardadoRetrollamada, 
         almacen.addAudit("Persona eliminada", existente.nombre, "Activa", "Eliminada");
         almacen.saveState();
         cerrar();
-        mostrarToast("Persona y sus citas eliminadas");
+        mostrarToast("Se eliminaron el paciente y sus citas.");
         alRepresentar();
       });
     },
@@ -150,7 +150,7 @@ export function abrirConfirmarEliminarPersonaModal(personaIdentificador, { onRen
         almacen.addAudit("Persona eliminada", persona.nombre, `${citaCantidad} citas`, "Eliminada");
         almacen.saveState();
         cerrar();
-        mostrarToast("Registro eliminado");
+        mostrarToast("Se eliminaron el paciente y sus citas.");
         alRepresentar();
       });
     }

@@ -83,8 +83,8 @@ export function representarPersonalizacionPeriodo(
     referenceISO,
     lockMessage = "",
     restoreAvailable = false,
-    restoreLabel = "Volver al período anterior",
-    restoreStatusMessage = "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto."
+    restoreLabel = "Volver a las fechas anteriores",
+    restoreStatusMessage = "Podrás volver a las fechas anteriores mientras el período siga vacío y abierto."
   } = {}
 ) {
   const opcion = PERIODO_OPCIONES.find((elemento) => elemento.id === configuracion.opcion);
@@ -137,9 +137,9 @@ export function notificarPeriodoSeleccionado(configuracion, referenciaISO) {
   );
   const opcion = PERIODO_OPCIONES.find(({ id }) => id === configuracion.opcion);
   const modalidad = configuracion.modoPeriodo === "rango"
-    ? " · rango exacto"
+    ? " · fechas elegidas"
     : configuracion.modoPeriodo === "anclado"
-      ? " · ciclo personalizado"
+      ? " · desde una fecha"
       : "";
   mostrarToast(`${opcion?.label || "Período"}${modalidad}: ${rango.label}`, {
     duration: 4500,

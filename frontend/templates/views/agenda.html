@@ -1,7 +1,12 @@
 <div class="agenda-page">
-  <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
-    {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
-  </div>
+  <details class="mobile-disclosure mobile-navigation-disclosure agenda-navigation-disclosure" data-mobile-disclosure open>
+    <summary>Sección: {{#tabs}}{{#active}}{{label}} ({{count}}){{/active}}{{/tabs}}</summary>
+    <div class="mobile-disclosure-content">
+      <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
+        {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
+      </div>
+    </div>
+  </details>
 
   {{#showServices}}
   <section class="agenda-section agenda-services">
@@ -50,17 +55,17 @@
     <div class="people-toolbar">
       <div class="view-section-heading">
         <div>
-          <span class="view-eyebrow">DIRECTORIO</span>
-          <h3>Personas</h3>
+          <span class="view-eyebrow">DIRECTORIO DE PACIENTES</span>
+          <h3>Pacientes</h3>
           <p>Consulta sus datos, servicios asignados y citas anteriores.</p>
         </div>
       </div>
       <div class="people-search-actions">
-        <label class="search-field" aria-label="Buscar persona">
+        <label class="search-field" aria-label="Buscar paciente">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
           <input type="search" id="agPacSearch" class="input-box" placeholder="Nombre, teléfono o dirección" value="{{search}}" />
         </label>
-        <button type="button" class="btn-sm btn-primary" id="btnNewPersona"><span aria-hidden="true">＋</span> Añadir persona</button>
+        <button type="button" class="btn-sm btn-primary" id="btnNewPersona"><span aria-hidden="true">＋</span> Agregar paciente</button>
       </div>
     </div>
     {{#hasPeople}}
@@ -80,8 +85,13 @@
           </span>
         </button>
         <div class="person-card-actions">
-          <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
-          <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar persona" aria-label="Eliminar {{name}}">Eliminar</button>
+          <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+            <summary>Acciones del paciente</summary>
+            <div class="mobile-disclosure-content">
+              <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
+              <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar paciente" aria-label="Eliminar paciente {{name}}">Eliminar</button>
+            </div>
+          </details>
         </div>
       </article>
       {{/people}}
@@ -94,7 +104,7 @@
       <div><h4>No encontramos resultados</h4><p>Prueba con otro nombre, teléfono o dirección.</p></div>
       {{/hasPeopleRecords}}
       {{^hasPeopleRecords}}
-      <div><h4>Aún no tienes personas</h4><p>Agrega a tus pacientes para asignarles servicios y organizar sus citas.</p></div>
+      <div><h4>Aún no tienes pacientes</h4><p>Agrega a tus pacientes para asignarles servicios y organizar sus citas.</p></div>
       {{/hasPeopleRecords}}
     </div>
     {{/hasPeople}}
@@ -117,26 +127,36 @@
       {{{periodNavigation}}}
     </div>
     <div class="agenda-appointments-toolbar period-controls-panel">
-      <div class="control-group period-options-control">
-        <span class="control-group-label">Ver citas por período</span>
-        <div class="period-options-row responsive-period-options-row">
-          <div class="carousel-shell" data-carousel>
-            <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver vistas anteriores"></button>
-            <div class="carousel-track" role="tablist" aria-label="Período de citas">
-              {{#periodOptions}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-view="{{id}}">{{label}}</button>{{/periodOptions}}
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Período: {{periodLabel}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="control-group period-options-control">
+            <span class="control-group-label">Ver citas por período</span>
+            <div class="period-options-row responsive-period-options-row">
+              <div class="carousel-shell" data-carousel>
+                <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver vistas anteriores"></button>
+                <div class="carousel-track" role="tablist" aria-label="Período de citas">
+                  {{#periodOptions}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-view="{{id}}">{{label}}</button>{{/periodOptions}}
+                </div>
+                <button type="button" class="carousel-arrow" data-car-next aria-label="Ver vistas siguientes"></button>
+              </div>
             </div>
-            <button type="button" class="carousel-arrow" data-car-next aria-label="Ver vistas siguientes"></button>
           </div>
         </div>
-      </div>
+      </details>
     </div>
     {{#hasStatusFilters}}
     <div class="agenda-toolbar-footer">
-      <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
-        {{#statusFilters}}
-        <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
-        {{/statusFilters}}
-      </div>
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Estado: {{#statusFilters}}{{#active}}{{label}}{{/active}}{{/statusFilters}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
+            {{#statusFilters}}
+            <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
+            {{/statusFilters}}
+          </div>
+        </div>
+      </details>
       <div class="agenda-toolbar-summary">
         <span class="agenda-period-summary">{{filteredCountLabel}} · {{periodLabel}} ({{rangeLabel}})</span>
       </div>

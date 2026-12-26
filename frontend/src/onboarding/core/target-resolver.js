@@ -16,6 +16,14 @@ export function encontrarElementoVisible(selector, root = document, enabled = fa
   return elementos.find((elemento) => estaVisible(elemento, enabled)) || null;
 }
 
+function abrirDisclosuresObjetivo(selector, root) {
+  const selectores = Array.isArray(selector) ? selector : [selector];
+  const elementos = selectores.flatMap((item) => Array.from(root.querySelectorAll(item)));
+  elementos.forEach((elemento) => {
+    elemento.closest("details[data-mobile-disclosure]")?.setAttribute("open", "");
+  });
+}
+
 export function esperarElemento(selector, {
   root = document,
   timeout = 9000,
@@ -69,6 +77,7 @@ export async function resolverObjetivo(step, {
     await new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver)));
   }
   if (step.openSelector) {
+    abrirDisclosuresObjetivo(step.openSelector, root);
     const opener = await esperarElemento(step.openSelector, {
       root,
       timeout,
@@ -78,5 +87,6 @@ export async function resolverObjetivo(step, {
     opener.click();
     await new Promise((resolver) => requestAnimationFrame(resolver));
   }
+  abrirDisclosuresObjetivo(targetSelector, root);
   return esperarElemento(targetSelector, { root, timeout });
 }

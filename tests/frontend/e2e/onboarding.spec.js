@@ -21,6 +21,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
     });
   });
   await pagina.reload();
+  await pagina.setViewportSize({ width: 390, height: 844 });
   await pagina.evaluate(async () => {
     const { iniciarOnboarding } = await import("/src/onboarding/index.js");
     await iniciarOnboarding({
@@ -43,29 +44,50 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-welcome")).toBeVisible();
   await pagina.getByRole("button", { name: "Comenzar recorrido" }).click();
   await expect(pagina.locator(".onboarding-tooltip")).toBeVisible();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
-    .toHaveText("La personalización en la pantalla real");
+    .toHaveText("Cómo cambiar las fechas");
   await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
   await expect(pagina.locator(".onboarding-tooltip")).toHaveCount(0);
 
   await expect(pagina.locator("#btnHeaderHelp")).toBeVisible();
   await expect(pagina.locator(".app-header #btnHeaderHelp")).toHaveCount(0);
+  await expect(pagina.locator("#btnHeaderHelp")).toHaveClass(/onboarding-floating-help-button/);
+  await expect(pagina.locator("#btnHeaderHelp")).toHaveCSS("position", "fixed");
+  await expect(pagina.locator("#btnHeaderHelp")).toHaveText("Ayuda");
   await expect(pagina.locator(".onboarding-guide-trigger")).toHaveCount(0);
+  await expect(pagina.locator("#btnHeaderHelp"))
+    .toHaveAttribute("aria-haspopup", "dialog");
+  await expect(pagina.locator("#btnHeaderHelp"))
+    .toHaveAttribute("aria-expanded", "false");
+  await expect(pagina.locator("#btnHeaderHelp"))
+    .toHaveAttribute("title", "Guías paso a paso y preguntas frecuentes");
   await pagina.locator("#btnHeaderHelp").click();
   await expect(pagina.locator(".onboarding-help-panel")).toBeVisible();
+  await expect(pagina.locator(".onboarding-help-panel"))
+    .toHaveAttribute("id", "onboardingHelpPanel");
+  await expect(pagina.locator("#btnHeaderHelp"))
+    .toHaveAttribute("aria-expanded", "true");
   await expect(pagina.locator(".onboarding-help-panel")).toContainText("Primeros pasos");
-  const helpSections = pagina.locator(".onboarding-help-content > .onboarding-help-section");
-  await expect(helpSections).toHaveCount(3);
-  await expect(helpSections.nth(0).locator("h3")).toHaveText("Primeros pasos");
-  await expect(helpSections.nth(1).locator("h3")).toHaveText("Recorridos");
-  await expect(helpSections.nth(2).locator("h3")).toHaveText("Preguntas frecuentes");
+  const guidesView = pagina.locator(".onboarding-help-view-guides");
+  const faqView = pagina.locator(".onboarding-help-view-faq");
+  const faqButton = pagina.locator(".onboarding-help-tab").filter({ hasText: "Preguntas frecuentes" });
+  await expect(pagina.locator(".onboarding-help-tab")).toHaveCount(2);
+  await expect(guidesView.locator(".onboarding-help-section")).toHaveCount(2);
+  await expect(guidesView.locator("h3").nth(0)).toHaveText("Primeros pasos");
+  await expect(guidesView.locator("h3").nth(1)).toHaveText("Guías paso a paso");
+  await expect(guidesView).toBeVisible();
+  await expect(faqView).toBeHidden();
+  await faqButton.click();
+  await expect(guidesView).toBeHidden();
+  await expect(faqView).toBeVisible();
+  await expect(faqView.locator("h3")).toHaveText("Preguntas frecuentes");
   await expect(pagina.locator(".onboarding-faq")).toHaveCount(13);
   const faqGroups = pagina.locator(".onboarding-faq-group");
   await expect(faqGroups).toHaveCount(4);
   const periodFaq = faqGroups.nth(0).locator(".onboarding-faq")
-    .filter({ hasText: "¿A qué período se asigna un ingreso o gasto?" });
+    .filter({ hasText: "¿En qué período aparecerá un ingreso o gasto?" });
   await periodFaq.locator("summary").click();
   const titheGroup = faqGroups.nth(2);
   await titheGroup.locator("summary").first().click();
@@ -78,16 +100,19 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
     .filter({ hasText: "¿Qué pasa al cerrar un período?" })
     .locator("summary").click();
   await expect(pagina.locator(".onboarding-help-panel"))
-    .toContainText("¿A qué período se asigna un ingreso o gasto?");
+    .toContainText("¿En qué período aparecerá un ingreso o gasto?");
   await expect(pagina.locator(".onboarding-help-panel"))
-    .toContainText("los movimientos quedan separados por período");
+    .toContainText("El movimiento queda en el período seleccionado");
   await expect(pagina.locator(".onboarding-help-panel"))
-    .toContainText("En un ciclo futuro que aún no está vigente puede mostrarse en $0 provisionalmente");
+    .toContainText("Si el período es futuro, puede aparecer en $0 hasta que comience");
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("¿Qué pasa al cerrar un período?");
   await expect(pagina.locator(".onboarding-help-panel"))
-    .toContainText("Las citas ya existentes se conservan en Agenda e historial");
+    .toContainText("Las citas existentes se conservan en Agenda e Historial");
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(1);
+  await pagina.locator(".onboarding-help-tab").filter({ hasText: "Guías paso a paso" }).click();
+  await expect(guidesView).toBeVisible();
+  await expect(faqView).toBeHidden();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(1);
   const checklistToggle = pagina.locator(".onboarding-checklist-toggle");
@@ -99,22 +124,24 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-checklist-item:visible")).toHaveCount(1);
   const checklistLabels = await pagina.locator(".onboarding-checklist-item strong").allTextContents();
   expect(checklistLabels).toEqual([
-    "Resumen · Período personalizado",
+    "Resumen · Elegir fechas del período",
     "Agenda · Servicios",
-    "Agenda · Personas",
+    "Agenda · Pacientes",
     "Agenda · Citas",
     "Dinero · Ingresos",
     "Dinero · Gastos y categorías",
     "Dinero · Registrar gasto",
     "Dinero · Configurar diezmo",
     "Dinero · Apartados de ahorro",
-    "Dinero · Proyecciones y cierre"
+    "Dinero · Cerrar un período"
   ]);
   await expect(pagina.locator(".onboarding-checklist-item").nth(0))
     .toHaveAttribute("aria-current", "step");
   await expect(pagina.locator(".onboarding-icon-button")).toContainText("Cerrar");
   await pagina.getByRole("button", { name: "Cerrar ayuda" }).click();
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
+  await expect(pagina.locator("#btnHeaderHelp"))
+    .toHaveAttribute("aria-expanded", "false");
 });
 
 prueba("elegir un paso de ayuda mantiene el recorrido abierto si la vista vuelve a renderizarse", async ({ page: pagina }) => {
@@ -155,16 +182,16 @@ prueba("elegir un paso de ayuda mantiene el recorrido abierto si la vista vuelve
   });
 
   await pagina.locator(".onboarding-checklist-item").first().click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
   await pagina.locator(".summary-toolbar").evaluate((target) => {
     target.replaceWith(target.cloneNode(true));
   });
   await expect(pagina.locator(".onboarding-tooltip")).toBeVisible();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
-    .toHaveText("La personalización en la pantalla real");
+    .toHaveText("Cómo cambiar las fechas");
   await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
   await expect(pagina.locator(".onboarding-tour")).toHaveCount(0);
   await pagina.evaluate(() => window.__onboarding?.destroy());
@@ -221,7 +248,7 @@ prueba("cerrar ayuda no cierra el modal que estaba abierto", async ({ page: pagi
 });
 
 prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: pagina }) => {
-  for (const [width, height] of [[320, 568], [360, 800], [768, 900], [1280, 900]]) {
+  for (const [width, height] of [[320, 568], [360, 800], [768, 900], [790, 900], [1280, 900]]) {
     await pagina.setViewportSize({ width, height });
     await pagina.evaluate(() => {
       Object.keys(localStorage)
@@ -335,7 +362,7 @@ prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: 
       await pagina.locator(".onboarding-tour-controls .btn-primary").click();
       await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige el período");
       await pagina.locator(".onboarding-tour-controls .btn-primary").click();
-      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Personalizar el período");
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Cambia las fechas del período");
       const mobileControls = await pagina
         .locator(".onboarding-tour-controls .btn-primary")
         .evaluate((button) => {
@@ -355,17 +382,30 @@ prueba("onboarding se mantiene dentro de móviles y escritorio", async ({ page: 
       expect(mobileControls.withinTooltip).toBe(true);
       expect(mobileControls.receivesTap).toBe(true);
       await pagina.locator(".onboarding-tour-controls .btn-primary").click();
-      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Lee tus indicadores");
+      await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Consulta tus cifras");
     } else {
       await expect(pagina.locator(".onboarding-tooltip")).not.toHaveClass(/is-mobile/);
+      await expect(pagina.locator(".onboarding-help-icon-desktop")).toBeVisible();
+      await expect(pagina.locator(".onboarding-help-icon-mobile")).toBeHidden();
+      await expect(pagina.locator("#btnHeaderHelp")).toHaveClass(/onboarding-floating-help-button/);
+      await expect(pagina.locator("#btnHeaderHelp")).toHaveCSS("position", "fixed");
+      await expect(pagina.locator("#btnHeaderHelp")).toHaveText("Ayuda");
+      const floatingHelpBox = await pagina.locator("#btnHeaderHelp").boundingBox();
+      expect(floatingHelpBox).not.toBeNull();
+      expect(floatingHelpBox.x).toBeGreaterThanOrEqual(0);
+      expect(floatingHelpBox.x + floatingHelpBox.width).toBeLessThanOrEqual(width);
+      expect(floatingHelpBox.y + floatingHelpBox.height).toBeLessThanOrEqual(height);
     }
     await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
 
     await pagina.locator("#btnHeaderHelp").click();
     if (width <= 767) {
+      await expect(pagina.locator(".onboarding-help-icon-desktop")).toBeHidden();
+      await expect(pagina.locator(".onboarding-help-icon-mobile")).toBeVisible();
       const helpButtonBox = await pagina.locator("#btnHeaderHelp").boundingBox();
       expect(helpButtonBox?.width).toBe(44);
       expect(helpButtonBox?.height).toBe(44);
+      await expect(pagina.locator("#btnHeaderHelp")).toHaveCSS("position", "fixed");
       await expect(pagina.locator("#btnHeaderHelp span")).toBeHidden();
     }
     await expect(pagina.locator(".onboarding-help-panel")).toBeVisible();
@@ -493,7 +533,7 @@ prueba("onboarding navega a Agenda y muestra la ruta actual", async ({ page: pag
     "Revisa el valor",
     "Define cómo se cobrará",
     "Repite la cita",
-    "Define la frecuencia",
+    "Elige cada cuánto",
     "Elige los días de atención",
     "Decide cuándo termina",
     "También puedes terminar por fecha",
@@ -503,7 +543,7 @@ prueba("onboarding navega a Agenda y muestra la ruta actual", async ({ page: pag
     "Elige pendiente o ya cobrada",
     "Registra la fecha real del cobro",
     "Indica el medio de pago",
-    "Confirma el monto recibido",
+    "Confirma el valor recibido",
     "Define a cuáles citas asignar el cobro",
     "Así se guardaría la cita"
   ]) {
@@ -570,11 +610,11 @@ prueba("onboarding personas explica estado y eliminación sin depender de datos 
     window.__onboarding.startTour("agenda-personas", { force: true });
   });
 
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Personas");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Pacientes");
   for (const title of [
-    "Busca personas",
-    "Nombre de la persona",
-    "Usa iniciales para identificarla",
+    "Busca pacientes",
+    "Nombre del paciente",
+    "Usa iniciales para identificar al paciente",
     "Asigna servicios",
     "Datos de contacto",
     "Estado activo"
@@ -582,10 +622,10 @@ prueba("onboarding personas explica estado y eliminación sin depender de datos 
     await pagina.locator(".onboarding-tour-controls .btn-primary").click();
     await expect(pagina.locator(".onboarding-tour-title")).toHaveText(title);
   }
-  await expect(pagina.locator(".onboarding-tour-example")).toContainText("activa por defecto");
+  await expect(pagina.locator(".onboarding-tour-example")).toContainText("activo por defecto");
   await expect(pagina.locator("#npActivo")).toHaveCount(0);
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Así se guardaría la persona");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Así se guardaría el paciente");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Protege la eliminación");
   await expect(pagina.locator(".onboarding-tour-example")).toContainText("aquí no se borra nada");
@@ -729,7 +769,7 @@ prueba("onboarding de categorías explica gastos recurrentes sin guardarlos", as
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Nombre de categoría");
   for (const title of [
-    "Frecuencia",
+    "Cada cuánto se repite",
     "Tipo de gasto",
     "Así se guardaría la categoría",
     "Edita categorías con cuidado",
@@ -1024,7 +1064,7 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
     { titulo: "Abre Gastos", pasos: 6 },
     { titulo: "Abre Apartados", pasos: 5 },
     { titulo: "Abre Apartados", pasos: 9 },
-    { titulo: "Elige el período", pasos: 4 }
+    { titulo: "Elige el período", pasos: 3 }
   ];
   for (const recorrido of recorridos) {
     await expect(pagina.locator(".onboarding-tour-title")).toHaveText(recorrido.titulo);
@@ -1098,9 +1138,9 @@ prueba("Primeros pasos avanza al siguiente recorrido y navega a su sección", as
 
   await pagina.locator("#btnHeaderHelp").click();
   await pagina.locator(".onboarding-checklist-item").first().click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   for (const titulo of [
-    "La personalización en la pantalla real",
+    "Cómo cambiar las fechas",
     "Cuándo volver al período anterior",
     "Ejemplo: configura una quincena"
   ]) {
@@ -1108,7 +1148,7 @@ prueba("Primeros pasos avanza al siguiente recorrido y navega a su sección", as
     await expect(pagina.locator(".onboarding-tour-title")).toHaveText(titulo);
     if (titulo === "Cuándo volver al período anterior") {
       await expect(pagina.locator(".onboarding-tour-description"))
-        .toContainText("siempre está junto a «Personalizar período»");
+        .toContainText("junto a «Cambiar fechas»");
       await expect(pagina.locator(".onboarding-tour-example"))
         .toContainText("no tiene movimientos ni está cerrado");
     }
@@ -1178,25 +1218,29 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
   await pagina.locator("#adminHelpButton").click();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
   await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(24);
-  const helpSections = pagina.locator(".onboarding-help-content > .onboarding-help-section");
-  await expect(helpSections).toHaveCount(3);
-  await expect(helpSections.nth(1).locator("h3")).toHaveText("Recorridos");
-  const tourGroups = helpSections.nth(1).locator(".onboarding-tour-group");
+  const guidesView = pagina.locator(".onboarding-help-view-guides");
+  const faqView = pagina.locator(".onboarding-help-view-faq");
+  await expect(guidesView.locator(".onboarding-help-section")).toHaveCount(2);
+  await expect(guidesView.locator("h3").nth(1)).toHaveText("Guías paso a paso");
+  const tourGroups = guidesView.locator(".onboarding-tour-group");
   await expect(tourGroups).toHaveCount(5);
   await expect(tourGroups.first()).toContainText(
-    "Resumen y configuración"
+    "Resumen y ajustes"
   );
-  await expect(helpSections.nth(2).locator("h3")).toHaveText("Preguntas frecuentes");
-  await expect(helpSections.nth(2).locator(".onboarding-faq-group")).toHaveCount(4);
+  await expect(faqView).toBeHidden();
+  await pagina.locator(".onboarding-help-tab").filter({ hasText: "Preguntas frecuentes" }).click();
+  await expect(faqView.locator("h3")).toHaveText("Preguntas frecuentes");
+  await expect(faqView.locator(".onboarding-faq-group")).toHaveCount(4);
   const toursDisponibles = await pagina.evaluate(() =>
     window.__onboarding.getTours().map(({ id }) => id)
   );
   expect(toursDisponibles).toContain("periodo-personalizado");
   expect(toursDisponibles).not.toContain("administracion");
+  await pagina.locator(".onboarding-help-tab").filter({ hasText: "Guías paso a paso" }).click();
   await pagina.locator(".onboarding-checklist-item").first().click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   for (const titulo of [
-    "La personalización en la pantalla real",
+    "Cómo cambiar las fechas",
     "Cuándo volver al período anterior",
     "Ejemplo: configura una quincena"
   ]) {
@@ -1264,7 +1308,7 @@ prueba("el paso de ingresos completa el cambio a fuentes sin cerrar la práctica
     "Describe el ingreso",
     "Clasifica la fuente",
     "Fecha del ingreso",
-    "Monto recibido",
+    "Valor recibido",
     "Clasifica el medio de pago",
     "Origen o pagador",
     "Agrega observaciones si hacen falta",
@@ -1389,10 +1433,10 @@ prueba("el período personalizado se practica sin cambiar la configuración real
 
   await pagina.locator("#btnHeaderHelp").click();
   await pagina.locator(".onboarding-checklist-item")
-    .filter({ hasText: "Resumen · Período personalizado" })
+    .filter({ hasText: "Resumen · Elegir fechas del período" })
     .click();
   await expect(pagina).toHaveURL(/\/resumen$/);
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   await expect(pagina.locator(".onboarding-tour-practice-note"))
     .toContainText("no se guarda ningún dato");
   const pestañaSemanal = await pagina.getByRole("tab", { name: "Semanal" }).boundingBox();
@@ -1403,7 +1447,7 @@ prueba("el período personalizado se practica sin cambiar la configuración real
   );
   await expect(pagina.getByRole("tab", { name: "Mensual" })).toHaveAttribute("aria-selected", "true");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("La personalización en la pantalla real");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Cómo cambiar las fechas");
   const personalizar = await pagina.locator("[data-period-customize]").boundingBox();
   expect(personalizar).not.toBeNull();
   await pagina.mouse.click(
@@ -1440,9 +1484,9 @@ prueba("el período personalizado se practica sin cambiar la configuración real
   expect(configuracionGuardada).toBe("calendario");
   await pagina.locator(".onboarding-tour-controls .btn-ghost").click();
   await pagina.locator("#btnHeaderHelp").click();
-  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
+  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Guía completada");
   await expect(pagina.locator(".onboarding-progress-label"))
-    .toContainText("1 de 10 practicados o configurados");
+    .toContainText("1 de 10 pasos completados o configurados");
   await pagina.evaluate(() => window.__onboarding?.destroy());
 });
 
@@ -1498,10 +1542,10 @@ prueba("un primer paso completado queda practicado tras recargar", async ({ page
   await pagina.getByRole("button", { name: "Recordármelo después" }).click();
   await pagina.evaluate(() => window.__onboarding.openHelp());
   await pagina.locator(".onboarding-checklist-item").first().click();
-  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige la frecuencia");
+  await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige cada cuánto");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
-    .toHaveText("La personalización en la pantalla real");
+    .toHaveText("Cómo cambiar las fechas");
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title"))
     .toHaveText("Cuándo volver al período anterior");
@@ -1511,7 +1555,7 @@ prueba("un primer paso completado queda practicado tras recargar", async ({ page
   await pagina.locator(".onboarding-tour-controls .btn-primary").click();
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Abre Servicios");
   await pagina.evaluate(() => window.__onboarding.openHelp());
-  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
+  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Guía completada");
   await expect.poll(async () => pagina.evaluate(async () => {
     const respuesta = await fetch("/api/onboarding/progress");
     const { progress } = await respuesta.json();
@@ -1521,7 +1565,7 @@ prueba("un primer paso completado queda practicado tras recargar", async ({ page
   await pagina.reload();
   await iniciarServicio();
   await pagina.evaluate(() => window.__onboarding.openHelp());
-  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Practicado");
+  await expect(pagina.locator(".onboarding-checklist-status").first()).toHaveText("Guía completada");
   await pagina.evaluate(() => window.__onboarding?.destroy());
 });
 
@@ -1574,11 +1618,11 @@ prueba("cerrar el primer período inicia el flujo guiado completo", async ({ pag
   await pagina.locator("#btnHeaderHelp").click();
   await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item")
-    .filter({ hasText: "Dinero · Proyecciones y cierre" })
+    .filter({ hasText: "Dinero · Cerrar un período" })
     .click();
   await expect(pagina).toHaveURL(/\/dinero$/);
-  await expect(pagina.locator('[data-din-tab="proyecciones"]')).toHaveAttribute("aria-selected", "true");
-  await expect(pagina.locator(".onboarding-tour-route")).toHaveText("Dinero · Proyecciones");
+  await expect(pagina.locator('[data-din-tab="resumen"]')).toHaveAttribute("aria-selected", "true");
+  await expect(pagina.locator(".onboarding-tour-route")).toHaveText("Dinero · Análisis");
   await expect(pagina.locator(".onboarding-tour-title")).toHaveText("Elige el período");
   await expect(pagina.locator(".onboarding-tooltip")).toBeVisible();
   await pagina.evaluate(() => window.__onboarding?.destroy());

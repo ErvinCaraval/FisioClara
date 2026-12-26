@@ -205,7 +205,7 @@ test("primeros pasos incluye cómo crear un período personalizado", () => {
   assert.equal(CHECKLIST[7].tourId, "configurar-diezmo");
   assert.equal(CHECKLIST[8].tourId, "dinero-apartados");
   const item = CHECKLIST.find(({ id }) => id === "periodo-personalizado");
-  assert.equal(item?.label, "Resumen · Período personalizado");
+  assert.equal(item?.label, "Resumen · Elegir fechas del período");
   assert.equal(item?.tourId, "periodo-personalizado");
   assert.equal(
     item?.completed({ config: { selectorGlobal: { modoPeriodo: "rango" } } }),

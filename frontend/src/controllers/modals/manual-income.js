@@ -144,7 +144,7 @@ export function abrirIngresoManualModal(cobroIdentificador = null, {
         }
         const monto = leerEnteroSeguro(panel.querySelector("#manualIncomeAmount").value);
         if (monto === null || !Number.isSafeInteger(monto) || monto <= 0) {
-          mostrarToast("Ingresa un importe mayor a $0.");
+          mostrarToast("Ingresa un valor mayor a $0.");
           return;
         }
         const fecha = panel.querySelector("#manualIncomeDate").value;

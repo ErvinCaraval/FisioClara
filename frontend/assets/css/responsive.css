@@ -1,6 +1,18 @@
 /* =========================================================
    Responsive application layouts
    ========================================================= */
+.mobile-disclosure {
+  display: contents;
+}
+
+.mobile-disclosure > summary {
+  display: none;
+}
+
+.mobile-disclosure-content {
+  display: contents;
+}
+
 @media (max-width: 767px) {
   .modal-backdrop {
     align-items: flex-end;
@@ -119,7 +131,7 @@
     gap: var(--space-5);
   }
 
-  .agenda-page > .agenda-tabs {
+  .agenda-page > .agenda-navigation-disclosure {
     align-self: center;
     width: min(100%, 720px);
   }
@@ -138,6 +150,10 @@
   }
 
   .money-period-controls.projection-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-period-controls.summary-period-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -167,37 +183,27 @@
   }
 
   .income-period-controls > .period-navigation-shell,
-  .money-period-controls:not(.projection-period-controls) > .period-navigation-shell {
+  .money-period-controls:not(.summary-period-controls):not(.projection-period-controls) > .period-navigation-shell,
+  .money-period-controls.projection-period-controls > .period-navigation-shell {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
     width: min(100%, 520px);
   }
 
-  .money-period-controls.projection-period-controls > .period-navigation-shell {
+  .summary-period-controls > .period-navigation-shell {
     grid-column: 1;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
+    width: min(100%, 360px);
   }
 
-  .money-period-controls.projection-period-controls > .period-close-button,
-  .money-period-controls.projection-period-controls > .period-close-status {
+  .summary-period-controls > .period-close-button,
+  .summary-period-controls > .period-close-status {
     grid-column: 2;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
-  }
-
-  .income-period-controls > .period-close-button,
-  .income-period-controls > .period-close-status,
-  .money-period-controls > .period-close-button,
-  .money-period-controls > .period-close-status {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
     width: min(100%, 360px);
-    min-height: 46px;
   }
 
   .ind-grid {
@@ -330,6 +336,10 @@
   }
 
   .money-period-controls.projection-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-period-controls.summary-period-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -344,35 +354,26 @@
   }
 
   .income-period-controls > .period-navigation-shell,
-  .money-period-controls:not(.projection-period-controls) > .period-navigation-shell {
+  .money-period-controls:not(.summary-period-controls):not(.projection-period-controls) > .period-navigation-shell,
+  .money-period-controls.projection-period-controls > .period-navigation-shell {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
     width: min(100%, 520px);
   }
 
-  .money-period-controls.projection-period-controls > .period-navigation-shell {
+  .summary-period-controls > .period-navigation-shell {
     grid-column: 1;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
+    width: min(100%, 360px);
   }
 
-  .money-period-controls.projection-period-controls > .period-close-button,
-  .money-period-controls.projection-period-controls > .period-close-status {
+  .summary-period-controls > .period-close-button,
+  .summary-period-controls > .period-close-status {
     grid-column: 2;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
-  }
-
-  .income-period-controls > .period-close-button,
-  .income-period-controls > .period-close-status,
-  .money-period-controls > .period-close-button,
-  .money-period-controls > .period-close-status {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
     width: min(100%, 360px);
   }
 
@@ -457,6 +458,19 @@
 
   .money-summary > .analysis-details {
     grid-column: 1 / -1;
+  }
+
+  .money-section {
+    padding: clamp(20px, 2vw, 28px);
+  }
+
+  .money-view-heading {
+    align-items: center;
+    gap: 24px;
+  }
+
+  .money-view-heading p {
+    font-size: 15px;
   }
 
   .money-summary .analysis-details .ind-grid {
@@ -724,7 +738,7 @@
   }
 
   .app-main {
-    padding: 18px 14px calc(88px + env(safe-area-inset-bottom));
+    padding: 18px 14px calc(140px + env(safe-area-inset-bottom));
     gap: 18px;
   }
 
@@ -895,6 +909,7 @@
 
   .agenda-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .money-tabs {
@@ -1038,6 +1053,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .money-period-controls.summary-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .income-period-controls > .control-group,
   .money-period-controls > .control-group,
   .income-period-controls > .period-navigation-shell,
@@ -1075,6 +1094,7 @@
   .money-navigation-row .money-tabs {
     width: 100%;
     max-width: none;
+    flex: 0 0 auto;
   }
 
   .expense-frequency-filter .carousel-track {
@@ -1410,7 +1430,10 @@
   }
 
   .money-tabs .seg-tab {
-    font-size: clamp(11.5px, 3.2vw, 12.5px);
+    min-height: 48px;
+    padding-right: 8px;
+    padding-left: 8px;
+    font-size: clamp(12px, 3.4vw, 13px);
   }
 
   .hero-card {
@@ -1473,5 +1496,158 @@
   .appointment-create-action {
     padding-right: 12px;
     padding-left: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-disclosure {
+    display: block;
+    min-width: 0;
+  }
+
+  .mobile-disclosure > summary {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 14px;
+    background: var(--surface-container);
+    color: var(--on-surface);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 750;
+    list-style: none;
+  }
+
+  .mobile-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-disclosure > summary::marker {
+    content: "";
+  }
+
+  .mobile-disclosure > summary::after {
+    content: "";
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--primary);
+    border-bottom: 2px solid var(--primary);
+    transform: rotate(45deg);
+    transition: transform 150ms ease;
+  }
+
+  .mobile-disclosure[open] > summary::after {
+    transform: rotate(225deg);
+  }
+
+  .mobile-disclosure > summary:focus-visible {
+    box-shadow: var(--focus-ring);
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .mobile-disclosure-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .mobile-disclosure:not([open]) > .mobile-disclosure-content {
+    display: none;
+  }
+
+  .mobile-action-disclosure > summary {
+    background: var(--surface-container-low);
+  }
+
+  .mobile-action-disclosure > .mobile-disclosure-content {
+    padding: 10px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 14px;
+    background: var(--surface-container-low);
+  }
+
+  .mobile-action-disclosure .mobile-disclosure-content .btn-sm {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .summary-period-actions > .mobile-action-disclosure,
+  .income-management-actions > .mobile-action-disclosure,
+  .expense-management-actions > .mobile-action-disclosure,
+  .money-report-actions > .mobile-action-disclosure,
+  .history-actions > .mobile-action-disclosure,
+  .history-period-actions > .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .history-actions > .mobile-action-disclosure,
+  .history-period-actions > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+  }
+
+  .income-management-actions > .mobile-action-disclosure,
+  .expense-management-actions > .mobile-action-disclosure,
+  .money-report-actions > .mobile-action-disclosure,
+  .expense-schedule-actions > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+  }
+
+  .expense-actions.income-management-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule-card-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule-card-actions > .mobile-action-disclosure,
+  .apartments-tithe .section-head > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .person-card-actions > .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .summary-period-customization .period-customize {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .summary-period-customization .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .summary-period-customization .period-customize-status {
+    text-align: left;
+  }
+
+  .history-period-actions [data-history-delete] {
+    margin-left: 0;
+  }
+
+  .mobile-action-disclosure .history-period-downloads {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .mobile-navigation-disclosure > .mobile-disclosure-content {
+    padding: 4px;
+  }
+
+  .mobile-options-disclosure > summary {
+    background: var(--surface-container-low);
   }
 }
