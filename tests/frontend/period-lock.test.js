@@ -66,7 +66,7 @@ test("an empty locked period explains that income or expense is required before 
 
   assert.match(
     obtenerBloqueoPersonalizacionPeriodo(estado, { id: estado.config.periodCustomizationLock }),
-    /no se puede cerrar.*registrar al menos un ingreso o un gasto/
+    /no se puede cerrar porque no tiene ingresos ni gastos/
   );
 });
 
@@ -122,7 +122,7 @@ test("locked period customization is placed in the global Summary period control
   const botonRestaurarInicial = resumenInicial.match(/<button[^>]*data-period-restore[^>]*>/)?.[0];
   assert.ok(botonRestaurarInicial);
   assert.match(botonRestaurarInicial, /\sdisabled(?:\s|>)/);
-  assert.match(resumenInicial, /Podrás volver al período anterior cuando personalices un período/);
+  assert.match(resumenInicial, /Podrás volver a las fechas anteriores mientras el período siga vacío y abierto/);
 
   estado.config.periodCustomizationLock = "period_2026-12-01_2026-12-31";
 
@@ -166,7 +166,7 @@ test("locked period customization is placed in the global Summary period control
     resumenConMovimientos.match(/<button[^>]*data-period-restore[^>]*>/)?.[0];
   assert.ok(botonRestaurarBloqueado);
   assert.match(botonRestaurarBloqueado, /\sdisabled(?:\s|>)/);
-  assert.match(resumenConMovimientos, /permanece inactivo porque ya hay movimientos/);
+  assert.match(resumenConMovimientos, /no está disponible porque el período ya tiene movimientos o está cerrado/);
 });
 
 test("projections prevent closing a range that overlaps an existing closed period", () => {
@@ -186,7 +186,7 @@ test("projections prevent closing a range that overlaps an existing closed perio
   });
 
   const modelo = crearMoneyModelo(estado, {
-    tab: "proyecciones",
+    tab: "resumen",
     periodSource: "global",
     expenseFrequency: "Todos"
   });

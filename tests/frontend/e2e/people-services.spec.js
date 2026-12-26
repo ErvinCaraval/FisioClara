@@ -82,7 +82,7 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
 
   await pagina.locator('[data-ag-tab="personas"]').click();
   await pagina.locator(`[data-edit-persona="${paciente.id}"]`).first().click();
-  await expect(pagina.locator("#npServices")).toContainText("Puedes guardar esta persona sin asignarle uno");
+  await expect(pagina.locator("#npServices")).toContainText("Puedes guardar este paciente sin asignarle uno");
   await pagina.locator("#btnSavePac").click();
   await esperarSincronizacion();
   await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
@@ -91,6 +91,8 @@ prueba("creates, edits and deletes a service with persisted pricing and duration
 prueba("validates, searches, edits and deletes patient records", async ({ page: pagina, request: solicitud }) => {
   await navegarA(pagina, "agenda");
   await pagina.locator('[data-ag-tab="personas"]').click();
+  await expect(pagina.getByRole("tab", { name: /Pacientes/ })).toBeVisible();
+  await expect(pagina.getByRole("heading", { name: "Pacientes", exact: true })).toBeVisible();
   await pagina.locator("#btnNewPersona").click();
 
   await pagina.locator("#npNom").fill("12345");
@@ -127,6 +129,10 @@ prueba("validates, searches, edits and deletes patient records", async ({ page: 
   await pagina.locator("#agPacSearch").fill("");
 
   await pagina.locator(`[data-edit-persona="${persona.id}"]`).first().click();
+  await expect(pagina.locator("#patient-delete-help"))
+    .toContainText("Los ingresos históricos ya cobrados se conservan");
+  await expect(pagina.locator("#btnDeletePac"))
+    .toHaveAttribute("aria-describedby", "patient-delete-help");
   await pagina.locator("#npNom").fill("Paciente Ejemplo editado");
   await pagina.locator("#npActivo").click();
   await pagina.locator("#btnSavePac").click();
@@ -136,6 +142,9 @@ prueba("validates, searches, edits and deletes patient records", async ({ page: 
   expect(actualizado.pacientes.find((elemento) => elemento.id === persona.id).activo).toBe(false);
 
   await pagina.locator(`[data-del-persona="${persona.id}"]`).click();
+  await expect(pagina.locator("#modalBackdrop")).toContainText("Eliminar paciente");
+  await expect(pagina.locator("#modalBackdrop"))
+    .toContainText("Los ingresos históricos ya cobrados se conservan");
   await expect(pagina.locator("#btnConfDelPac")).toBeVisible();
   await pagina.locator("#btnConfDelPac").click();
   await expect.poll(async () => {

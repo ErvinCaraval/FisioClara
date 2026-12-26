@@ -275,7 +275,7 @@ test("recurring expense modal groups categories and frequencies like expense reg
       { name: "Mensual", label: "Mensual", selected: true },
       { name: "Ocasional", label: "Ocasional", disabled: true }
     ],
-    types: [{ value: "fijo", label: "Monto fijo", selected: true }],
+    types: [{ value: "fijo", label: "Valor fijo", selected: true }],
     defaultName: "Arriendo",
     defaultInterval: 1,
     defaultAmount: 250000,

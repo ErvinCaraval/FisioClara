@@ -17,6 +17,7 @@ export function crearOnboardingService({
 }) {
   let helpButton = helpButtonProp;
   let createdHelpButton = null;
+  let helpButtonHome = null;
   let activeTour = null;
   let activeStepIndex = 0;
   let stepResolutionGeneration = 0;
@@ -263,19 +264,45 @@ export function crearOnboardingService({
       },
       onClose: () => {
         helpPanel = null;
+        helpButton?.setAttribute("aria-expanded", "false");
         if (pausedByHelp) {
           pausedByHelp = false;
           reanudarTour();
         }
       }
     });
+    helpButton?.setAttribute("aria-expanded", "true");
   }
 
   function observarModal() {
     const modal = document.getElementById("modalBackdrop");
     if (!modal || typeof MutationObserver !== "function") return;
+    const actualizarUbicacionAyuda = (abierto) => {
+      if (!helpButton) return;
+      if (helpButtonHome) {
+        if (abierto) return;
+        const { parent, nextSibling } = helpButtonHome;
+        helpButton.classList.remove("onboarding-floating-help-button");
+        parent.insertBefore(
+          helpButton,
+          nextSibling?.parentNode === parent ? nextSibling : null
+        );
+        helpButtonHome = null;
+        return;
+      }
+      if (helpButton.classList.contains("onboarding-floating-help-button")) return;
+      if (abierto && !helpButtonHome && helpButton.parentNode) {
+        helpButtonHome = {
+          parent: helpButton.parentNode,
+          nextSibling: helpButton.nextSibling
+        };
+        helpButton.classList.add("onboarding-floating-help-button");
+        document.body.append(helpButton);
+      }
+    };
     modalObserver = new MutationObserver(() => {
       const abierto = !modal.classList.contains("hidden");
+      actualizarUbicacionAyuda(abierto);
       if (abierto && activeTour && !pausedByModal) {
         if (!activeStepModal) {
           pausedByModal = true;
@@ -287,21 +314,30 @@ export function crearOnboardingService({
       }
     });
     modalObserver.observe(modal, { attributes: true, attributeFilter: ["class"] });
+    actualizarUbicacionAyuda(!modal.classList.contains("hidden"));
   }
 
   async function init() {
     if (destroyed || !root) return;
+    const helpButtonId = role === "admin" ? "adminHelpButton" : "btnHeaderHelp";
     if (!helpButton?.isConnected) {
-      helpButton = document.createElement("button");
-      helpButton.id = role === "admin" ? "adminHelpButton" : "btnHeaderHelp";
-      helpButton.type = "button";
-      helpButton.className = "onboarding-floating-help-button onboarding-help-button";
-      helpButton.setAttribute("aria-label", "Abrir centro de ayuda");
-      helpButton.innerHTML =
-        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.8-2.3 2-2.3 3.8"/><path d="M12 17h.01"/></svg><span>Ayuda</span>';
-      root.append(helpButton);
-      createdHelpButton = helpButton;
+      helpButton = document.getElementById(helpButtonId);
+      if (!helpButton) {
+        helpButton = document.createElement("button");
+        helpButton.id = helpButtonId;
+        helpButton.type = "button";
+        helpButton.className = "onboarding-floating-help-button onboarding-help-button";
+        helpButton.setAttribute("aria-label", "Abrir ayuda");
+        helpButton.innerHTML =
+          '<svg class="onboarding-help-icon-desktop" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 0 1 4.6 1c0 1.8-2.3 2-2.3 3.8"/><path d="M12 17h.01"/></svg><svg class="onboarding-help-icon-mobile" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8.5C7 5.46 9.24 3 12 3s5 2.46 5 5.5c0 2.4-1.5 3.5-3.3 4.7-1.1.7-1.7 1.5-1.7 2.8"/><path d="M12 20h.01"/></svg><span>Ayuda</span>';
+        root.append(helpButton);
+        createdHelpButton = helpButton;
+      }
     }
+    helpButton.setAttribute("aria-haspopup", "dialog");
+    helpButton.setAttribute("aria-controls", "onboardingHelpPanel");
+    helpButton.setAttribute("aria-expanded", "false");
+    helpButton.setAttribute("title", "Guías paso a paso y preguntas frecuentes");
     await progressStore.load();
     if (destroyed) return;
     if (helpButton) {
@@ -341,6 +377,15 @@ export function crearOnboardingService({
     destroy() {
       destroyed = true;
       modalObserver?.disconnect();
+      if (helpButtonHome) {
+        const { parent, nextSibling } = helpButtonHome;
+        helpButton?.classList.remove("onboarding-floating-help-button");
+        parent.insertBefore(
+          helpButton,
+          nextSibling?.parentNode === parent ? nextSibling : null
+        );
+        helpButtonHome = null;
+      }
       welcomeDialog?.close();
       helpPanel?.close();
       cerrarTour();

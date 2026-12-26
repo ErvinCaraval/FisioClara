@@ -182,7 +182,7 @@ export function abrirRegistrarGastoModal({
                 : (estadoPagoEl.value === "pendiente" ? "pendientes" : "pagados");
               const montoTexto = valor !== null && valor > 0
                 ? ` · ${formatearCOP(valor)} c/u · total ${formatearCOP(valor * cantidad)}`
-                : " · falta el monto";
+                : " · falta el valor";
               rangoEl.textContent = `${cantidad} ${cantidad === 1 ? "gasto" : "gastos"} ${estadoTexto} · ${formatearFechaCorto(
                 fechas[0]
               )}–${formatearFechaCorto(fechas.at(-1))}${montoTexto}`;
@@ -235,7 +235,7 @@ export function abrirRegistrarGastoModal({
 
           const valor = leerEnteroSeguro(valorCategoriaEl.value);
           if (valor === null || valor <= 0) {
-            mostrarToast("Ingresa un monto mayor a $0");
+            mostrarToast("Ingresa un valor mayor a $0");
             return;
           }
           const fechas = generarFechasRegistroGasto({ inicio: desde, fin: hasta, frecuencia });
@@ -461,7 +461,7 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
         }
         const valor = leerEnteroSeguro(panel.querySelector("#otroGastoValor").value);
         if (valor === null || valor <= 0) {
-          mostrarToast("Ingresa un monto mayor a $0");
+          mostrarToast("Ingresa un valor mayor a $0");
           return;
         }
         if (!categoriaEl.value) {
@@ -673,7 +673,7 @@ export function abrirGastoRecurrenteModal(gastoRecurrenteId, {
       }),
       types: ["fijo", "variable"].map((tipoImporte) => ({
         value: tipoImporte,
-        label: tipoImporte === "fijo" ? "Monto fijo" : "Monto variable",
+        label: tipoImporte === "fijo" ? "Valor fijo" : "Valor variable",
         selected: tipoImporte === (existente?.tipoImporte || "fijo")
       })),
       defaultName: existente?.nombre || "",
@@ -775,11 +775,11 @@ export function abrirGastoRecurrenteModal(gastoRecurrenteId, {
           return;
         }
         if (valor === null || valor <= 0) {
-          mostrarToast("Ingresa un monto mayor a $0");
+          mostrarToast("Ingresa un valor mayor a $0");
           return;
         }
         if (!["fijo", "variable"].includes(tipoImporte)) {
-          mostrarToast("Elige si el monto es fijo o variable");
+          mostrarToast("Elige si el valor es fijo o variable");
           return;
         }
         if (!esValidoISOFecha(fechaInicio) || !esValidoISOFecha(fechaFin)) {

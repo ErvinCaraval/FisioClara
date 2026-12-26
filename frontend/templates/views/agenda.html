@@ -50,17 +50,17 @@
     <div class="people-toolbar">
       <div class="view-section-heading">
         <div>
-          <span class="view-eyebrow">DIRECTORIO</span>
-          <h3>Personas</h3>
+          <span class="view-eyebrow">DIRECTORIO DE PACIENTES</span>
+          <h3>Pacientes</h3>
           <p>Consulta sus datos, servicios asignados y citas anteriores.</p>
         </div>
       </div>
       <div class="people-search-actions">
-        <label class="search-field" aria-label="Buscar persona">
+        <label class="search-field" aria-label="Buscar paciente">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
           <input type="search" id="agPacSearch" class="input-box" placeholder="Nombre, teléfono o dirección" value="{{search}}" />
         </label>
-        <button type="button" class="btn-sm btn-primary" id="btnNewPersona"><span aria-hidden="true">＋</span> Añadir persona</button>
+        <button type="button" class="btn-sm btn-primary" id="btnNewPersona"><span aria-hidden="true">＋</span> Agregar paciente</button>
       </div>
     </div>
     {{#hasPeople}}
@@ -81,7 +81,7 @@
         </button>
         <div class="person-card-actions">
           <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
-          <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar persona" aria-label="Eliminar {{name}}">Eliminar</button>
+          <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar paciente" aria-label="Eliminar paciente {{name}}">Eliminar</button>
         </div>
       </article>
       {{/people}}
@@ -94,7 +94,7 @@
       <div><h4>No encontramos resultados</h4><p>Prueba con otro nombre, teléfono o dirección.</p></div>
       {{/hasPeopleRecords}}
       {{^hasPeopleRecords}}
-      <div><h4>Aún no tienes personas</h4><p>Agrega a tus pacientes para asignarles servicios y organizar sus citas.</p></div>
+      <div><h4>Aún no tienes pacientes</h4><p>Agrega a tus pacientes para asignarles servicios y organizar sus citas.</p></div>
       {{/hasPeopleRecords}}
     </div>
     {{/hasPeople}}

@@ -93,7 +93,7 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
       const aceptado = await confirmarDialog({
         title: "Restablecer datos",
         message:
-          "Se borrarán todos los datos guardados, incluidas personas, citas, cobros, gastos, categorías y servicios personalizados. Se restaurarán los catálogos iniciales y la regla estándar de diezmo. ¿Continuar?",
+          "Se borrarán todos los datos guardados, incluidos pacientes, citas, cobros, gastos, categorías y servicios personalizados. Se restaurarán los catálogos iniciales y la regla estándar de diezmo. ¿Continuar?",
         confirmLabel: "Sí, restablecer todo",
         danger: true
       });

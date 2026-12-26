@@ -39,7 +39,7 @@ export function descargarICS(cita, persona) {
   const fecha = cita.fecha.replace(/-/g, "");
   const inicio = `${cita.inicio.replace(":", "")}00`;
   const fin = `${cita.fin.replace(":", "")}00`;
-  const resumen = escaparIcsTexto(`Cita fisio · ${persona ? persona.iniciales : "Cliente"}`);
+  const resumen = escaparIcsTexto(`Cita fisio · ${persona ? persona.iniciales : "Paciente"}`);
   const lugar = escaparIcsTexto(cita.lugar || "Domicilio");
   const ics = [
     "BEGIN:VCALENDAR",

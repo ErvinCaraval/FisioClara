@@ -178,7 +178,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
   estado = await esperarForRemotoEstado(solicitud, (remoto) => remoto.cobros.length === 1);
 
   await navegarA(pagina, "dinero");
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
   const rangoCerrado = await pagina.locator(".period-navigation-label").first().textContent();
   await pagina.locator("[data-close-financial-period]").click();
   await expect(pagina.locator("#modalSheet"))
@@ -203,7 +203,7 @@ prueba("closes the selected financial period and exposes its assigned movements 
 
   await pagina.locator('[data-din-tab="apartados"]').click();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoSiguiente);
-  await expect(pagina.locator(".apartments-tithe")).toContainText("No hay deducciones definitivas");
+  await expect(pagina.locator(".apartments-tithe")).toContainText("No hay diezmos confirmados en este período");
 
   await pagina.locator('[data-din-tab="resumen"]').click();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(rangoSiguiente);

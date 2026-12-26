@@ -15,7 +15,7 @@
       <label class="field-label" for="apTipo">Tipo de cálculo</label>
       <select id="apTipo" class="input-box">
         <option value="porcentaje">Porcentaje (%)</option>
-        <option value="fijo">Monto fijo (COP)</option>
+        <option value="fijo">Valor fijo (COP)</option>
       </select>
     </div>
     {{#isTithe}}
@@ -78,7 +78,7 @@
     <input type="date" id="aporteFecha" class="input-box" value="{{defaultDate}}" />
   </div>
   <div class="field-group">
-    <label class="field-label" for="aporteMonto">Monto (COP)</label>
+    <label class="field-label" for="aporteMonto">Valor (COP)</label>
     <input type="number" id="aporteMonto" class="input-box num" min="1" step="1000" placeholder="Ej. 25.000" />
   </div>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarAporte">Guardar aporte</button>

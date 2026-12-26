@@ -23,7 +23,7 @@ prueba("no cierra períodos vacíos ni con solo aportes; acepta ingresos o gasto
   await navegarA(pagina, "hoy");
   await pagina.locator('[data-hoy-per="1d"]').click();
   await navegarA(pagina, "dinero");
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
   const botonCierre = pagina.locator("[data-close-financial-period]");
   await expect(botonCierre).toBeDisabled();
   await expect(botonCierre).toContainText("Sin ingresos ni gastos");
@@ -85,7 +85,7 @@ prueba("no permite cerrar un período futuro desde la interfaz ni desde el API",
   request: solicitud
 }) => {
   await navegarA(pagina, "dinero");
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
   const botonCierre = pagina.locator("[data-close-financial-period]");
   await expect(botonCierre).toBeDisabled();
   await expect(botonCierre).toContainText("Podrás cerrarlo cuando finalice");
@@ -164,7 +164,7 @@ prueba("caso sencillo: el rango diario exacto aplica, avisa y filtra un solo dí
   await expect(pagina.locator("[data-period-end]")).toHaveValue(hoy, { timeout: 10000 });
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar porque no tiene ingresos ni gastos");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   const estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.config.periodCustomizationLock === `period_${hoy}_${hoy}`
@@ -293,7 +293,7 @@ prueba("caso intermedio: un ciclo anclado de seis meses incluye el pago y excluy
   await pagina.locator("[data-period-anchor]").fill(inicio);
   await pagina.locator("[data-period-apply]").click();
 
-  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar porque no tiene ingresos ni gastos");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   await expect(pagina.locator(".period-navigation-label").first()).toHaveText(
     formatearRangoEtiqueta(inicio, fin)
@@ -337,7 +337,7 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
   await expect(pagina.locator("[data-period-start]")).toHaveValue(rangoSemestralCalendario.start);
   await pagina.locator("[data-period-end]").fill(hoy);
   await pagina.locator("[data-period-apply]").click();
-  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar hasta registrar al menos un ingreso o un gasto");
+  await expect(pagina.locator("#toast")).toContainText("no se puede cerrar porque no tiene ingresos ni gastos");
   await expect(pagina.locator(".summary-period-customization [data-period-customize]")).toBeDisabled();
   let estado = await esperarForRemotoEstado(solicitud, (remoto) =>
     remoto.config.selectorGlobal.modoPeriodo === "rango" &&
@@ -402,7 +402,7 @@ prueba("caso complejo: el semestre exacto integra cobros, gastos, cierre e histo
   expect(metricas.totalGastos).toBe(15000);
 
   await navegarA(pagina, "dinero");
-  await pagina.locator('[data-din-tab="proyecciones"]').click();
+  await pagina.locator('[data-din-tab="resumen"]').click();
   await expect(pagina.locator("[data-close-financial-period]")).toBeEnabled();
   await pagina.locator("[data-close-financial-period]").click();
   await pagina.locator("#btnConfirmAccept").click();

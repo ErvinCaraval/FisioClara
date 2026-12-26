@@ -61,8 +61,8 @@ test("los recorridos condicionales tienen grupo y fallback seguro", () => {
 
   assert.deepEqual([...grupos], [
     "Dinero",
-    "Resumen y configuración",
-    "Cierre e Historial",
+    "Resumen y ajustes",
+    "Períodos e historial",
     "Agenda",
     "Cuenta y seguridad"
   ]);

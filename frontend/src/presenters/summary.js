@@ -82,7 +82,7 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
         id: cita.id,
         start: cita.inicio,
         end: cita.fin || "",
-        personName: persona ? persona.nombre : "Cliente",
+        personName: persona ? persona.nombre : "Paciente",
         place: cita.lugar || "Domicilio",
         serviceSummary: servicioNames || "Sesión",
         valueFormatted: formatearCOP(cita.valor),
@@ -103,12 +103,12 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
     range: rango,
     periodCustomizationLockMessage: mensajeBloqueoPersonalizacion,
     periodCustomizationRestoreAvailable: restauracionDisponible,
-    periodCustomizationRestoreLabel: "Volver al período anterior",
+    periodCustomizationRestoreLabel: "Volver a las fechas anteriores",
     periodCustomizationRestoreStatusMessage: restauracionDisponible
       ? mensajeBloqueoPersonalizacion
       : mensajeBloqueoPersonalizacion
-        ? `${mensajeBloqueoPersonalizacion} «Volver al período anterior» permanece inactivo porque ya hay movimientos o el período está cerrado.`
-        : "Podrás volver al período anterior cuando personalices un período que siga vacío y abierto.",
+        ? `${mensajeBloqueoPersonalizacion} «Volver a las fechas anteriores» no está disponible porque el período ya tiene movimientos o está cerrado.`
+        : "Podrás volver a las fechas anteriores mientras el período siga vacío y abierto.",
     todayISO: hoyISO,
     showTodayButton: hoyISO < rango.start || hoyISO > rango.end,
     selectedOption: seleccionadoOpcion,

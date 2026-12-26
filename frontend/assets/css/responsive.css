@@ -138,6 +138,10 @@
   }
 
   .money-period-controls.projection-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-period-controls.summary-period-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -167,37 +171,27 @@
   }
 
   .income-period-controls > .period-navigation-shell,
-  .money-period-controls:not(.projection-period-controls) > .period-navigation-shell {
+  .money-period-controls:not(.summary-period-controls):not(.projection-period-controls) > .period-navigation-shell,
+  .money-period-controls.projection-period-controls > .period-navigation-shell {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
     width: min(100%, 520px);
   }
 
-  .money-period-controls.projection-period-controls > .period-navigation-shell {
+  .summary-period-controls > .period-navigation-shell {
     grid-column: 1;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
+    width: min(100%, 360px);
   }
 
-  .money-period-controls.projection-period-controls > .period-close-button,
-  .money-period-controls.projection-period-controls > .period-close-status {
+  .summary-period-controls > .period-close-button,
+  .summary-period-controls > .period-close-status {
     grid-column: 2;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
-  }
-
-  .income-period-controls > .period-close-button,
-  .income-period-controls > .period-close-status,
-  .money-period-controls > .period-close-button,
-  .money-period-controls > .period-close-status {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
     width: min(100%, 360px);
-    min-height: 46px;
   }
 
   .ind-grid {
@@ -330,6 +324,10 @@
   }
 
   .money-period-controls.projection-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-period-controls.summary-period-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -344,35 +342,26 @@
   }
 
   .income-period-controls > .period-navigation-shell,
-  .money-period-controls:not(.projection-period-controls) > .period-navigation-shell {
+  .money-period-controls:not(.summary-period-controls):not(.projection-period-controls) > .period-navigation-shell,
+  .money-period-controls.projection-period-controls > .period-navigation-shell {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
     width: min(100%, 520px);
   }
 
-  .money-period-controls.projection-period-controls > .period-navigation-shell {
+  .summary-period-controls > .period-navigation-shell {
     grid-column: 1;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
+    width: min(100%, 360px);
   }
 
-  .money-period-controls.projection-period-controls > .period-close-button,
-  .money-period-controls.projection-period-controls > .period-close-status {
+  .summary-period-controls > .period-close-button,
+  .summary-period-controls > .period-close-status {
     grid-column: 2;
     grid-row: 2;
     justify-self: center;
-    width: min(100%, 420px);
-  }
-
-  .income-period-controls > .period-close-button,
-  .income-period-controls > .period-close-status,
-  .money-period-controls > .period-close-button,
-  .money-period-controls > .period-close-status {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
     width: min(100%, 360px);
   }
 
@@ -457,6 +446,19 @@
 
   .money-summary > .analysis-details {
     grid-column: 1 / -1;
+  }
+
+  .money-section {
+    padding: clamp(20px, 2vw, 28px);
+  }
+
+  .money-view-heading {
+    align-items: center;
+    gap: 24px;
+  }
+
+  .money-view-heading p {
+    font-size: 15px;
   }
 
   .money-summary .analysis-details .ind-grid {
@@ -724,7 +726,7 @@
   }
 
   .app-main {
-    padding: 18px 14px calc(88px + env(safe-area-inset-bottom));
+    padding: 18px 14px calc(140px + env(safe-area-inset-bottom));
     gap: 18px;
   }
 
@@ -895,6 +897,7 @@
 
   .agenda-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .money-tabs {
@@ -1035,6 +1038,10 @@
   }
 
   .money-period-controls.projection-period-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money-period-controls.summary-period-controls {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1410,7 +1417,10 @@
   }
 
   .money-tabs .seg-tab {
-    font-size: clamp(11.5px, 3.2vw, 12.5px);
+    min-height: 48px;
+    padding-right: 8px;
+    padding-left: 8px;
+    font-size: clamp(12px, 3.4vw, 13px);
   }
 
   .hero-card {

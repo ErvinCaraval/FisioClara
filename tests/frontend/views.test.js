@@ -130,7 +130,10 @@ test("person list shows assigned services and their prices instead of a habitual
   });
 
   assert.match(html, /Servicios: Terapia \$80\.000/);
+  assert.match(html, /Pacientes/);
+  assert.match(html, /Eliminar paciente Laura Pérez/);
   assert.doesNotMatch(html, /Tarifa habitual/);
+  assert.doesNotMatch(html, />Personas</);
 });
 
 test("empty appointment view explains what to do next", () => {
@@ -573,7 +576,7 @@ test("financial history shows tithe owed, deliveries, and the balance after tith
 
 test("person forms assign multiple catalog services and escape user input against XSS", () => {
   const html = representarPlantilla("modal-person", {
-    title: "Editar persona",
+    title: "Editar paciente",
     name: 'Laura "XSS" <script>',
     initials: "LP",
     hasServices: true,
@@ -596,6 +599,9 @@ test("person forms assign multiple catalog services and escape user input agains
   });
 
   assert.match(html, /Servicios que recibe/);
+  assert.match(html, /Paciente activo/);
+  assert.match(html, /Al eliminar al paciente, también se eliminarán sus citas asociadas/);
+  assert.match(html, /aria-describedby="patient-delete-help"/);
   assert.match(html, /data-person-service="service-home"/);
   assert.match(html, /\$80\.000/);
   assert.match(html, /Laura &quot;XSS&quot; &lt;script&gt;/);
@@ -640,7 +646,9 @@ test("appointment form configures repeated appointment status, payments, service
   assert.match(html, /Solo las citas que elija/);
   assert.match(html, /id="citRecPaymentScope"/);
   assert.match(html, /Ninguna cita/);
-  assert.match(html, /Tipo de pago/);
+  assert.match(html, /Medio de pago/);
+  assert.match(html, /Valor recibido \(COP\)/);
+  assert.doesNotMatch(html, /Tipo de pago/);
   assert.match(html, /id="citPagoChips" role="group" aria-label="Estado del pago"/);
   assert.match(html, /data-cit-pago="pendiente" aria-pressed="true"/);
   assert.match(html, /data-cit-pago="cobrada" aria-pressed="false"/);
@@ -702,9 +710,9 @@ test("money presenter shows ordinary expense entries without the removed transpo
   });
   const html = representarMoneyVista(modelo);
 
-  assert.match(html, /Total real del período/);
+  assert.match(html, /Total pagado en el período/);
   assert.match(html, /\$10\.000/);
-  assert.match(html, /role="group" aria-label="Filtrar movimientos por frecuencia"/);
+  assert.match(html, /role="group" aria-label="Filtrar gastos según cada cuánto se repiten"/);
   assert.match(html, /aria-pressed="true"[^>]*data-otro-gasto-frecuencia="Todos"/);
   assert.doesNotMatch(html, /Viajes|Transporte/);
   assert.match(html, /Alimentación/);
@@ -778,7 +786,7 @@ test("money view separates real expenses from a frequency-filtered pending forec
   assert.equal(modelo.total, 10000);
   assert.equal(modelo.pendingExpenses, "$232.500");
   assert.equal(modelo.projectedExpenseTotal, "$242.500");
-  assert.match(html, /Subtotal por frecuencia · Diario/);
+  assert.match(html, /Subtotal del período · Diario/);
   assert.match(html, /Pendiente de pago/);
   assert.match(html, /Total previsto \(real \+ pendiente\)/);
   assert.match(html, /\$242\.500/);
@@ -942,27 +950,27 @@ test("money projections let users choose training history and disclose model con
 
   assert.match(html, /data-din-tab="proyecciones"/);
   assert.match(html, /id="moneyProjectionPeriods" type="range" min="1" max="3" value="2"/);
-  assert.match(html, /Confiabilidad Baja/);
-  assert.match(html, /Tendencia estadística robusta/);
-  assert.match(html, /Tendencia robusta amortiguada/);
-  assert.match(html, /Validación histórica orientativa/);
+  assert.match(html, /Confianza de la estimación: Baja/);
+  assert.match(html, /Estimación basada en tus datos/);
+  assert.match(html, /Estima resultados futuros con períodos cerrados, movimientos, devoluciones, citas, gastos programados y las reglas financieras que configuraste/);
+  assert.match(html, /Tómalas como referencia, no como una garantía/);
   assert.match(html, /\$120\.000/);
   assert.match(html, /La muestra es pequeña/);
-  assert.match(html, /Resultado operativo por período/);
-  assert.match(html, /Excedente operativo después de diezmo y apartados/);
+  assert.match(html, /Ingresos menos gastos en cada período/);
+  assert.match(html, /Resultado después del diezmo y los ahorros/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>/);
-  assert.match(html, /Resultado operativo por período: histórico y tres escenarios futuros/);
-  assert.match(html, /cobro potencial estimado/);
+  assert.match(html, /Ingresos menos gastos por período: datos anteriores y tres posibilidades futuras/);
+  assert.match(html, /podrían sumar hasta .* en cobros/);
   assert.match(html, /Renta/);
   assert.match(html, /Reserva.*Cuenta/);
-  assert.match(html, /asistencia observada 80%; proporción cobrada observada 90%/);
-  assert.match(html, /Citas incluidas en este período/);
+  assert.match(html, /Asistencia observada: 80%; citas con cobro registrado: 90%/);
+  assert.match(html, /Citas futuras \(se muestran por separado\)/);
   assert.match(html, /Ana Pérez · Terapia/);
-  assert.match(html, /Potencial de cobro · saldo \$60\.000/);
-  assert.match(html, /no se envían a servicios externos/);
+  assert.match(html, /Valor por cobrar · saldo pendiente \$60\.000/);
+  assert.match(html, /Tu información no se envía a otros servicios/);
   assert.match(html, /class="money-period-controls period-controls-panel projection-period-controls"/);
-  assert.equal([...html.matchAll(/data-close-financial-period/g)].length, 1);
+  assert.equal([...html.matchAll(/data-close-financial-period/g)].length, 0);
 });
 
 test("projection training count follows the active anchored cadence and date", () => {
@@ -991,7 +999,7 @@ test("projection training count follows the active anchored cadence and date", (
   assert.equal(modelo.projectionReference.end, "2026-04-14");
 });
 
-test("the financial period close control appears only in Projections", () => {
+test("the financial period close control appears only in Money analysis", () => {
   const { state: estado } = normalizarEstado({}, "2026-12-05");
 
   for (const tab of ["ingresos", "gastos", "apartados", "resumen", "proyecciones"]) {
@@ -1002,14 +1010,14 @@ test("the financial period close control appears only in Projections", () => {
     }));
     assert.equal(
       [...html.matchAll(/data-close-financial-period/g)].length,
-      tab === "proyecciones" ? 1 : 0,
-      `The close control should only appear in the Projections tab (got ${tab})`
+      tab === "resumen" ? 1 : 0,
+      `The close control should only appear in Money analysis (got ${tab})`
     );
-    if (tab === "proyecciones") {
-      assert.match(html, /Cerrar período seleccionado/);
+    if (tab === "resumen") {
+      assert.match(html, /Cerrar y guardar período/);
       assert.match(html, /period-close-range/);
-      assert.doesNotMatch(html, /data-period-jump-date/);
     }
+    assert.doesNotMatch(html, /data-period-jump-date/);
   }
 });
 
@@ -1021,7 +1029,7 @@ test("closing a period requires income or expense and cannot be reactivated whil
     fechaReferencia: "2026-12-05"
   });
   const crearHtml = () => representarMoneyVista(crearMoneyModelo(estado, {
-    tab: "proyecciones",
+    tab: "resumen",
     periodSource: "global",
     expenseFrequency: "Todos"
   }));
@@ -1077,7 +1085,7 @@ test("a period ending after today cannot be closed even when it has income", () 
     esDevolucion: false
   });
   const html = representarMoneyVista(crearMoneyModelo(estado, {
-    tab: "proyecciones",
+    tab: "resumen",
     periodSource: "global",
     expenseFrequency: "Todos"
   }));
@@ -1174,8 +1182,8 @@ test("apartments view highlights the estimated free balance and rule progress", 
   assert.match(html, /Programado<\/span><strong class="num">\$27\.600/);
   assert.match(html, /Por separar<\/span><strong class="num">\$12\.600/);
   assert.match(html, /A separar<\/span><strong class="num val-indigo rule-card-due">\$17\.600/);
-  assert.match(html, /sobre ganancia después del diezmo \(\$88\.000\)/);
-  assert.match(html, /Diezmo provisional \(estimado, aún no definitivo\)/);
+  assert.match(html, /sobre la ganancia después de gastos y diezmo \(\$88\.000\)/);
+  assert.match(html, /Diezmo estimado \(se confirma al cerrar\)/);
   assert.match(html, /Ganancia estimada después del diezmo/);
   assert.match(html, /Los aportes registrados abajo representan dinero efectivamente separado o entregado/);
   assert.match(html, /28% separado/);
@@ -1268,10 +1276,10 @@ test("summary view escapes dynamic labels and renders period navigation", () => 
   assert.match(html, /data-period-step="prev"/);
   assert.doesNotMatch(html, /data-period-jump-date|Ir a fecha/);
   assert.match(html, /Ingresos recibidos/);
-  assert.match(html, /Gastos del período \(Mensual\)/);
-  assert.match(html, /Categorías con frecuencia Mensual/);
+  assert.match(html, /Gastos pagados del período/);
+  assert.match(html, /Período mensual/);
   assert.match(html, /Ganancia antes del diezmo/);
-  assert.match(html, /Gastos \(Mensual\)/);
+  assert.match(html, /Gastos pagados/);
   assert.match(html, /Citas realizadas/);
   assert.match(html, /<details class="hero-breakdown"/);
   assert.match(html, /<summary class="hero-breakdown-toggle">/);
@@ -1312,7 +1320,7 @@ test("summary view subtracts provisional tithe from the estimated net balance", 
   });
 
   assert.match(html, /Ganancia estimada después del diezmo/);
-  assert.match(html, /Diezmo provisional \(estimado, aún no definitivo\)/);
+  assert.match(html, /Diezmo estimado \(se confirma al cerrar\)/);
   assert.match(html, /10% de \$2\.620\.000/);
   assert.match(html, /1 dic 2026–31 dic 2026/);
   assert.match(html, /− \$262\.000/);
@@ -1701,12 +1709,12 @@ test("financial analysis subtracts provisional tithe from the estimated balance"
   });
   const html = representarMoneyVista(modelo);
 
-  assert.match(html, /Diezmo provisional \(estimado, aún no definitivo\)/);
-  assert.match(html, /Estimación Semanal 8 dic 2026–14 dic 2026: 10% de ganancia \$80\.000/);
+  assert.match(html, /Diezmo estimado \(se confirma al cerrar\)/);
+  assert.match(html, /Cálculo aproximado para 8 dic 2026–14 dic 2026; se confirma al cerrar/);
   assert.match(html, /Ganancia estimada después del diezmo/);
   assert.match(html, /\$72\.000/);
   assert.match(html, /<details class="analysis-details">/);
-  assert.match(html, /Ver indicadores financieros detallados/);
+  assert.match(html, /Ver más cifras del período/);
   assert.match(html, /<details class="analysis-details">[\s\S]*class="ind-grid"/);
   assert.doesNotMatch(html, /<details class="analysis-details"[^>]*open/);
 });
@@ -1736,7 +1744,7 @@ test("expense calculator template includes scientific keys and formula variables
   assert.match(html, /id="registroGastoHasta"/);
   assert.match(html, /id="registroGastoEstadoPago"/);
   assert.match(html, /id="registroGastoFechaPago"/);
-  assert.match(html, /Monto por gasto/);
+  assert.match(html, /Valor por gasto/);
   assert.doesNotMatch(html, /<details class="expense-formula-editor" open>/);
   assert.match(html, /id="expenseFormulaKeypad"/);
   assert.match(html, /data-formula-insert="raiz\(\)"/);

@@ -17,8 +17,8 @@ function tienePeriodoPersonalizado(estado) {
 export const CHECKLIST = Object.freeze([
   {
     id: "periodo-personalizado",
-    label: "Resumen · Período personalizado",
-    description: "Elige la frecuencia y aprende cómo el ciclo organiza sus fechas; el ancla inicial propone hoy y se puede cambiar.",
+    label: "Resumen · Elegir fechas del período",
+    description: "Elige cada cuánto quieres revisar tus datos y cómo calcular las fechas del período.",
     route: "hoy",
     tourId: "periodo-personalizado",
     completed: tienePeriodoPersonalizado
@@ -35,8 +35,8 @@ export const CHECKLIST = Object.freeze([
   },
   {
     id: "paciente",
-    label: "Agenda · Personas",
-    description: "Agrega a las personas y asígnales los servicios que reciben.",
+    label: "Agenda · Pacientes",
+    description: "Agrega a tus pacientes y asígnales los servicios que reciben.",
     route: "agenda",
     subtab: "personas",
     tourId: "agenda-personas",
@@ -109,10 +109,10 @@ export const CHECKLIST = Object.freeze([
   },
   {
     id: "periodo",
-    label: "Dinero · Proyecciones y cierre",
-    description: "Analiza, cierra y después consulta el período en Historial.",
+    label: "Dinero · Cerrar un período",
+    description: "En Análisis, cierra el período seleccionado y consulta sus movimientos en Historial.",
     route: "dinero",
-    subtab: "proyecciones",
+    subtab: "resumen",
     tourId: "primer-periodo",
     actionSelector: "[data-close-financial-period]",
     completed: (estado) => (estado.periodosFinancieros || []).length > 0

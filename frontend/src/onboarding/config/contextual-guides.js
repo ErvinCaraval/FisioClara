@@ -20,7 +20,7 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
     selector: "#btnNewPersona",
     roles: ["usuario"],
     title: "¿Qué guardas aquí?",
-    description: "Agrega datos de contacto y asigna los servicios que recibe la persona.",
+    description: "Agrega los datos de contacto del paciente y asígnale los servicios que recibe.",
     placement: "bottom"
   },
   {
@@ -68,7 +68,7 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
     selector: "[data-close-financial-period]",
     roles: ["usuario"],
     title: "Cerrar período",
-    description: "Archiva movimientos y permite consultarlos después en Historial.",
+    description: "En Dinero → Análisis, el control está junto a las fechas del período. Archiva los movimientos y permite consultarlos después en Historial.",
     placement: "bottom"
   },
   {

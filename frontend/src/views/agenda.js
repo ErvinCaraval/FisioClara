@@ -53,7 +53,7 @@ function mapearCitaRow(modelo, { appointment: cita, personName: personaNombre, s
 export function representarAgendaVista(modelo) {
   const tabs = [
     { id: "citas", label: "Citas", count: modelo.counts.citas },
-    { id: "personas", label: "Personas", count: modelo.counts.personas },
+    { id: "personas", label: "Pacientes", count: modelo.counts.personas },
     { id: "servicios", label: "Servicios", count: modelo.counts.servicios }
   ].map((pestana) => ({ ...pestana, active: modelo.tab === pestana.id }));
 

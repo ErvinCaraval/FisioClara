@@ -365,7 +365,7 @@ export function abrirCitaModal(citaIdentificador, predeterminadoFecha, {
         ? `${servicioIds.length} ${servicioIds.length === 1 ? "servicio" : "servicios"} · ${duracion} minutos`
         : tieneRemovedHistoricoServicio
           ? "Un servicio anterior ya no está en el catálogo; se conserva el valor histórico."
-          : "Selecciona uno o más servicios asignados a esta persona.";
+          : "Selecciona uno o más servicios asignados a este paciente.";
     };
 
     const actualizarCitaQuote = () => {

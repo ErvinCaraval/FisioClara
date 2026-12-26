@@ -145,16 +145,16 @@ export function obtenerBloqueoPersonalizacionPeriodo(estado, contexto) {
     const rango = ` (${formatearRangoEtiqueta(periodoBloqueado.inicio, periodoBloqueado.fin)})`;
     if (!periodoTieneIngresosOGastos(estado, periodoBloqueado)) {
       if (periodoTieneMovimientosFinancieros(estado, periodoBloqueado)) {
-        return `El período${rango} necesita al menos un ingreso o gasto para cerrarse; revisa sus movimientos antes de cambiar el rango.`;
+        return `El período${rango} solo se puede cerrar si tiene al menos un ingreso o gasto. Revisa sus movimientos antes de cambiar las fechas.`;
       }
-      return `El período${rango} no se puede cerrar hasta registrar al menos un ingreso o un gasto. Puedes restablecer la selección si la personalización fue accidental.`;
+      return `El período${rango} no se puede cerrar porque no tiene ingresos ni gastos. Si cambiaste las fechas por error, puedes volver a las anteriores.`;
     }
-    return `Para reactivar la personalización, ve a Dinero > Proyección, selecciona y cierra el mismo período${rango}. El cierre archiva sus movimientos y no se puede deshacer.`;
+    return `Para volver a las fechas anteriores, ve a Dinero → Análisis, selecciona el mismo período${rango} y ciérralo con el botón junto a las fechas. Al cerrarlo, sus movimientos quedarán guardados y no podrás deshacer el cierre.`;
   }
   if (estado.periodosFinancieros?.some(
     (periodo) => periodo.id === contexto?.id && periodo.estado === "cerrado"
   )) {
-    return `Este período (${contexto.etiqueta}) ya está cerrado; selecciona un período abierto para personalizarlo.`;
+    return `Este período (${contexto.etiqueta}) ya está cerrado; elige un período abierto para cambiar sus fechas.`;
   }
   return "";
 }

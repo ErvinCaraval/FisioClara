@@ -217,7 +217,7 @@ export function abrirAporteApartadoModal(apIdentificador, { onRender: alRepresen
         const fecha = panel.querySelector("#aporteFecha").value;
         const monto = leerEnteroSeguro(panel.querySelector("#aporteMonto").value);
         if (!esValidoISOFecha(fecha) || monto === null || monto <= 0) {
-          mostrarToast("Indica una fecha válida y un monto mayor a $0");
+          mostrarToast("Indica una fecha válida y un valor mayor a $0");
           return;
         }
 

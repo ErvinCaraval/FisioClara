@@ -20,7 +20,7 @@ export const prueba = base.extend({
         }
       });
       await pagina.goto("/");
-      await expect(pagina.locator("#appMain")).toContainText("Ganancia neta");
+      await expect(pagina.locator("#appMain")).toContainText("Ganancia del período");
       await expect(pagina.locator("#btnHeaderSync")).toHaveClass(/sync-pill-synced/);
       await usar(failures);
       await pagina.waitForLoadState("networkidle");

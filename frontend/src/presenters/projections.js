@@ -3,7 +3,7 @@ import { formatearFechaCorto } from "../core/periods.js";
 
 function formatearRango(rango) {
   if (!rango || !Number.isFinite(rango.minimo) || !Number.isFinite(rango.maximo)) {
-    return "No estimable con el historial disponible";
+    return "No hay datos suficientes para calcular un rango";
   }
   return `${formatearCOP(rango.minimo)} – ${formatearCOP(rango.maximo)}`;
 }
@@ -46,7 +46,7 @@ function createBalanceChart(data) {
       .join(" ")}"/>`;
   }).join("");
   const zeroY = chartPoint(0, 0, pointCount, minimum, maximum).split(",")[1];
-  return `<svg class="projection-chart" viewBox="0 0 600 220" role="img" aria-label="Resultado operativo por período: histórico y tres escenarios futuros"><line class="projection-chart-zero" x1="0" y1="${zeroY}" x2="600" y2="${zeroY}"/><path class="projection-chart-line is-history" d="${historyPath}"/>${futurePaths}</svg>`;
+  return `<svg class="projection-chart" viewBox="0 0 600 220" role="img" aria-label="Ingresos menos gastos por período: datos anteriores y tres posibilidades futuras"><line class="projection-chart-zero" x1="0" y1="${zeroY}" x2="600" y2="${zeroY}"/><path class="projection-chart-line is-history" d="${historyPath}"/>${futurePaths}</svg>`;
 }
 
 function createIncomeExpenseChart(data) {
@@ -88,7 +88,20 @@ function createIncomeExpenseChart(data) {
       .join(" ")}"/>`
   ).join("");
   const zeroY = chartPoint(0, 0, pointCount, minimum, maximum).split(",")[1];
-  return `<svg class="projection-chart" viewBox="0 0 600 220" role="img" aria-label="Ingresos y gastos históricos y proyectados en el rango seleccionado"><line class="projection-chart-zero" x1="0" y1="${zeroY}" x2="600" y2="${zeroY}"/>${historyPaths}${futurePaths}</svg>`;
+  return `<svg class="projection-chart" viewBox="0 0 600 220" role="img" aria-label="Ingresos y gastos de períodos anteriores y futuros"><line class="projection-chart-zero" x1="0" y1="${zeroY}" x2="600" y2="${zeroY}"/>${historyPaths}${futurePaths}</svg>`;
+}
+
+function explicarConfianza(datos) {
+  if (!datos) return "";
+  if (!datos.availablePeriodCount) {
+    return "Aún no hay períodos cerrados para usar como referencia.";
+  }
+  if (datos.validationPeriodCount) {
+    const cantidadPeriodos = datos.trainingPeriodCount;
+    const periodo = cantidadPeriodos === 1 ? "período" : "períodos";
+    return `Referencia basada en ${cantidadPeriodos} ${periodo} y ${datos.validationPeriodCount} comparaciones con resultados anteriores. No es una garantía.`;
+  }
+  return "Aún no hay suficientes períodos para comparar estas estimaciones con resultados anteriores. Tómalas como referencia, no como una garantía.";
 }
 
 function representScenario(scenario, name, className) {
@@ -141,10 +154,12 @@ export function representarProyecciones(modelo) {
         ? "projection-confidence-medium"
         : "projection-confidence-low",
     modelLabel: datos?.model === "tendencia_financiera_robusta_v2"
-      ? "Tendencia estadística robusta"
-      : "Modelo financiero",
-    modelDescription: datos?.modelDescription || "",
-    confidenceExplanation: datos?.confidenceExplanation || "",
+      ? "Estimación basada en tus datos"
+      : "Estimación financiera",
+    modelDescription: datos
+      ? "Estima resultados futuros con períodos cerrados, movimientos, devoluciones, citas, gastos programados y las reglas financieras que configuraste."
+      : "",
+    confidenceExplanation: explicarConfianza(datos),
     chartSvg: createBalanceChart(datos),
     incomeExpenseChartSvg: createIncomeExpenseChart(datos),
     referenceRangeLabel: datos?.referenceRange
@@ -154,11 +169,11 @@ export function representarProyecciones(modelo) {
       ? `${formatearFechaCorto(datos.trainingRange.start)} – ${formatearFechaCorto(datos.trainingRange.end)}`
       : "",
     errorMetricLabel: Number.isFinite(datos?.diagnostics?.meanAbsoluteError)
-      ? `Error absoluto medio retrospectivo de ingresos: ${formatearCOP(datos.diagnostics.meanAbsoluteError)} por período.`
+      ? `Al comparar con períodos anteriores, la estimación de ingresos se desvió en promedio ${formatearCOP(datos.diagnostics.meanAbsoluteError)} por período.`
       : "",
     hasChart: Boolean(datos?.forecasts?.length && datos?.historical?.length),
     targetPeriodLabel: datos?.targetPeriodLabel
-      ? `Frecuencia ${datos.targetPeriodLabel}; cada pronóstico comienza después del rango seleccionado.`
+      ? `Los períodos estimados siguen la opción ${datos.targetPeriodLabel} y empiezan después de las fechas seleccionadas.`
       : "",
     forecasts: (datos?.forecasts || []).map((periodo) => ({
       ...periodo,
@@ -177,7 +192,7 @@ export function representarProyecciones(modelo) {
       scenarios: periodo.escenarios
         ? [
           representScenario(periodo.escenarios.prudente, "Prudente", "is-prudent"),
-          representScenario(periodo.escenarios.base, "Central", "is-base"),
+          representScenario(periodo.escenarios.base, "Intermedio", "is-base"),
           representScenario(periodo.escenarios.favorable, "Favorable", "is-favorable")
         ]
         : [],
@@ -221,12 +236,12 @@ export function representarProyecciones(modelo) {
         ? formatearCOP(periodo.pipelineCitas.expectedCollection)
         : "Sin estimación con los datos disponibles",
       appointmentAssumption: datos?.attendance?.sampleSize
-        ? `Basado en ${datos.attendance.sampleSize} citas finalizadas${datos.attendance.collectionSampleSize
-          ? ` y ${datos.attendance.collectionSampleSize} con importe cobrable`
-          : ""}: asistencia observada ${formatRate(datos.attendance.attendanceRate)}${Number.isFinite(datos.attendance.collectionRate)
-            ? `; proporción cobrada observada ${formatRate(datos.attendance.collectionRate)}`
-            : "; todavía no hay una muestra para estimar la proporción cobrada"}.`
-        : "No hay historial de citas finalizadas suficiente para estimar asistencia o cobro; no se aplica un porcentaje supuesto.",
+        ? `Estimación basada en ${datos.attendance.sampleSize} citas realizadas${datos.attendance.collectionSampleSize
+          ? ` y ${datos.attendance.collectionSampleSize} con cobro registrado`
+          : ""}. Asistencia observada: ${formatRate(datos.attendance.attendanceRate)}${Number.isFinite(datos.attendance.collectionRate)
+            ? `; citas con cobro registrado: ${formatRate(datos.attendance.collectionRate)}`
+            : "; todavía no hay datos suficientes para estimar los cobros"}.`
+        : "No hay suficientes citas realizadas para estimar los cobros; no se asigna un valor supuesto.",
       appointmentPipeline: (periodo.compromisos?.citas || [])
         .slice()
         .sort((a, b) =>
@@ -235,7 +250,7 @@ export function representarProyecciones(modelo) {
         .map((appointment) => ({
           date: formatearFechaCorto(appointment.date),
           timeLabel: appointment.start ? ` · ${appointment.start}` : "",
-          personName: appointment.personName || "Cliente",
+          personName: appointment.personName || "Paciente",
           serviceSummary: appointment.serviceSummary || "Sin servicio",
           statusLabel: appointment.status === "confirmada" ? "Confirmada" : "Programada",
           expectedCollection: Number.isFinite(appointment.expectedCollection)

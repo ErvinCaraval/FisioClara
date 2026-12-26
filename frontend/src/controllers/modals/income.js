@@ -69,7 +69,7 @@ export function abrirDevolucionModal(cobroIdentificador, {
           ? null
           : crearDevolucion(orig, monto, fecha, almacen.genId("dev"), estado.cobros);
         if (!devolucion || !esValidoISOFecha(fecha)) {
-          mostrarToast("El monto supera lo reembolsable o la fecha no es válida");
+          mostrarToast("El valor supera el saldo disponible para devolver o la fecha no es válida");
           return;
         }
         const periodo = asegurarPeriodoAbierto(estado, contextoPeriodo);
@@ -163,7 +163,7 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
       title: esDevolucion ? "Editar devolución" : existente ? "Cobro de cita" : "Cobrar cita de Agenda",
       appointmentContext: cita
         ? {
-            patientName: pac ? pac.nombre : "Cliente",
+            patientName: pac ? pac.nombre : "Paciente",
             date: cita.fecha,
             start: cita.inicio
           }
@@ -180,7 +180,7 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
           : "El ingreso quedará asociado a este período. No necesitas cerrar el anterior."
       }),
       periodClosed: periodoCerrado,
-      amountLabel: esDevolucion ? "Monto devuelto (COP)" : "Monto recibido (COP)",
+      amountLabel: esDevolucion ? "Valor devuelto (COP)" : "Valor recibido (COP)",
       defaultAmount: predeterminadoMonto,
       methods: medios.map((nombre) => ({ name: nombre, selected: nombre === inicialMedio })),
       defaultPayer: predeterminadoPagador,
@@ -223,7 +223,7 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
         }
         const montoAbs = leerEnteroSeguro(panel.querySelector("#cobMonto").value);
         if (montoAbs === null || !Number.isSafeInteger(montoAbs) || montoAbs <= 0) {
-          mostrarToast("Ingresa un monto mayor a $0");
+          mostrarToast("Ingresa un valor mayor a $0");
           return;
         }
         const fecha = panel.querySelector("#cobFecha").value;
@@ -251,7 +251,7 @@ export function abrirIngresoModal(citaIdentificador, cobroIdentificador, {
               ? obtenerRefundableMonto(origenPago, estado.cobros, existente.id)
               : 0;
             if (!origenPago || montoAbs > maxDevolucion) {
-              mostrarToast("El monto supera el saldo reembolsable de este cobro");
+              mostrarToast("El valor supera el saldo disponible para devolver de este cobro");
               return;
             }
             existente.cobroOrigenId = origenPago.id;
