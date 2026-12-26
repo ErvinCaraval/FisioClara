@@ -391,6 +391,10 @@ select.input-box[aria-invalid="true"] {
     min-height: 0;
   }
 
+  .agenda-tabs {
+    gap: 8px;
+  }
+
   .summary-stats,
   .history-overview-grid,
   .income-methods-grid {
