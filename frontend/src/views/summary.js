@@ -115,9 +115,9 @@ export function representarResumenVista({
       {
         icon: "$",
         tone: "summary-stat-pending",
-        label: "Pendiente por cobrar",
+        label: "Por recibir",
         value: metricasLoading ? "—" : formatearCOP(metricas.pendienteCobro),
-        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.citasPendientesCobro.length} citas con saldo pendiente`
+        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.citasPendientesCobro.length} citas todavía tienen saldo por cobrar`
       }
     ],
     hasTodayAppointments: hoyCitas.length > 0,

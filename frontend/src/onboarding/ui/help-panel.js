@@ -223,7 +223,7 @@ export function crearHelpPanel({
     crearGrupoFaq("Cierre, historial y respaldos", [
       crearFaq(
         "¿Qué pasa al cerrar un período?",
-        "En Dinero → Análisis, el botón «Cerrar y guardar período» está junto a las fechas. Solo podrás usarlo cuando el período haya terminado, tenga al menos un ingreso o gasto y no se cruce con otro período cerrado. Al cerrar, los ingresos, gastos y aportes quedan guardados en Historial y ya no se pueden editar. Las citas existentes se conservan en Agenda e Historial: puedes cambiar su estado o nota, pero no moverlas ni crear citas nuevas en un período cerrado. Revisa las fechas antes de confirmar; el cierre no se puede deshacer."
+        "En Dinero → Análisis, el botón «Guardar y cerrar período» está junto a las fechas. Solo podrás usarlo cuando el período haya terminado, tenga al menos un ingreso o gasto y no se cruce con otro período cerrado. Al cerrar, los ingresos, gastos y aportes quedan guardados en Historial y ya no se pueden editar ni eliminar desde el período abierto. Las citas existentes se conservan en Agenda e Historial: puedes cambiar su estado o nota, pero no moverlas ni crear citas nuevas en un período cerrado. Revisa las fechas antes de confirmar; el cierre no se puede deshacer."
       ),
       crearFaq("¿Qué contiene el historial?", "Aquí consultas los períodos cerrados y sus movimientos, y puedes descargar un informe en PDF o Excel. Borrar un período o todo el historial requiere confirmación y no se puede deshacer."),
       crearFaq(
