@@ -813,3 +813,123 @@ select.input-box[aria-invalid="true"] {
     bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
+
+/* High-level product polish: restrained surfaces, clearer hierarchy, touch-safe controls */
+.app-main {
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline-variant) transparent;
+}
+
+.app-header {
+  background: color-mix(in srgb, var(--surface-container-low) 96%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.bottom-nav {
+  z-index: 30;
+}
+
+.view-section-heading h3,
+.money-view-heading h3,
+.appointments-heading h3,
+.section-head h3,
+.history-view-heading h3 {
+  letter-spacing: -0.025em;
+}
+
+.view-section-heading p,
+.money-view-heading p,
+.appointments-heading p,
+.history-view-heading p {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.period-controls-panel,
+.summary-toolbar,
+.money-period-controls,
+.income-period-controls,
+.agenda-appointments-toolbar {
+  border-color: color-mix(in srgb, var(--outline-variant) 72%, transparent);
+}
+
+.summary-stat-card,
+.income-total-card,
+.history-overview-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card,
+.period-controls-panel {
+  box-shadow: 0 8px 22px rgba(25, 28, 27, 0.055);
+}
+
+.summary-stat-card,
+.history-overview-card,
+.income-total-card,
+.rule-card,
+.appointment-card,
+.service-card,
+.person-card {
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .summary-stat-card:hover,
+  .history-overview-card:hover,
+  .rule-card:hover,
+  .appointment-card:hover,
+  .service-card:hover,
+  .person-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(25, 28, 27, 0.09);
+  }
+}
+
+.btn-sm,
+.button,
+.pill-tab,
+.seg-tab {
+  min-height: 44px;
+}
+
+.empty-state {
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-container-low) 72%, var(--surface-container-lowest));
+}
+
+.empty-state-icon {
+  box-shadow: 0 8px 18px rgba(23, 107, 93, 0.12);
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .summary-stat-card,
+  .history-overview-card,
+  .income-total-card,
+  .rule-card,
+  .appointment-card,
+  .service-card,
+  .person-card,
+  .period-controls-panel {
+    box-shadow: 0 5px 16px rgba(25, 28, 27, 0.055);
+  }
+
+  .view-section-heading p,
+  .money-view-heading p,
+  .appointments-heading p {
+    font-size: 13px;
+  }
+
+  .bottom-nav .nav-item {
+    min-height: 58px;
+  }
+
+  .modal-sheet {
+    border-radius: 22px 22px 0 0;
+  }
+}

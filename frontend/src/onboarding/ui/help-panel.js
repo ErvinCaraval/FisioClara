@@ -175,6 +175,22 @@ export function crearHelpPanel({
     ], true),
     crearGrupoFaq("Agenda e ingresos", [
       crearFaq(
+        "¿Cómo creo servicios?",
+        "En Agenda abre la pestaña Servicios y selecciona Crear servicio. Define el nombre, duración, ubicación o tipo de atención y la tarifa. Los servicios se pueden asignar después a pacientes y se usan al calcular el valor de una cita."
+      ),
+      crearFaq(
+        "¿Cómo registro un paciente?",
+        "En Agenda abre Pacientes y selecciona Agregar paciente. Introduce el nombre y, si corresponde, teléfono, dirección y pagador habitual. Después puedes asignarle uno o varios servicios desde su ficha."
+      ),
+      crearFaq(
+        "¿Cómo programo una cita?",
+        "En Agenda → Citas selecciona Nueva cita, elige paciente y servicio, confirma fecha y hora, ajusta el valor si corresponde y define el estado de pago. Si la atención se repite, activa la opción de repetición y revisa las fechas generadas antes de guardar."
+      ),
+      crearFaq(
+        "¿Cómo consulto, modifico o cancelo una cita?",
+        "Abre la cita desde la lista de Agenda o desde el calendario. Usa la opción de edición para cambiar datos permitidos; usa la acción de eliminar cuando quieras cancelar la atención. Las citas de períodos cerrados tienen restricciones para proteger el historial."
+      ),
+      crearFaq(
         "¿Cómo se programa una cita repetida?",
         "En una cita nueva activa «Repetir esta cita», elige cada cuánto, qué días y cuándo termina. Revisa las fechas antes de guardar. También puedes elegir a cuáles citas aplicar el estado y el pago."
       ),
@@ -182,6 +198,10 @@ export function crearHelpPanel({
       crearFaq("¿Qué es una fuente de ingreso?", "Una etiqueta que ayuda a clasificar de dónde llegó el dinero.")
     ]),
     crearGrupoFaq("Gastos y apartados", [
+      crearFaq(
+        "¿Cómo registro un ingreso manual?",
+        "En Dinero → Ingresos selecciona Registrar ingreso. Elige o confirma el período, introduce la fecha, el valor, el medio de pago y la descripción o fuente que corresponda. Revisa el movimiento antes de confirmar."
+      ),
       crearFaq(
         "¿Cómo organizo y registro los gastos?",
         "Crea primero las categorías y elige cada cuánto se repiten los gastos. Después puedes programar un gasto o registrar uno pagado o pendiente. La calculadora te ayuda a obtener el valor, pero el gasto solo se registra cuando lo confirmas."
@@ -194,6 +214,10 @@ export function crearHelpPanel({
       crearFaq(
         "¿Qué diferencia hay entre una regla de ahorro y un aporte?",
         "La regla te indica cuánto separar. El aporte registra el dinero que realmente guardaste o entregaste. No se cuenta como un gasto adicional."
+      ),
+      crearFaq(
+        "¿Cómo interpreto los indicadores financieros?",
+        "Los ingresos recibidos son los cobros registrados, los gastos pagados son los egresos ya realizados y la pendiente por cobrar corresponde a citas con saldo. La ganancia combina ingresos y gastos según las reglas del período; el diezmo se calcula sobre la base configurada."
       )
     ]),
     crearGrupoFaq("Cierre, historial y respaldos", [
