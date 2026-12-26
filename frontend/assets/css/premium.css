@@ -468,6 +468,34 @@ select.input-box[aria-invalid="true"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
+  .agenda-appointments-toolbar .period-options-control,
+  .agenda-appointments-toolbar .period-options-row,
+  .agenda-appointments-toolbar .carousel-shell {
+    width: 100%;
+  }
+
+  .agenda-appointments-toolbar .carousel-shell {
+    display: block;
+    flex: 1 1 100% !important;
+  }
+
+  .agenda-appointments-toolbar .carousel-arrow {
+    display: none;
+  }
+
+  .agenda-appointments-toolbar .carousel-track {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .agenda-appointments-toolbar .carousel-track .pill-tab {
+    width: 100%;
+    min-width: 0;
+  }
+
   .income-period-controls .carousel-shell,
   .money-period-controls .carousel-shell {
     display: block;

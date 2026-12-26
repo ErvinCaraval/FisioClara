@@ -1,12 +1,12 @@
-const CACHE_NAME = "fisioclara-8ca4f7ac6b";
+const CACHE_NAME = "fisioclara-5a00460e28";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icons/icon.svg",
-  "./assets/app.b23deeb047.css",
+  "./assets/app.7a975ca60a.css",
   "./assets/app.e67b2f19bb.js",
-  "./assets/admin.31e8612070.css",
+  "./assets/admin.1c81034bc1.css",
   "./assets/admin.f2e776fedf.js"
 ];
 
