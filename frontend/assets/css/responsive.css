@@ -1,6 +1,18 @@
 /* =========================================================
    Responsive application layouts
    ========================================================= */
+.mobile-disclosure {
+  display: contents;
+}
+
+.mobile-disclosure > summary {
+  display: none;
+}
+
+.mobile-disclosure-content {
+  display: contents;
+}
+
 @media (max-width: 767px) {
   .modal-backdrop {
     align-items: flex-end;
@@ -119,7 +131,7 @@
     gap: var(--space-5);
   }
 
-  .agenda-page > .agenda-tabs {
+  .agenda-page > .agenda-navigation-disclosure {
     align-self: center;
     width: min(100%, 720px);
   }
@@ -1082,6 +1094,7 @@
   .money-navigation-row .money-tabs {
     width: 100%;
     max-width: none;
+    flex: 0 0 auto;
   }
 
   .expense-frequency-filter .carousel-track {
@@ -1483,5 +1496,158 @@
   .appointment-create-action {
     padding-right: 12px;
     padding-left: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-disclosure {
+    display: block;
+    min-width: 0;
+  }
+
+  .mobile-disclosure > summary {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 14px;
+    background: var(--surface-container);
+    color: var(--on-surface);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 750;
+    list-style: none;
+  }
+
+  .mobile-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-disclosure > summary::marker {
+    content: "";
+  }
+
+  .mobile-disclosure > summary::after {
+    content: "";
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--primary);
+    border-bottom: 2px solid var(--primary);
+    transform: rotate(45deg);
+    transition: transform 150ms ease;
+  }
+
+  .mobile-disclosure[open] > summary::after {
+    transform: rotate(225deg);
+  }
+
+  .mobile-disclosure > summary:focus-visible {
+    box-shadow: var(--focus-ring);
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .mobile-disclosure-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .mobile-disclosure:not([open]) > .mobile-disclosure-content {
+    display: none;
+  }
+
+  .mobile-action-disclosure > summary {
+    background: var(--surface-container-low);
+  }
+
+  .mobile-action-disclosure > .mobile-disclosure-content {
+    padding: 10px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 14px;
+    background: var(--surface-container-low);
+  }
+
+  .mobile-action-disclosure .mobile-disclosure-content .btn-sm {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .summary-period-actions > .mobile-action-disclosure,
+  .income-management-actions > .mobile-action-disclosure,
+  .expense-management-actions > .mobile-action-disclosure,
+  .money-report-actions > .mobile-action-disclosure,
+  .history-actions > .mobile-action-disclosure,
+  .history-period-actions > .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .history-actions > .mobile-action-disclosure,
+  .history-period-actions > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+  }
+
+  .income-management-actions > .mobile-action-disclosure,
+  .expense-management-actions > .mobile-action-disclosure,
+  .money-report-actions > .mobile-action-disclosure,
+  .expense-schedule-actions > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+  }
+
+  .expense-actions.income-management-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule-card-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule-card-actions > .mobile-action-disclosure,
+  .apartments-tithe .section-head > .mobile-action-disclosure {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .person-card-actions > .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .summary-period-customization .period-customize {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .summary-period-customization .mobile-action-disclosure {
+    width: 100%;
+  }
+
+  .summary-period-customization .period-customize-status {
+    text-align: left;
+  }
+
+  .history-period-actions [data-history-delete] {
+    margin-left: 0;
+  }
+
+  .mobile-action-disclosure .history-period-downloads {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .mobile-navigation-disclosure > .mobile-disclosure-content {
+    padding: 4px;
+  }
+
+  .mobile-options-disclosure > summary {
+    background: var(--surface-container-low);
   }
 }

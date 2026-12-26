@@ -1,8 +1,13 @@
 <div class="money-page">
   <div class="money-navigation-row">
-    <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero">
-      {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-din-tab="{{id}}">{{label}}</button>{{/tabs}}
-    </div>
+    <details class="mobile-disclosure mobile-navigation-disclosure" data-mobile-disclosure open>
+      <summary>Sección: {{#tabs}}{{#active}}{{label}}{{/active}}{{/tabs}}</summary>
+      <div class="mobile-disclosure-content">
+        <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero">
+          {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-din-tab="{{id}}">{{label}}</button>{{/tabs}}
+        </div>
+      </div>
+    </details>
   </div>
   {{#metricsUnavailable}}
   <div class="callout callout-warn" role="status">No se pudieron cargar las cifras del período. Los valores que aparecen como $0 son temporales y no representan resultados reales.</div>
@@ -18,7 +23,12 @@
       </div>
       <div class="expense-actions income-management-actions">
         <button type="button" class="btn-sm btn-primary" id="btnAddManualIncome" {{#periodClosed}}disabled{{/periodClosed}}>+ Registrar ingreso</button>
-        <button type="button" class="btn-sm btn-soft" id="btnManageIncomeSources">Fuentes de ingreso</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Más acciones</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnManageIncomeSources">Fuentes de ingreso</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="income-period-controls period-controls-panel">
@@ -150,8 +160,13 @@
       </div>
       <div class="expense-actions expense-management-actions">
         <button type="button" class="btn-sm btn-primary" id="btnAddOtroGasto" {{^canCreateExpense}}disabled{{/canCreateExpense}}>+ Registrar gasto</button>
-        <button type="button" class="btn-sm btn-soft" id="btnProgramarGasto" {{^canCreateExpense}}disabled{{/canCreateExpense}}>Programar gasto</button>
-        <button type="button" class="btn-sm btn-soft" id="btnGestionarCategorias">Categorías</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Más acciones</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnProgramarGasto" {{^canCreateExpense}}disabled{{/canCreateExpense}}>Programar gasto</button>
+            <button type="button" class="btn-sm btn-soft" id="btnGestionarCategorias">Categorías</button>
+          </div>
+        </details>
       </div>
     </div>
     {{#hasExpenseActionNotice}}<p class="expense-action-notice" role="status">{{expenseActionNotice}}</p>{{/hasExpenseActionNotice}}
@@ -204,7 +219,14 @@
             </div>
             <div class="expense-schedule-actions">
               <button type="button" class="btn-sm btn-soft" data-edit-gasto-programado="{{id}}">Editar</button>
-              {{#canToggle}}<button type="button" class="btn-sm btn-ghost" data-toggle-gasto-programado="{{id}}">{{toggleLabel}}</button>{{/canToggle}}
+              {{#canToggle}}
+              <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+                <summary>Más acciones</summary>
+                <div class="mobile-disclosure-content">
+                  <button type="button" class="btn-sm btn-ghost" data-toggle-gasto-programado="{{id}}">{{toggleLabel}}</button>
+                </div>
+              </details>
+              {{/canToggle}}
             </div>
           </div>
           {{/scheduledExpenses}}
@@ -221,16 +243,21 @@
           <span class="expense-filter-note">Los gastos pagados se cuentan desde la fecha en que los pagaste. Los pendientes, desde la fecha prevista. El filtro muestra un subtotal según cada cuánto se repiten.</span>
         </div>
       </div>
-      <div class="control-group expense-frequency-filter">
-        <span class="control-group-label">Ver gastos según cada cuánto se repiten</span>
-        <div class="carousel-shell" data-carousel>
-          <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver opciones anteriores"></button>
-          <div class="carousel-track" role="group" aria-label="Filtrar gastos según cada cuánto se repiten">
-            {{#frequencyOptions}}<button type="button" aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-otro-gasto-frecuencia="{{label}}">{{label}}</button>{{/frequencyOptions}}
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Frecuencia: {{#frequencyOptions}}{{#active}}{{label}}{{/active}}{{/frequencyOptions}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="control-group expense-frequency-filter">
+            <span class="control-group-label">Ver gastos según cada cuánto se repiten</span>
+            <div class="carousel-shell" data-carousel>
+              <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver opciones anteriores"></button>
+              <div class="carousel-track" role="group" aria-label="Filtrar gastos según cada cuánto se repiten">
+                {{#frequencyOptions}}<button type="button" aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-otro-gasto-frecuencia="{{label}}">{{label}}</button>{{/frequencyOptions}}
+              </div>
+              <button type="button" class="carousel-arrow" data-car-next aria-label="Ver opciones siguientes"></button>
+            </div>
           </div>
-          <button type="button" class="carousel-arrow" data-car-next aria-label="Ver opciones siguientes"></button>
         </div>
-      </div>
+      </details>
       <div class="card expense-movement-list">
         {{#hasMovements}}
           {{#movements}}
@@ -313,7 +340,12 @@
           <div class="rule-card-progress"><span>{{progressLabel}}</span><span>Separado: <strong class="num">{{delivered}}</strong> · Falta: <strong class="num">{{remaining}}</strong></span></div>
           <div class="rule-card-actions">
             <button type="button" class="btn-sm btn-soft" data-record-ap="{{id}}">Registrar aporte</button>
-            <button type="button" class="btn-sm btn-ghost" data-edit-ap="{{id}}">Configurar regla</button>
+            <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+              <summary>Más acciones</summary>
+              <div class="mobile-disclosure-content">
+                <button type="button" class="btn-sm btn-ghost" data-edit-ap="{{id}}">Configurar regla</button>
+              </div>
+            </details>
           </div>
         </div>
         {{/rules}}
@@ -333,7 +365,12 @@
           <span class="section-subtitle">Regla: {{titheConfigurationValue}} · {{titheConfigurationMeta}}</span>
           <span class="section-subtitle">Diezmos confirmados de los períodos consultados</span>
         </div>
-        <button type="button" class="btn-sm btn-soft" data-edit-ap="apa_diezmo">Configurar diezmo</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Opciones del diezmo</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" data-edit-ap="apa_diezmo">Configurar diezmo</button>
+          </div>
+        </details>
       </div>
       {{#hasTitheDeductions}}
       <div class="list-stack">
@@ -367,8 +404,13 @@
         <p>Compara ingresos, gastos y saldo; descarga el detalle financiero o guarda este resumen como PDF.</p>
       </div>
       <div class="expense-actions money-report-actions">
-        <button type="button" class="btn-sm btn-soft" id="btnExportFinanceCsv">Descargar informe CSV</button>
-        <button type="button" class="btn-sm btn-primary" id="btnPrintFinanceReport">Imprimir / Guardar PDF</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Descargar o imprimir</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnExportFinanceCsv">Descargar informe CSV</button>
+            <button type="button" class="btn-sm btn-primary" id="btnPrintFinanceReport">Imprimir / Guardar PDF</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="money-period-controls summary-period-controls period-controls-panel">
@@ -423,24 +465,29 @@
       {{{periodCarousel}}}{{{periodNavigation}}}
     </div>
     <section class="card projection-controls">
-      <div class="projection-control-copy">
-        <strong>Períodos anteriores usados para la estimación</strong>
-        {{#hasClosedPeriods}}<span>Elige de 1 a {{periodCount}} períodos cerrados con las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
-        {{^hasClosedPeriods}}<span>Cierra primero un período que ya haya terminado y use las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
-      </div>
-      {{#hasClosedPeriods}}
-      <label class="projection-range-control" for="moneyProjectionPeriods">
-        <span>Períodos anteriores incluidos <strong id="moneyProjectionPeriodsLabel">{{selectedPeriodCount}}</strong></span>
-        <input id="moneyProjectionPeriods" type="range" min="1" max="{{periodCount}}" value="{{selectedPeriodCount}}" aria-label="Cantidad de períodos anteriores incluidos en la estimación" />
-        <span class="projection-range-ends"><span>1</span><span>{{periodCount}}</span></span>
-      </label>
-      <label class="projection-horizon-control" for="moneyProjectionHorizon">
-        <span>Estimar los próximos</span>
-        <select id="moneyProjectionHorizon" class="input-box">
-          {{#horizons}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/horizons}}
-        </select>
-      </label>
-      {{/hasClosedPeriods}}
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Ajustar estimación</summary>
+        <div class="mobile-disclosure-content">
+          <div class="projection-control-copy">
+            <strong>Períodos anteriores usados para la estimación</strong>
+            {{#hasClosedPeriods}}<span>Elige de 1 a {{periodCount}} períodos cerrados con las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
+            {{^hasClosedPeriods}}<span>Cierra primero un período que ya haya terminado y use las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
+          </div>
+          {{#hasClosedPeriods}}
+          <label class="projection-range-control" for="moneyProjectionPeriods">
+            <span>Períodos anteriores incluidos <strong id="moneyProjectionPeriodsLabel">{{selectedPeriodCount}}</strong></span>
+            <input id="moneyProjectionPeriods" type="range" min="1" max="{{periodCount}}" value="{{selectedPeriodCount}}" aria-label="Cantidad de períodos anteriores incluidos en la estimación" />
+            <span class="projection-range-ends"><span>1</span><span>{{periodCount}}</span></span>
+          </label>
+          <label class="projection-horizon-control" for="moneyProjectionHorizon">
+            <span>Estimar los próximos</span>
+            <select id="moneyProjectionHorizon" class="input-box">
+              {{#horizons}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/horizons}}
+            </select>
+          </label>
+          {{/hasClosedPeriods}}
+        </div>
+      </details>
       <p class="projection-data-note">Tu información no se envía a otros servicios. Los gastos pendientes con fecha aparecen como pagos por hacer. Las citas futuras se muestran por separado.</p>
     </section>
 

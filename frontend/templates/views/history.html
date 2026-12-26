@@ -24,18 +24,23 @@
       <p>Exporta todos los períodos cerrados y sus movimientos.</p>
     </div>
     <div class="history-actions" role="group" aria-label="Acciones para el historial completo">
-      <button type="button" class="btn-sm btn-soft history-export-button" data-history-print="all" aria-label="Guardar historial completo como PDF">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v5h5M4 8v13h3M10 13h5M10 17h5"></path></svg>
-        <span>Guardar PDF</span>
-      </button>
-      <button type="button" class="btn-sm btn-primary history-export-button" data-history-export-xlsx="all" aria-label="Descargar historial completo en Excel">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"></path><path d="m9 8 6 8m0-8-6 8M8 3v18"></path></svg>
-        <span>Descargar Excel</span>
-      </button>
-      <button type="button" class="btn-sm btn-danger-soft history-export-button" data-history-delete-all aria-label="Eliminar todos los períodos del historial">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"></path></svg>
-        <span>Eliminar historial</span>
-      </button>
+      <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+        <summary>Acciones del historial</summary>
+        <div class="mobile-disclosure-content">
+          <button type="button" class="btn-sm btn-soft history-export-button" data-history-print="all" aria-label="Guardar historial completo como PDF">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v5h5M4 8v13h3M10 13h5M10 17h5"></path></svg>
+            <span>Guardar PDF</span>
+          </button>
+          <button type="button" class="btn-sm btn-primary history-export-button" data-history-export-xlsx="all" aria-label="Descargar historial completo en Excel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"></path><path d="m9 8 6 8m0-8-6 8M8 3v18"></path></svg>
+            <span>Descargar Excel</span>
+          </button>
+          <button type="button" class="btn-sm btn-danger-soft history-export-button" data-history-delete-all aria-label="Eliminar todos los períodos del historial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"></path></svg>
+            <span>Eliminar historial</span>
+          </button>
+        </div>
+      </details>
     </div>
     <p class="history-export-hint">Para crear el PDF, selecciona «Guardar como PDF» en el diálogo de impresión.</p>
   </section>
@@ -100,11 +105,16 @@
           {{/hasAvailableAfterSavings}}
           {{^adminReadOnly}}
           <div class="history-period-actions" role="group" aria-label="Acciones para {{label}}">
-            <div class="history-period-downloads">
-              <button type="button" class="btn-sm btn-soft" data-history-print="{{id}}">Guardar PDF</button>
-              <button type="button" class="btn-sm btn-soft" data-history-export-xlsx="{{id}}">Descargar Excel</button>
-            </div>
-            <button type="button" class="btn-sm btn-danger-soft" data-history-delete="{{id}}">Eliminar período</button>
+            <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+              <summary>Acciones del período</summary>
+              <div class="mobile-disclosure-content">
+                <div class="history-period-downloads">
+                  <button type="button" class="btn-sm btn-soft" data-history-print="{{id}}">Guardar PDF</button>
+                  <button type="button" class="btn-sm btn-soft" data-history-export-xlsx="{{id}}">Descargar Excel</button>
+                </div>
+                <button type="button" class="btn-sm btn-danger-soft" data-history-delete="{{id}}">Eliminar período</button>
+              </div>
+            </details>
           </div>
           {{/adminReadOnly}}
         </div>

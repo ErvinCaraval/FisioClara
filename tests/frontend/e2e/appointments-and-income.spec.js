@@ -282,17 +282,23 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
   request: solicitud
 }) => {
   await navegarA(pagina, "dinero");
-  const medirBotonesIngresos = () =>
-    pagina.locator(".income-management-actions .btn-sm").evaluateAll((botones) =>
+  const medirBotonesIngresos = (movil = false) =>
+    pagina.locator(movil
+      ? "#btnAddManualIncome, .income-management-actions > details > summary"
+      : ".income-management-actions .btn-sm").evaluateAll((botones) =>
       botones.map((boton) => {
         const { x, y, width, height } = boton.getBoundingClientRect();
         return { x, y, width, height };
       })
     );
-  const comprobarSimetriaBotones = (dimensiones) => {
+  const comprobarSimetriaBotones = (dimensiones, movil = false) => {
     expect(dimensiones).toHaveLength(2);
     expect(Math.abs(dimensiones[0].width - dimensiones[1].width)).toBeLessThan(1);
-    expect(Math.abs(dimensiones[0].y - dimensiones[1].y)).toBeLessThan(1);
+    if (movil) {
+      expect(Math.abs(dimensiones[0].x - dimensiones[1].x)).toBeLessThan(1);
+    } else {
+      expect(Math.abs(dimensiones[0].y - dimensiones[1].y)).toBeLessThan(1);
+    }
   };
   const viewportEscritorio = pagina.viewportSize() || { width: 1280, height: 720 };
   await pagina.setViewportSize({ width: 852, height: 900 });
@@ -316,7 +322,7 @@ prueba("creates, edits, filters, deactivates, and deletes a manual income", asyn
   await pagina.setViewportSize(viewportEscritorio);
   comprobarSimetriaBotones(await medirBotonesIngresos());
   await pagina.setViewportSize({ width: 390, height: 844 });
-  comprobarSimetriaBotones(await medirBotonesIngresos());
+  comprobarSimetriaBotones(await medirBotonesIngresos(true), true);
   expect(
     await pagina.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   ).toBe(true);

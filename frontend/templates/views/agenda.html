@@ -1,7 +1,12 @@
 <div class="agenda-page">
-  <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
-    {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
-  </div>
+  <details class="mobile-disclosure mobile-navigation-disclosure agenda-navigation-disclosure" data-mobile-disclosure open>
+    <summary>Sección: {{#tabs}}{{#active}}{{label}} ({{count}}){{/active}}{{/tabs}}</summary>
+    <div class="mobile-disclosure-content">
+      <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
+        {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
+      </div>
+    </div>
+  </details>
 
   {{#showServices}}
   <section class="agenda-section agenda-services">
@@ -80,8 +85,13 @@
           </span>
         </button>
         <div class="person-card-actions">
-          <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
-          <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar paciente" aria-label="Eliminar paciente {{name}}">Eliminar</button>
+          <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+            <summary>Acciones del paciente</summary>
+            <div class="mobile-disclosure-content">
+              <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
+              <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar paciente" aria-label="Eliminar paciente {{name}}">Eliminar</button>
+            </div>
+          </details>
         </div>
       </article>
       {{/people}}
@@ -117,26 +127,36 @@
       {{{periodNavigation}}}
     </div>
     <div class="agenda-appointments-toolbar period-controls-panel">
-      <div class="control-group period-options-control">
-        <span class="control-group-label">Ver citas por período</span>
-        <div class="period-options-row responsive-period-options-row">
-          <div class="carousel-shell" data-carousel>
-            <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver vistas anteriores"></button>
-            <div class="carousel-track" role="tablist" aria-label="Período de citas">
-              {{#periodOptions}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-view="{{id}}">{{label}}</button>{{/periodOptions}}
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Período: {{periodLabel}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="control-group period-options-control">
+            <span class="control-group-label">Ver citas por período</span>
+            <div class="period-options-row responsive-period-options-row">
+              <div class="carousel-shell" data-carousel>
+                <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver vistas anteriores"></button>
+                <div class="carousel-track" role="tablist" aria-label="Período de citas">
+                  {{#periodOptions}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-view="{{id}}">{{label}}</button>{{/periodOptions}}
+                </div>
+                <button type="button" class="carousel-arrow" data-car-next aria-label="Ver vistas siguientes"></button>
+              </div>
             </div>
-            <button type="button" class="carousel-arrow" data-car-next aria-label="Ver vistas siguientes"></button>
           </div>
         </div>
-      </div>
+      </details>
     </div>
     {{#hasStatusFilters}}
     <div class="agenda-toolbar-footer">
-      <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
-        {{#statusFilters}}
-        <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
-        {{/statusFilters}}
-      </div>
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Estado: {{#statusFilters}}{{#active}}{{label}}{{/active}}{{/statusFilters}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
+            {{#statusFilters}}
+            <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
+            {{/statusFilters}}
+          </div>
+        </div>
+      </details>
       <div class="agenda-toolbar-summary">
         <span class="agenda-period-summary">{{filteredCountLabel}} · {{periodLabel}} ({{rangeLabel}})</span>
       </div>

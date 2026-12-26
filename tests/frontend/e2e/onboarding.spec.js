@@ -21,6 +21,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
     });
   });
   await pagina.reload();
+  await pagina.setViewportSize({ width: 390, height: 844 });
   await pagina.evaluate(async () => {
     const { iniciarOnboarding } = await import("/src/onboarding/index.js");
     await iniciarOnboarding({

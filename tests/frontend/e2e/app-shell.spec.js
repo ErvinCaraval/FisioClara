@@ -314,6 +314,14 @@ prueba("period customization appears only in Summary global period controls", as
 
   await pagina.locator('.nav-item[data-tab="hoy"]').click();
   await pagina.setViewportSize({ width: 320, height: 640 });
+  const summaryPeriodDisclosure = pagina.locator(
+    ".summary-toolbar > details[data-mobile-disclosure]"
+  );
+  const periodSettingsDisclosure = pagina.locator(
+    ".summary-period-customization details[data-mobile-disclosure]"
+  );
+  await summaryPeriodDisclosure.locator("summary").click();
+  await periodSettingsDisclosure.locator("summary").click();
   const toolbarMobile = await pagina.locator(".summary-toolbar").boundingBox();
   const opcionesMobile = await pagina.locator(".summary-toolbar .period-options-control").boundingBox();
   const personalizarMobile = await personalizar.boundingBox();
@@ -365,6 +373,9 @@ prueba("period customization appears only in Summary global period controls", as
   await pagina.getByRole("button", { name: "Cancelar" }).click();
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
   await pagina.setViewportSize({ width: 320, height: 640 });
+  if (await periodSettingsDisclosure.getAttribute("open") === null) {
+    await periodSettingsDisclosure.locator("summary").click();
+  }
   await pagina.locator("[data-period-customize]").click();
   await verificarAccionesVisibles();
   const dialogoMovil = await pagina.locator("[data-period-config-panel]").boundingBox();
@@ -376,6 +387,12 @@ prueba("period customization appears only in Summary global period controls", as
   await expect(pagina.locator("[data-period-config-panel]")).not.toHaveAttribute("open", "");
 
   await pagina.locator('.nav-item[data-tab="dinero"]').click();
+  const moneyNavigationDisclosure = pagina.locator(
+    ".money-navigation-row > details[data-mobile-disclosure]"
+  );
+  if (await moneyNavigationDisclosure.getAttribute("open") === null) {
+    await moneyNavigationDisclosure.locator("summary").click();
+  }
   await pagina.locator('[data-din-tab="resumen"]').click();
   await expect(pagina.locator(".summary-period-controls")).toBeVisible();
   const distribucionMovil = await pagina.locator(".summary-period-controls").evaluate((panel) => {
@@ -407,6 +424,10 @@ prueba("period customization appears only in Summary global period controls", as
 
 prueba("main navigation, every period, theme persistence, backup modal and mobile layout", async ({ page: pagina }) => {
   const verificarPeriodosEnDosFilas = async () => {
+    const disclosure = pagina.locator(".income-period-controls > details[data-mobile-disclosure]");
+    if (await disclosure.getAttribute("open") === null) {
+      await disclosure.locator("summary").click();
+    }
     const distribucion = await pagina
       .locator(".income-period-controls .carousel-track")
       .evaluate((track) => {
@@ -443,6 +464,17 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   await expect(pagina.locator(".skip-link")).toBeFocused();
   await pagina.keyboard.press("Enter");
   await expect(pagina.locator("#appMain")).toBeFocused();
+  const summaryDisclosure = pagina.locator(".summary-toolbar > details[data-mobile-disclosure]");
+  await expect(summaryDisclosure).toHaveAttribute("open", "");
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await expect(summaryDisclosure).not.toHaveAttribute("open", "");
+  await expect(summaryDisclosure.locator("summary")).toBeVisible();
+  await expect(pagina.locator('[data-hoy-per="1m"]')).toBeHidden();
+  await summaryDisclosure.locator("summary").click();
+  await expect(pagina.locator('[data-hoy-per="1m"]')).toBeVisible();
+  await pagina.setViewportSize({ width: 1280, height: 800 });
+  await expect(summaryDisclosure).toHaveAttribute("open", "");
+  await expect(summaryDisclosure.locator("summary")).toBeHidden();
 
   for (const periodo of periods) {
     const opcion = pagina.locator(`[data-hoy-per="${periodo}"]`);
@@ -466,6 +498,15 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     await expect(pagina.locator(`[data-ag-tab="${pestana}"]`)).toHaveAttribute("aria-selected", "true");
   }
   const verificarEtiquetasAgendaCentradas = async (espacioMinimo) => {
+    const navigationDisclosure = pagina.locator(
+      ".agenda-page > .agenda-navigation-disclosure[data-mobile-disclosure]"
+    );
+    if (
+      await navigationDisclosure.count()
+      && await navigationDisclosure.getAttribute("open") === null
+    ) {
+      await navigationDisclosure.locator("summary").click();
+    }
     const mediciones = await pagina.locator(".agenda-tabs").evaluate((tabs) => {
       const botones = [...tabs.querySelectorAll(".seg-tab")];
       const posiciones = botones.map((tab) => {
@@ -497,6 +538,34 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
   await verificarEtiquetasAgendaCentradas(8);
   await pagina.setViewportSize({ width: 320, height: 844 });
   await verificarEtiquetasAgendaCentradas(8);
+  const agendaNavigation = pagina.locator(
+    ".agenda-page > .agenda-navigation-disclosure[data-mobile-disclosure]"
+  );
+  const agendaNavigationSummary = agendaNavigation.locator("summary");
+  const agendaChevron = await agendaNavigationSummary.evaluate((summary) => {
+    const style = getComputedStyle(summary, "::after");
+    return {
+      content: style.content,
+      borderRightStyle: style.borderRightStyle,
+      borderBottomStyle: style.borderBottomStyle
+    };
+  });
+  expect(agendaChevron.content).toBe('""');
+  expect(agendaChevron.borderRightStyle).toBe("solid");
+  expect(agendaChevron.borderBottomStyle).toBe("solid");
+  await pagina.locator('[data-ag-tab="personas"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Pacientes");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await agendaNavigationSummary.click();
+  await pagina.locator('[data-ag-tab="servicios"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Servicios");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await agendaNavigationSummary.click();
+  await pagina.locator('[data-ag-tab="citas"]').click();
+  await expect(agendaNavigationSummary).toContainText("Sección: Citas");
+  await expect(pagina.locator(".agenda-tabs")).toBeHidden();
+  await pagina.setViewportSize({ width: 1024, height: 768 });
+  await expect(pagina.locator(".agenda-tabs")).toBeVisible();
   for (const [tab, section] of [
     ["personas", ".agenda-people"],
     ["servicios", ".agenda-services"]
@@ -540,6 +609,22 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     }
   }
 
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  const agendaPeriodDisclosure = pagina.locator(
+    ".agenda-appointments-toolbar > details[data-mobile-disclosure]"
+  );
+  await expect(pagina.locator("[data-agenda-view]").first()).toBeHidden();
+  await agendaPeriodDisclosure.locator("summary").click();
+  await expect(pagina.locator("[data-agenda-view]").first()).toBeVisible();
+  const agendaStatusDisclosure = pagina.locator(
+    ".agenda-toolbar-footer > details[data-mobile-disclosure]"
+  );
+  if (await agendaStatusDisclosure.count()) {
+    await expect(pagina.locator("[data-agenda-status-filter]").first()).toBeHidden();
+    await agendaStatusDisclosure.locator("summary").click();
+    await expect(pagina.locator("[data-agenda-status-filter]").first()).toBeVisible();
+  }
+
   await navegarA(pagina, "dinero");
   for (const [pestana, etiqueta] of [
     ["ingresos", "Ingresos"],
@@ -548,13 +633,65 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     ["resumen", "Análisis"]
   ]) {
     const pestanaBoton = pagina.locator(`[data-din-tab="${pestana}"]`);
+    const navigationDisclosure = pagina.locator(".money-navigation-row > details[data-mobile-disclosure]");
+    if (await navigationDisclosure.getAttribute("open") === null) {
+      await navigationDisclosure.locator("summary").click();
+    }
+    if (pestana === "ingresos") {
+      const navigationHeight = await pagina.locator(".money-tabs").evaluate((tabs) => ({
+        height: tabs.getBoundingClientRect().height,
+        tabHeights: [...tabs.querySelectorAll(".seg-tab")].map(
+          (tab) => tab.getBoundingClientRect().height
+        )
+      }));
+      expect(navigationHeight.height).toBeLessThanOrEqual(60);
+      expect(navigationHeight.tabHeights.every((height) => height <= 52)).toBe(true);
+    }
     await pestanaBoton.click();
     await expect(pestanaBoton).toHaveAttribute("aria-selected", "true");
     await expect(pagina.locator("#headerSubtitle")).toContainText(etiqueta);
+    if (pestana === "gastos") {
+      await expect(pagina.locator("#btnAddOtroGasto")).toBeVisible();
+      await expect(pagina.locator("#btnProgramarGasto")).toBeHidden();
+      await pagina.locator(".expense-management-actions summary").click();
+      await expect(pagina.locator("#btnProgramarGasto")).toBeVisible();
+    }
+    if (pestana === "apartados") {
+      const titheActions = pagina.locator(".apartments-tithe .mobile-action-disclosure");
+      await expect(pagina.locator('.apartments-tithe [data-edit-ap="apa_diezmo"]')).toBeHidden();
+      await titheActions.locator("summary").click();
+      await expect(pagina.locator('.apartments-tithe [data-edit-ap="apa_diezmo"]')).toBeVisible();
+      const ruleActions = pagina.locator(".rule-card-actions").first();
+      if (await ruleActions.count()) {
+        await expect(ruleActions.locator("[data-record-ap]")).toBeVisible();
+        await expect(ruleActions.locator("[data-edit-ap]")).toBeHidden();
+        await ruleActions.locator("summary").click();
+        await expect(ruleActions.locator("[data-edit-ap]")).toBeVisible();
+      }
+    }
+    if (pestana === "resumen") {
+      await expect(pagina.locator(".period-close-button")).toBeVisible();
+      await expect(pagina.locator("#btnExportFinanceCsv")).toBeHidden();
+      await pagina.locator(".money-report-actions summary").click();
+      await expect(pagina.locator("#btnExportFinanceCsv")).toBeVisible();
+    }
   }
 
+  const navigationDisclosure = pagina.locator(".money-navigation-row > details[data-mobile-disclosure]");
+  if (await navigationDisclosure.getAttribute("open") === null) {
+    await navigationDisclosure.locator("summary").click();
+  }
   await pagina.locator('[data-din-tab="ingresos"]').click();
+  const incomeActions = pagina.locator(".income-management-actions > details[data-mobile-disclosure]");
+  await expect(pagina.locator("#btnAddManualIncome")).toBeVisible();
+  await expect(pagina.locator("#btnManageIncomeSources")).toBeHidden();
+  await incomeActions.locator("summary").click();
+  await expect(pagina.locator("#btnManageIncomeSources")).toBeVisible();
+  const incomePeriodDisclosure = pagina.locator(".income-period-controls > details[data-mobile-disclosure]");
   for (const periodo of periods) {
+    if (await incomePeriodDisclosure.getAttribute("open") === null) {
+      await incomePeriodDisclosure.locator("summary").click();
+    }
     const opcion = pagina.locator(`[data-period-option="${periodo}"]`);
     await opcion.click();
     await expect(opcion).toHaveClass(/active/);
@@ -679,6 +816,12 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     }
     if (pestana === "dinero") {
       for (const section of ["ingresos", "gastos", "apartados", "resumen"]) {
+        const moneyNavigationDisclosure = pagina.locator(
+          ".money-navigation-row > details[data-mobile-disclosure]"
+        );
+        if (await moneyNavigationDisclosure.getAttribute("open") === null) {
+          await moneyNavigationDisclosure.locator("summary").click();
+        }
         await pagina.locator(`[data-din-tab="${section}"]`).click();
         for (const ancho of adaptableWidths) {
           await pagina.setViewportSize({ width: ancho, height: 900 });
@@ -697,6 +840,12 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
         }
       }
       await pagina.setViewportSize({ width: 320, height: 900 });
+      const narrowMoneyNavigation = pagina.locator(
+        ".money-navigation-row > details[data-mobile-disclosure]"
+      );
+      if (await narrowMoneyNavigation.getAttribute("open") === null) {
+        await narrowMoneyNavigation.locator("summary").click();
+      }
       const pestañasDinero = await pagina.locator(".money-tabs").evaluate((navigation) => {
         const last = navigation.querySelector(".seg-tab:last-child");
         navigation.scrollLeft = navigation.scrollWidth;
