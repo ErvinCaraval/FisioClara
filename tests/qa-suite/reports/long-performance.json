@@ -4,8 +4,8 @@
   "intervalMs": 100,
   "requests": 587,
   "failures": 0,
-  "averageMs": 2.05,
-  "p95Ms": 3.61,
+  "averageMs": 2.11,
+  "p95Ms": 3.66,
   "thresholdP95Ms": 1000,
   "passed": true
 }

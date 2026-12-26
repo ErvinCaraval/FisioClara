@@ -20,6 +20,14 @@ async function abrirDisclosure(page, selector) {
   }
 }
 
+async function esperarModalListo(page) {
+  const modal = page.locator("#modalSheet");
+  await expect(modal).toBeVisible();
+  await modal.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+}
+
 test("crea servicio, paciente y cita, la completa y registra su pago", async ({ page, request }) => {
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"agenda\"]").click();
@@ -208,8 +216,11 @@ test("crea una regla de apartado y registra un aporte real", async ({ page, requ
   const ruleCard = page.locator(".rule-card").filter({ hasText: "Fondo de equipo QA" });
   await expect(ruleCard).toBeVisible();
   await ruleCard.getByRole("button", { name: "Registrar aporte" }).click();
+  await esperarModalListo(page);
   await page.locator("#aporteMonto").fill("50000");
+  await expect(page.locator("#aporteMonto")).toHaveValue("50000");
   await page.locator("#btnGuardarAporte").click();
+  await expect(page.locator("#modalSheet")).toBeHidden();
 
   await expect.poll(async () => {
     const state = await leerEstadoRemoto(request);

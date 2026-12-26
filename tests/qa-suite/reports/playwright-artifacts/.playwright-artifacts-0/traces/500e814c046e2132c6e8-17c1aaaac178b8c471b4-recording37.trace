@@ -1,0 +1,15 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.65.2","options":{},"platform":"linux","wallTime":1798251803881,"monotonicTime":20605.123,"sdkLanguage":"javascript","title":"workflows.spec.js:279 › calculadora de formulas crea un gasto desde monto calculado"}
+{"type":"before","callId":"xncy@1640","startTime":20606.306,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state/reset","method":"POST"}}
+{"type":"log","callId":"xncy@1640","time":20606.695,"message":"→ POST http://127.0.0.1:4183/api/state/reset"}
+{"type":"log","callId":"xncy@1640","time":20606.703,"message":"  user-agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"}
+{"type":"log","callId":"xncy@1640","time":20606.705,"message":"  accept: */*"}
+{"type":"log","callId":"xncy@1640","time":20606.707,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"xncy@1640","time":20617.832,"message":"← 200 OK"}
+{"type":"log","callId":"xncy@1640","time":20617.84,"message":"  vary: Origin"}
+{"type":"log","callId":"xncy@1640","time":20617.842,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"xncy@1640","time":20617.844,"message":"  cache-control: no-store"}
+{"type":"log","callId":"xncy@1640","time":20617.846,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"xncy@1640","time":20617.857,"message":"  date: Sat, 26 Dec 2026 02:23:23 GMT"}
+{"type":"log","callId":"xncy@1640","time":20617.859,"message":"  connection: close"}
+{"type":"log","callId":"xncy@1640","time":20617.86,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"xncy@1640","endTime":20617.931,"result":{"response":{"url":"http://127.0.0.1:4183/api/state/reset","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:23:23 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798251803882,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.5080000000016298,"requestStart":0.5080000000016298,"responseStart":11.023000000001048},"responseEndTiming":11.170000000001892,"fetchUid":"4a4e422a881bdeae14999181720f4094"}}}

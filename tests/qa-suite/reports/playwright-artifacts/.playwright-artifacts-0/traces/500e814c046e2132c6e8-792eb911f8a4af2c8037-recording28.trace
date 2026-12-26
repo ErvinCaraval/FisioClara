@@ -1,0 +1,57 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.65.2","options":{},"platform":"linux","wallTime":1798251800339,"monotonicTime":17063.637,"sdkLanguage":"javascript","title":"workflows.spec.js:203 › crea una regla de apartado y registra un aporte real"}
+{"type":"before","callId":"xncy@1256","startTime":17064.991,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state/reset","method":"POST"}}
+{"type":"log","callId":"xncy@1256","time":17065.493,"message":"→ POST http://127.0.0.1:4183/api/state/reset"}
+{"type":"log","callId":"xncy@1256","time":17065.507,"message":"  user-agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"}
+{"type":"log","callId":"xncy@1256","time":17065.511,"message":"  accept: */*"}
+{"type":"log","callId":"xncy@1256","time":17065.513,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"xncy@1256","time":17078.885,"message":"← 200 OK"}
+{"type":"log","callId":"xncy@1256","time":17078.903,"message":"  vary: Origin"}
+{"type":"log","callId":"xncy@1256","time":17078.906,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"xncy@1256","time":17078.908,"message":"  cache-control: no-store"}
+{"type":"log","callId":"xncy@1256","time":17078.91,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"xncy@1256","time":17078.913,"message":"  date: Sat, 26 Dec 2026 02:23:20 GMT"}
+{"type":"log","callId":"xncy@1256","time":17078.915,"message":"  connection: close"}
+{"type":"log","callId":"xncy@1256","time":17078.917,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"xncy@1256","endTime":17078.995,"result":{"response":{"url":"http://127.0.0.1:4183/api/state/reset","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:23:20 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798251800341,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.635999999998603,"requestStart":0.635999999998603,"responseStart":13.371999999999389},"responseEndTiming":13.53099999999904,"fetchUid":"3470c3e263ba2718c1056aca87121aee"}}}
+{"type":"before","callId":"xncy@1315","startTime":18622.565,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state","method":"GET"}}
+{"type":"log","callId":"xncy@1315","time":18623.004,"message":"→ GET http://127.0.0.1:4183/api/state"}
+{"type":"log","callId":"xncy@1315","time":18623.014,"message":"  user-agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"}
+{"type":"log","callId":"xncy@1315","time":18623.016,"message":"  accept: */*"}
+{"type":"log","callId":"xncy@1315","time":18623.018,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"xncy@1315","time":18628.631,"message":"← 200 OK"}
+{"type":"log","callId":"xncy@1315","time":18628.639,"message":"  vary: Origin"}
+{"type":"log","callId":"xncy@1315","time":18628.642,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"xncy@1315","time":18628.644,"message":"  cache-control: no-store"}
+{"type":"log","callId":"xncy@1315","time":18628.645,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"xncy@1315","time":18628.647,"message":"  date: Sat, 26 Dec 2026 02:23:21 GMT"}
+{"type":"log","callId":"xncy@1315","time":18628.649,"message":"  connection: close"}
+{"type":"log","callId":"xncy@1315","time":18628.65,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"xncy@1315","endTime":18628.739,"result":{"response":{"url":"http://127.0.0.1:4183/api/state","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:23:21 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798251801898,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.5410000000010768,"requestStart":0.5410000000010768,"responseStart":5.398000000001048},"responseEndTiming":5.582000000002154,"fetchUid":"2176a73503f49423705b2cfbff166ea2"}}}
+{"type":"before","callId":"xncy@1320","startTime":18733.112,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state","method":"GET"}}
+{"type":"log","callId":"xncy@1320","time":18733.665,"message":"→ GET http://127.0.0.1:4183/api/state"}
+{"type":"log","callId":"xncy@1320","time":18733.675,"message":"  user-agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"}
+{"type":"log","callId":"xncy@1320","time":18733.677,"message":"  accept: */*"}
+{"type":"log","callId":"xncy@1320","time":18733.678,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"xncy@1320","time":18738.68,"message":"← 200 OK"}
+{"type":"log","callId":"xncy@1320","time":18738.688,"message":"  vary: Origin"}
+{"type":"log","callId":"xncy@1320","time":18738.691,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"xncy@1320","time":18738.693,"message":"  cache-control: no-store"}
+{"type":"log","callId":"xncy@1320","time":18738.695,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"xncy@1320","time":18738.697,"message":"  date: Sat, 26 Dec 2026 02:23:22 GMT"}
+{"type":"log","callId":"xncy@1320","time":18738.699,"message":"  connection: close"}
+{"type":"log","callId":"xncy@1320","time":18738.701,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"xncy@1320","endTime":18738.772,"result":{"response":{"url":"http://127.0.0.1:4183/api/state","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:23:22 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798251802009,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.7190000000009604,"requestStart":0.7190000000009604,"responseStart":5.040000000000873},"responseEndTiming":5.186999999998079,"fetchUid":"ea53eabc80fc2f2e5a4a13ee065c2d9e"}}}
+{"type":"before","callId":"xncy@1325","startTime":18741.045,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state","method":"GET"}}
+{"type":"log","callId":"xncy@1325","time":18741.385,"message":"→ GET http://127.0.0.1:4183/api/state"}
+{"type":"log","callId":"xncy@1325","time":18741.393,"message":"  user-agent: Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"}
+{"type":"log","callId":"xncy@1325","time":18741.395,"message":"  accept: */*"}
+{"type":"log","callId":"xncy@1325","time":18741.397,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"xncy@1325","time":18746.11,"message":"← 200 OK"}
+{"type":"log","callId":"xncy@1325","time":18746.118,"message":"  vary: Origin"}
+{"type":"log","callId":"xncy@1325","time":18746.12,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"xncy@1325","time":18746.122,"message":"  cache-control: no-store"}
+{"type":"log","callId":"xncy@1325","time":18746.124,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"xncy@1325","time":18746.126,"message":"  date: Sat, 26 Dec 2026 02:23:22 GMT"}
+{"type":"log","callId":"xncy@1325","time":18746.128,"message":"  connection: close"}
+{"type":"log","callId":"xncy@1325","time":18746.129,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"xncy@1325","endTime":18746.205,"result":{"response":{"url":"http://127.0.0.1:4183/api/state","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:23:22 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798251802017,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.47299999999813735,"requestStart":0.47299999999813735,"responseStart":4.661999999996624},"responseEndTiming":4.799999999999272,"fetchUid":"a74c6ea0ef3f1836f8a6184d9a3f1034"}}}

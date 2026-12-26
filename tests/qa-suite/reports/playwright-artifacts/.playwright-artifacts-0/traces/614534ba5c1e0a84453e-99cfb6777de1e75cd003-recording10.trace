@@ -1,0 +1,5 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"chromium","playwrightVersion":"1.65.2","options":{"baseURL":"http://127.0.0.1:4183","viewport":{"width":412,"height":839},"deviceScaleFactor":2.625,"isMobile":true,"userAgent":"Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Mobile Safari/537.36"},"platform":"linux","wallTime":1798251789609,"monotonicTime":6333.472,"sdkLanguage":"javascript","testIdAttributeName":"data-testid","title":"visual-regression.spec.js:25 › visual summary baseline"}
+{"type":"before","callId":"xncy@439","startTime":6335.924,"class":"BrowserContext","method":"newPage","params":{}}
+{"type":"event","time":6369.05,"class":"BrowserContext","method":"page","params":{"pageId":"page@ed10fc8986e32e48d3d5ca442524abc5"}}
+{"type":"after","callId":"xncy@439","endTime":6369.102,"result":{"page":"<Page>"}}
+{"type":"screencast-frame","pageId":"page@ed10fc8986e32e48d3d5ca442524abc5","file":"screencast/page@ed10fc8986e32e48d3d5ca442524abc5-1798251789660.jpeg","width":412,"height":839,"timestamp":6384.791,"frameSwapWallTime":1798251789668.02}
