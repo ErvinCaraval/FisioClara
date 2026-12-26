@@ -520,6 +520,34 @@ select.input-box[aria-invalid="true"] {
     padding-left: 13px;
   }
 
+  @media (min-width: 768px) and (max-width: 1100px) {
+    .money-period-controls .carousel-shell {
+      display: block;
+    }
+
+    .money-period-controls .carousel-arrow {
+      display: none;
+    }
+
+    .money-period-controls .carousel-track {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      overflow: visible;
+      padding: 2px 0;
+    }
+
+    .money-period-controls .carousel-track .pill-tab {
+      width: 100%;
+      min-width: 0;
+      padding-right: 3px;
+      padding-left: 3px;
+      font-size: 11px;
+      white-space: normal;
+    }
+  }
+
   .agenda-tabs {
     width: min(100%, 760px);
     gap: 12px;
