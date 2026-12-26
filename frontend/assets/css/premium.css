@@ -464,6 +464,30 @@ select.input-box[aria-invalid="true"] {
     width: min(100%, calc(var(--premium-page-width) + 112px));
   }
 
+  .summary-page {
+    gap: 18px;
+  }
+
+  .hero-card {
+    min-height: 196px;
+    padding-top: 26px;
+    padding-bottom: 26px;
+  }
+
+  .summary-stats {
+    gap: 12px;
+  }
+
+  .summary-stat-card {
+    min-height: 118px;
+  }
+
+  .empty-state,
+  .summary-today-empty,
+  .money-empty-state {
+    min-height: 118px;
+  }
+
   .income-period-controls {
     grid-template-columns: minmax(0, 1fr) !important;
   }

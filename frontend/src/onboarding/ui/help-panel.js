@@ -93,7 +93,7 @@ export function crearHelpPanel({
   const checklistIntro = crearElemento(
     "p",
     "onboarding-checklist-intro",
-    "Las guías te muestran cómo usar cada sección sin guardar cambios. Al terminar una guía aparecerá como «Guía completada»; los pasos que ya realizaste en tu cuenta aparecerán como «Configurado»."
+    "Las guías te muestran cómo usar cada sección sin guardar cambios. En smartphone, algunas acciones aparecen dentro de desplegables; en escritorio se muestran en paneles más amplios. Al terminar una guía aparecerá como «Guía completada»; los pasos que ya realizaste en tu cuenta aparecerán como «Configurado»."
   );
   const progressLabel = crearElemento("p", "onboarding-progress-label");
   const progressTrack = crearElemento("div", "onboarding-progress-track");
@@ -147,6 +147,14 @@ export function crearHelpPanel({
       crearFaq(
         "¿En qué orden conviene empezar?",
         "Primero define el período; después crea servicios, agrega pacientes y agenda citas; registra ingresos y gastos; configura el diezmo y los apartados; al final analiza, cierra y consulta el período en Historial."
+      ),
+      crearFaq(
+        "¿La aplicación se usa igual en celular y computador?",
+        "Las funciones son las mismas. En celular se compactan acciones y filtros dentro de menús desplegables para evitar desplazamientos horizontales; en computador se muestran más controles visibles y periodos completos en barras horizontales."
+      ),
+      crearFaq(
+        "¿Por qué veo flechas o menúes compactos?",
+        "En listas que no caben a lo ancho, puedes usar las flechas o abrir el desplegable correspondiente. Las barras principales de períodos buscan mostrar todas las opciones cuando el ancho disponible lo permite."
       ),
       crearFaq(
         "¿Cómo cambio las fechas de un período?",
