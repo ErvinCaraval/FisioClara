@@ -10,7 +10,7 @@ test.beforeEach(async ({ request }) => {
 test("carga el resumen y muestra navegación principal", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#applicationRoot")).not.toHaveClass(/hidden/);
-  await expect(page.locator("#appMain")).toContainText("Ganancia neta");
+  await expect(page.locator("#appMain")).toContainText("Ganancia del período");
   await expect(page.locator(".nav-item[data-tab=\"agenda\"]")).toBeVisible();
   await expect(page.locator(".nav-item[data-tab=\"dinero\"]")).toBeVisible();
   await expect(page.locator(".nav-item[data-tab=\"historial\"]")).toBeVisible();

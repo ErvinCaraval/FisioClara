@@ -533,6 +533,14 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     }
   };
   await pagina.setViewportSize({ width: 1024, height: 768 });
+  const desktopAgendaTabs = await pagina.locator(".agenda-tabs").evaluate((tabs) => ({
+    gap: getComputedStyle(tabs).gap,
+    borderRadius: getComputedStyle(tabs).borderRadius,
+    activeTabRadius: getComputedStyle(tabs.querySelector(".seg-tab.active")).borderRadius
+  }));
+  expect(desktopAgendaTabs.gap).toBe("12px");
+  expect(desktopAgendaTabs.borderRadius).toBe("28px");
+  expect(desktopAgendaTabs.activeTabRadius).toBe("16px");
   await verificarEtiquetasAgendaCentradas(12);
   await pagina.setViewportSize({ width: 390, height: 844 });
   await verificarEtiquetasAgendaCentradas(8);
@@ -625,7 +633,60 @@ prueba("main navigation, every period, theme persistence, backup modal and mobil
     await expect(pagina.locator("[data-agenda-status-filter]").first()).toBeVisible();
   }
 
+  await pagina.setViewportSize({ width: 1024, height: 844 });
   await navegarA(pagina, "dinero");
+  const moneyNavigationSurface = await pagina
+    .locator(".money-navigation-row")
+    .evaluate((row) => ({
+      outer: getComputedStyle(row).backgroundColor,
+      inner: getComputedStyle(row.querySelector(".money-tabs")).backgroundColor
+    }));
+  expect(moneyNavigationSurface.outer).toBe("rgba(0, 0, 0, 0)");
+  expect(moneyNavigationSurface.inner).not.toBe(moneyNavigationSurface.outer);
+  await pagina.setViewportSize({ width: 840, height: 844 });
+  for (const pestana of ["gastos", "apartados", "resumen", "proyecciones"]) {
+    await pagina.locator(`[data-din-tab="${pestana}"]`).click();
+    const visiblePeriodOptions = await pagina
+      .locator(".money-period-controls .carousel-track")
+      .evaluate((track) => {
+        const bounds = track.getBoundingClientRect();
+        return [...track.querySelectorAll(".pill-tab")].filter((option) => {
+          const optionBounds = option.getBoundingClientRect();
+          return optionBounds.left >= bounds.left && optionBounds.right <= bounds.right;
+        }).length;
+      });
+    expect(visiblePeriodOptions).toBe(7);
+  }
+  const moneyTabAlignment = await pagina.locator(".money-navigation-row").evaluate((row) => {
+    const tabs = row.querySelector(".money-tabs").getBoundingClientRect();
+    const section = row.closest(".money-page").querySelector(".money-section").getBoundingClientRect();
+    return {
+      tabsLeft: tabs.left,
+      tabsWidth: tabs.width,
+      sectionLeft: section.left,
+      sectionWidth: section.width
+    };
+  });
+  expect(Math.abs(moneyTabAlignment.tabsLeft - moneyTabAlignment.sectionLeft)).toBeLessThan(2);
+  expect(Math.abs(moneyTabAlignment.tabsWidth - moneyTabAlignment.sectionWidth)).toBeLessThan(2);
+  await pagina.locator('[data-din-tab="gastos"]').click();
+  const expenseActionLayout = await pagina
+    .locator(".money-view-heading > .expense-management-actions")
+    .evaluate((actions) => ({
+      display: getComputedStyle(actions).display,
+      buttonRects: [...actions.querySelectorAll(".btn-sm")].map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { top: rect.top, width: rect.width };
+      })
+    }));
+  expect(expenseActionLayout.display).toBe("flex");
+  expect(expenseActionLayout.buttonRects).toHaveLength(3);
+  expect(expenseActionLayout.buttonRects.every((button) => button.width < 180)).toBe(true);
+  expect(Math.max(...expenseActionLayout.buttonRects.map((button) => button.top))
+    - Math.min(...expenseActionLayout.buttonRects.map((button) => button.top))).toBeLessThan(2);
+  await pagina.setViewportSize({ width: 1024, height: 844 });
+  await pagina.locator('[data-din-tab="ingresos"]').click();
+  await pagina.setViewportSize({ width: 390, height: 844 });
   for (const [pestana, etiqueta] of [
     ["ingresos", "Ingresos"],
     ["gastos", "Gastos"],

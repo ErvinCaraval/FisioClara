@@ -1,0 +1,11 @@
+<template id="modal-confirm">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div id="modalConfirmMessage" class="callout callout-warn">{{message}}</div>
+  <div class="modal-action-row">
+    <button type="button" class="btn-sm btn-ghost flex-1" id="btnConfirmCancel">{{cancelLabel}}</button>
+    <button type="button" class="btn-sm {{confirmButtonClass}} flex-1" id="btnConfirmAccept">{{confirmLabel}}</button>
+  </div>
+</template>

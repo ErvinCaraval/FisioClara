@@ -1,0 +1,43 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.65.2","options":{},"platform":"linux","wallTime":1798250953916,"monotonicTime":6922.358,"sdkLanguage":"javascript","title":"workflows.spec.js:75 › crea una fuente y registra ingreso manual asociado desde Dinero"}
+{"type":"before","callId":"etgd@799","startTime":6923.639,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state/reset","method":"POST"}}
+{"type":"log","callId":"etgd@799","time":6924.236,"message":"→ POST http://127.0.0.1:4183/api/state/reset"}
+{"type":"log","callId":"etgd@799","time":6924.246,"message":"  user-agent: Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"}
+{"type":"log","callId":"etgd@799","time":6924.249,"message":"  accept: */*"}
+{"type":"log","callId":"etgd@799","time":6924.251,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"etgd@799","time":6948.44,"message":"← 200 OK"}
+{"type":"log","callId":"etgd@799","time":6948.453,"message":"  vary: Origin"}
+{"type":"log","callId":"etgd@799","time":6948.456,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"etgd@799","time":6948.458,"message":"  cache-control: no-store"}
+{"type":"log","callId":"etgd@799","time":6948.461,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"etgd@799","time":6948.463,"message":"  date: Sat, 26 Dec 2026 02:09:13 GMT"}
+{"type":"log","callId":"etgd@799","time":6948.466,"message":"  connection: close"}
+{"type":"log","callId":"etgd@799","time":6948.468,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"etgd@799","endTime":6948.566,"result":{"response":{"url":"http://127.0.0.1:4183/api/state/reset","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:09:13 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798250953918,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.6660000000001673,"requestStart":0.6660000000001673,"responseStart":24.02099999999973},"responseEndTiming":24.26299999999992,"fetchUid":"cd52ba3c816dcb79145e120b13af865e"}}}
+{"type":"before","callId":"etgd@870","startTime":9297.482,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state","method":"GET"}}
+{"type":"log","callId":"etgd@870","time":9298.095,"message":"→ GET http://127.0.0.1:4183/api/state"}
+{"type":"log","callId":"etgd@870","time":9298.105,"message":"  user-agent: Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"}
+{"type":"log","callId":"etgd@870","time":9298.108,"message":"  accept: */*"}
+{"type":"log","callId":"etgd@870","time":9298.11,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"etgd@870","time":9302.965,"message":"← 200 OK"}
+{"type":"log","callId":"etgd@870","time":9302.972,"message":"  vary: Origin"}
+{"type":"log","callId":"etgd@870","time":9302.974,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"etgd@870","time":9302.976,"message":"  cache-control: no-store"}
+{"type":"log","callId":"etgd@870","time":9302.977,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"etgd@870","time":9302.979,"message":"  date: Sat, 26 Dec 2026 02:09:16 GMT"}
+{"type":"log","callId":"etgd@870","time":9302.981,"message":"  connection: close"}
+{"type":"log","callId":"etgd@870","time":9302.983,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"etgd@870","endTime":9303.146,"result":{"response":{"url":"http://127.0.0.1:4183/api/state","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:09:16 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798250956292,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.8070000000006985,"requestStart":0.8070000000006985,"responseStart":4.939000000000306},"responseEndTiming":5.104000000001179,"fetchUid":"24a6b9c02d16745de301b30a3d8ed4c7"}}}
+{"type":"before","callId":"etgd@875","startTime":9305.797,"class":"APIRequestContext","method":"fetch","params":{"url":"/api/state","method":"GET"}}
+{"type":"log","callId":"etgd@875","time":9306.225,"message":"→ GET http://127.0.0.1:4183/api/state"}
+{"type":"log","callId":"etgd@875","time":9306.235,"message":"  user-agent: Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"}
+{"type":"log","callId":"etgd@875","time":9306.237,"message":"  accept: */*"}
+{"type":"log","callId":"etgd@875","time":9306.239,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"etgd@875","time":9314.042,"message":"← 200 OK"}
+{"type":"log","callId":"etgd@875","time":9314.052,"message":"  vary: Origin"}
+{"type":"log","callId":"etgd@875","time":9314.056,"message":"  content-type: application/json; charset=utf-8"}
+{"type":"log","callId":"etgd@875","time":9314.058,"message":"  cache-control: no-store"}
+{"type":"log","callId":"etgd@875","time":9314.061,"message":"  x-content-type-options: nosniff"}
+{"type":"log","callId":"etgd@875","time":9314.063,"message":"  date: Sat, 26 Dec 2026 02:09:16 GMT"}
+{"type":"log","callId":"etgd@875","time":9314.065,"message":"  connection: close"}
+{"type":"log","callId":"etgd@875","time":9314.067,"message":"  transfer-encoding: chunked"}
+{"type":"after","callId":"etgd@875","endTime":9314.167,"result":{"response":{"url":"http://127.0.0.1:4183/api/state","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json; charset=utf-8"},{"name":"cache-control","value":"no-store"},{"name":"x-content-type-options","value":"nosniff"},{"name":"date","value":"Sat, 26 Dec 2026 02:09:16 GMT"},{"name":"connection","value":"close"},{"name":"Transfer-Encoding","value":"chunked"}],"serverAddr":{"ipAddress":"127.0.0.1","port":4183},"timing":{"startTime":1798250956300,"domainLookupStart":-1,"domainLookupEnd":-1,"connectStart":0,"secureConnectionStart":-1,"connectEnd":0.5990000000001601,"requestStart":0.5990000000001601,"responseStart":7.665000000000873},"responseEndTiming":7.868000000000393,"fetchUid":"e736dbfd4bd60d54269bd6f6a6b28f53"}}}

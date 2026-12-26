@@ -24,7 +24,7 @@ test.beforeEach(async ({ page, request, browserName }, testInfo) => {
 
 test("visual summary baseline", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#appMain")).toContainText("Ganancia neta");
+  await expect(page.locator("#appMain")).toContainText("Ganancia del período");
   await expect(page).toHaveScreenshot("summary.png", {
     fullPage: true,
     maxDiffPixelRatio: 0.03

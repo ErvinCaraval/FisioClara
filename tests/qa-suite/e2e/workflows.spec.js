@@ -13,10 +13,18 @@ async function leerEstadoRemoto(request) {
   return (await response.json()).state;
 }
 
+async function abrirDisclosure(page, selector) {
+  const disclosure = page.locator(selector);
+  if (!(await disclosure.evaluate((element) => element.open))) {
+    await disclosure.locator("summary").click();
+  }
+}
+
 test("crea servicio, paciente y cita, la completa y registra su pago", async ({ page, request }) => {
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"agenda\"]").click();
 
+  await abrirDisclosure(page, ".agenda-navigation-disclosure");
   await page.locator("[data-ag-tab=\"servicios\"]").click();
   await page.locator("#btnAddServicio").click();
   await page.locator("#srvNom").fill("Evaluación funcional QA");
@@ -27,6 +35,7 @@ test("crea servicio, paciente y cita, la completa y registra su pago", async ({ 
   await page.locator("#btnSaveSrv").click();
   await expect(page.locator(".service-card").filter({ hasText: "Evaluación funcional QA" })).toBeVisible();
 
+  await abrirDisclosure(page, ".agenda-navigation-disclosure");
   await page.locator("[data-ag-tab=\"personas\"]").click();
   await page.locator("#btnNewPersona").click();
   await page.locator("#npNom").fill("Paciente de flujo QA");
@@ -38,6 +47,7 @@ test("crea servicio, paciente y cita, la completa y registra su pago", async ({ 
   await page.locator("#btnSavePac").click();
   await expect(page.locator(".person-card")).toContainText("Paciente de flujo QA");
 
+  await abrirDisclosure(page, ".agenda-navigation-disclosure");
   await page.locator("[data-ag-tab=\"citas\"]").click();
   await page.locator("#btnNewCitaAgenda").click();
   await expect(page.locator("#citPac")).toBeVisible();
@@ -66,6 +76,7 @@ test("crea una fuente y registra ingreso manual asociado desde Dinero", async ({
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"dinero\"]").click();
 
+  await abrirDisclosure(page, ".income-management-actions details");
   await page.locator("#btnManageIncomeSources").click();
   await page.locator("#btnAddIncomeSource").click();
   await page.locator("#incomeSourceName").fill("Servicios profesionales QA");
@@ -115,8 +126,10 @@ test("crea una fuente y registra ingreso manual asociado desde Dinero", async ({
 test("crea categoría, programa un gasto recurrente y registra uno pendiente", async ({ page, request }) => {
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"dinero\"]").click();
+  await abrirDisclosure(page, ".money-navigation-row details");
   await page.locator("[data-din-tab=\"gastos\"]").click();
 
+  await abrirDisclosure(page, ".expense-management-actions details");
   await page.locator("#btnGestionarCategorias").click();
   await page.locator("#btnNuevaCategoriaGasto").click();
   await page.locator("#nombreCategoriaGasto").fill("Transporte QA");
@@ -125,6 +138,7 @@ test("crea categoría, programa un gasto recurrente y registra uno pendiente", a
   await page.locator("#btnGuardarCategoriaGasto").click();
   await page.locator("[data-close-modal]").click();
 
+  await abrirDisclosure(page, ".expense-management-actions details");
   await page.locator("#btnProgramarGasto").click();
   await page.locator("#gastoProgramadoNombre").fill("Transporte recurrente QA");
   await page.locator("#gastoProgramadoFrecuencia").selectOption("Mensual");
@@ -181,6 +195,7 @@ test("tema oscuro persiste en la sesión y actualiza el color del navegador", as
 test("crea una regla de apartado y registra un aporte real", async ({ page, request }) => {
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"dinero\"]").click();
+  await abrirDisclosure(page, ".money-navigation-row details");
   await page.locator("[data-din-tab=\"apartados\"]").click();
 
   await page.locator("#btnNewApartado").click();
@@ -253,8 +268,10 @@ test("PWA expone manifest y Service Worker precache local", async ({ page, reque
 test("calculadora de formulas crea un gasto desde monto calculado", async ({ page, request }) => {
   await page.goto("/");
   await page.locator(".nav-item[data-tab=\"dinero\"]").click();
+  await abrirDisclosure(page, ".money-navigation-row details");
   await page.locator("[data-din-tab=\"gastos\"]").click();
 
+  await abrirDisclosure(page, ".expense-management-actions details");
   await page.locator("#btnGestionarCategorias").click();
   await page.locator("#btnNuevaCategoriaGasto").click();
   await page.locator("#nombreCategoriaGasto").fill("Formula QA");

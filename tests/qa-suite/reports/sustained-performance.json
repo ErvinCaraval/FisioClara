@@ -4,8 +4,8 @@
   "batches": 10,
   "batchSize": 25,
   "failures": 0,
-  "averageMs": 19.51,
-  "p95Ms": 43.58,
+  "averageMs": 16.26,
+  "p95Ms": 35.38,
   "thresholdP95Ms": 750,
   "passed": true
 }

@@ -1,0 +1,221 @@
+<template id="modal-income">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  {{{periodAssignment}}}
+  {{#appointmentContext}}
+  <div class="income-appointment-context">
+    <span><strong>{{patientName}}</strong> · {{date}} {{start}}</span>
+    <button type="button" class="link-btn link-btn-compact" id="btnVerCitaOrigen">Ver cita →</button>
+  </div>
+  {{/appointmentContext}}
+  {{#isRefund}}
+  <div class="callout callout-warn">Este movimiento es una devolución ({{refundAmountFormatted}}).</div>
+  {{/isRefund}}
+  {{#periodClosed}}
+  <div class="callout callout-warn">Este movimiento pertenece a un período cerrado. No se puede editar ni eliminar.</div>
+  {{/periodClosed}}
+  <div class="form-grid-2">
+    <div class="field-group">
+      <label class="field-label" for="cobFecha">Fecha de cobro</label>
+      <input type="date" id="cobFecha" class="input-box" value="{{defaultDate}}" min="{{periodStart}}" max="{{periodEnd}}" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="cobMonto">{{amountLabel}}</label>
+      <input type="number" id="cobMonto" class="input-box num" value="{{defaultAmount}}" min="1000" step="1000" />
+    </div>
+  </div>
+  <div class="field-group">
+    <span class="field-label">Medio de pago</span>
+    <div class="chip-select" role="group" aria-label="Medio de pago">
+      {{#methods}}
+      <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
+      {{/methods}}
+    </div>
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="cobPagador">Quién pagó</label>
+    <input type="text" id="cobPagador" class="input-box" value="{{defaultPayer}}" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="cobNota">Nota (opcional)</label>
+    <input type="text" id="cobNota" class="input-box" value="{{defaultNote}}" placeholder="Ej. Paquete o sesión" />
+  </div>
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarCobro" {{#periodClosed}}disabled{{/periodClosed}}>{{submitLabel}}</button>
+  {{#isEdit}}
+  <div class="modal-action-row modal-action-spaced">
+    {{#canRefund}}
+    <button type="button" class="btn-sm btn-ghost flex-1" id="btnDevCobro">Registrar devolución</button>
+    {{/canRefund}}
+    {{#canDelete}}
+    <button type="button" class="btn-sm btn-danger-soft flex-1" id="btnDelCobro">{{deleteLabel}}</button>
+    {{/canDelete}}
+    {{^canDelete}}
+    <button type="button" class="btn-sm btn-danger-soft flex-1" id="btnDelCobro" disabled aria-describedby="income-delete-help">{{deleteLabel}}</button>
+    {{/canDelete}}
+  </div>
+  {{^canDelete}}
+  <p class="field-help" id="income-delete-help">{{deleteDisabledReason}}</p>
+  {{/canDelete}}
+  {{/isEdit}}
+</template>
+
+<template id="modal-refund">
+  <div class="modal-head">
+    <h3>Devolución</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="callout callout-warn">
+    Se registra un movimiento negativo vinculado a <strong>{{payer}}</strong>. Disponible para devolver: <strong>{{maxRefundFormatted}}</strong>.
+  </div>
+  {{{periodAssignment}}}
+  <div class="field-group">
+    <label class="field-label" for="devFecha">Fecha real de devolución</label>
+    <input type="date" id="devFecha" class="input-box" value="{{defaultDate}}" min="{{periodStart}}" max="{{periodEnd}}" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="devMonto">Valor a devolver (COP)</label>
+    <input type="number" id="devMonto" class="input-box num" value="{{maxRefund}}" max="{{maxRefund}}" min="1" step="1" />
+  </div>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnGuardarDev">Confirmar devolución</button>
+</template>
+
+<template id="modal-manual-income">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  {{{periodAssignment}}}
+  {{#periodClosed}}
+  <div class="callout callout-warn">Este período está cerrado. No se puede modificar ni registrar el ingreso.</div>
+  {{/periodClosed}}
+  <div class="income-source-select-row">
+    <div class="field-group">
+      <label class="field-label" for="manualIncomeSource">Fuente de ingreso</label>
+      <select class="input-box" id="manualIncomeSource">
+        <option value="">Selecciona una fuente</option>
+        {{#sources}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}{{#inactive}} · Inactiva{{/inactive}}</option>{{/sources}}
+      </select>
+    </div>
+    <button type="button" class="btn-sm btn-soft" id="btnManageIncomeSources">+ Fuente</button>
+  </div>
+  {{^hasSources}}
+  <p class="field-help">Crea una fuente para clasificar el ingreso.</p>
+  {{/hasSources}}
+  <div class="field-group">
+    <label class="field-label" for="manualIncomeConcept">Concepto</label>
+    <input type="text" class="input-box" id="manualIncomeConcept" value="{{concept}}" maxlength="160" placeholder="Ej. Trabajo independiente" />
+  </div>
+  <div class="form-grid-2">
+    <div class="field-group">
+      <label class="field-label" for="manualIncomeDate">Fecha recibida</label>
+      <input type="date" class="input-box" id="manualIncomeDate" value="{{date}}" min="{{periodStart}}" max="{{periodEnd}}" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="manualIncomeAmount">Valor recibido (COP)</label>
+      <input type="number" class="input-box num" id="manualIncomeAmount" value="{{amount}}" min="1" step="1" />
+    </div>
+  </div>
+  <div class="field-group">
+    <span class="field-label">Medio de pago</span>
+    <div class="chip-select" role="group" aria-label="Medio de pago">
+      {{#methods}}<button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-manual-income-method="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>{{/methods}}
+    </div>
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="manualIncomePayer">Referencia (opcional)</label>
+    <input type="text" class="input-box" id="manualIncomePayer" value="{{payer}}" maxlength="120" placeholder="Persona o detalle de origen" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="manualIncomeNote">Observaciones (opcional)</label>
+    <input type="text" class="input-box" id="manualIncomeNote" value="{{note}}" maxlength="500" />
+  </div>
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnSaveManualIncome" {{#periodClosed}}disabled{{/periodClosed}}>{{submitLabel}}</button>
+  {{#isEdit}}
+  <div class="modal-action-row modal-action-spaced">
+    {{#canRefund}}<button type="button" class="btn-sm btn-ghost flex-1" id="btnRefundManualIncome">Registrar devolución</button>{{/canRefund}}
+    {{#canDelete}}<button type="button" class="btn-sm btn-danger-soft flex-1" id="btnDeleteManualIncome">Eliminar ingreso</button>{{/canDelete}}
+    {{^canDelete}}<button type="button" class="btn-sm btn-danger-soft flex-1" disabled>Eliminar ingreso</button>{{/canDelete}}
+  </div>
+  {{^canDelete}}<p class="field-help">{{deleteDisabledReason}}</p>{{/canDelete}}
+  {{/isEdit}}
+</template>
+
+<template id="modal-income-sources">
+  <div class="modal-head">
+    <h3>{{#editor}}{{editorTitle}}{{/editor}}{{^editor}}Fuentes de ingresos{{/editor}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="expense-schedule-period">Fuentes: <strong>{{sourceSummary}}</strong></div>
+
+  {{#editor}}
+  <div class="modal-stack income-source-editor" role="region" aria-label="{{editorTitle}}">
+    <section class="expense-schedule-section" aria-labelledby="incomeSourceDetailsTitle">
+      <div class="expense-schedule-section-heading income-source-editor-heading">
+        <h4 id="incomeSourceDetailsTitle">Datos de la fuente</h4>
+        <button type="button" class="btn-sm btn-ghost income-source-back" id="btnCancelIncomeSource">Volver a fuentes</button>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="incomeSourceName">Nombre</label>
+        <input type="text" class="input-box" id="incomeSourceName" value="{{name}}" maxlength="80" placeholder="Ej. Trabajo independiente" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="incomeSourceDescription">Descripción <span class="field-help">(opcional)</span></label>
+        <input type="text" class="input-box" id="incomeSourceDescription" value="{{description}}" maxlength="500" placeholder="Detalle para reconocer esta fuente" />
+      </div>
+    </section>
+    <section class="expense-schedule-section" aria-labelledby="incomeSourceVisualTitle">
+      <div class="expense-schedule-section-heading">
+        <h4 id="incomeSourceVisualTitle">Identificación visual</h4>
+      </div>
+      <div class="field-group income-source-color-field">
+        <label class="field-label" for="incomeSourceColor">Color identificador</label>
+        <div class="income-source-color-control">
+          <span class="income-source-color-preview" id="incomeSourceColorPreview" style="--income-source-color: {{color}}" aria-hidden="true"></span>
+          <div class="income-source-color-value">
+            <span>Color seleccionado</span>
+            <strong id="incomeSourceColorValue">{{color}}</strong>
+          </div>
+          <label class="income-source-color-action">
+            <span aria-hidden="true">Cambiar color</span>
+            <input type="color" class="income-source-color-input" id="incomeSourceColor" value="{{color}}" aria-label="Color identificador" />
+          </label>
+        </div>
+      </div>
+    </section>
+    <button type="button" class="btn-sm btn-primary btn-full" id="btnSaveIncomeSource">Guardar fuente</button>
+  </div>
+  {{/editor}}
+
+  {{^editor}}
+  <section class="expense-schedule-section" aria-labelledby="incomeSourceListTitle">
+    <div class="expense-schedule-section-heading">
+      <h4 id="incomeSourceListTitle">Tus fuentes</h4>
+    </div>
+    {{#hasSources}}
+    <div class="income-source-list">
+      {{#sources}}
+      <article class="income-source-card">
+        <span class="income-source-color" style="--income-source-color: {{color}}" aria-hidden="true"></span>
+        <div class="income-source-details">
+          <div class="income-source-name-row">
+            <strong>{{name}}</strong>
+            {{#inactive}}<span class="badge badge-indigo">Inactiva</span>{{/inactive}}
+            {{^inactive}}<span class="badge badge-green">Activa</span>{{/inactive}}
+          </div>
+          {{#description}}<span>{{description}}</span>{{/description}}
+        </div>
+        <div class="income-source-actions">
+          <button type="button" class="btn-sm btn-soft" data-edit-income-source="{{id}}">Editar</button>
+          <button type="button" class="btn-sm btn-ghost" data-toggle-income-source="{{id}}">{{toggleLabel}}</button>
+        </div>
+      </article>
+      {{/sources}}
+    </div>
+    {{/hasSources}}
+    {{^hasSources}}<p class="field-help income-source-empty">Aún no has creado fuentes.</p>{{/hasSources}}
+  </section>
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnAddIncomeSource">+ Nueva fuente</button>
+  {{/editor}}
+</template>

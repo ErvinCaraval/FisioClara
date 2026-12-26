@@ -2,10 +2,10 @@
   "type": "local-long-load",
   "durationMs": 60000,
   "intervalMs": 100,
-  "requests": 584,
+  "requests": 587,
   "failures": 0,
-  "averageMs": 2.51,
-  "p95Ms": 3.91,
+  "averageMs": 2.05,
+  "p95Ms": 3.61,
   "thresholdP95Ms": 1000,
   "passed": true
 }

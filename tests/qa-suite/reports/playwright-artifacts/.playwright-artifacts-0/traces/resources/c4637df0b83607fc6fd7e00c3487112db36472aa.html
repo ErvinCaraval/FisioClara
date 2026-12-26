@@ -1,0 +1,663 @@
+<div class="money-page">
+  <div class="money-navigation-row">
+    <details class="mobile-disclosure mobile-navigation-disclosure" data-mobile-disclosure open>
+      <summary>Sección: {{#tabs}}{{#active}}{{label}}{{/active}}{{/tabs}}</summary>
+      <div class="mobile-disclosure-content">
+        <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero">
+          {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-din-tab="{{id}}">{{label}}</button>{{/tabs}}
+        </div>
+      </div>
+    </details>
+  </div>
+  {{#metricsUnavailable}}
+  <div class="callout callout-warn" role="status">No se pudieron cargar las cifras del período. Los valores que aparecen como $0 son temporales y no representan resultados reales.</div>
+  {{/metricsUnavailable}}
+
+  {{#showIncome}}
+  <section class="money-section money-income">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">DINERO RECIBIDO</span>
+        <h3>Ingresos</h3>
+        <p>Consulta los ingresos recibidos, sin importar su origen.</p>
+      </div>
+      <div class="expense-actions income-management-actions">
+        <button type="button" class="btn-sm btn-primary" id="btnAddManualIncome" {{#periodClosed}}disabled{{/periodClosed}}>+ Registrar ingreso</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Más acciones</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnManageIncomeSources">Fuentes de ingreso</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="income-period-controls period-controls-panel">
+      {{{periodCarousel}}}{{{periodNavigation}}}
+    </div>
+    <div class="income-overview">
+      <div class="income-total-card">
+        <span class="income-total-icon" aria-hidden="true">$</span>
+        <div class="income-total-copy">
+          <span class="income-total-label">Ingresos recibidos</span>
+          <strong class="income-total-value num">{{incomeTotal}}</strong>
+        </div>
+      </div>
+      <div class="income-filter-row">
+        <div class="income-filter-title">
+          <span class="income-filter-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5h16l-6.5 7.3v5.2l-3 1.5v-6.7L4 5z"></path>
+            </svg>
+          </span>
+          <label class="field-label" for="incomeOriginFilter">Filtrar ingresos</label>
+        </div>
+        <div class="income-filter-control">
+          <select class="input-box income-filter-select" id="incomeOriginFilter">
+            {{#incomeFilterOptions}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/incomeFilterOptions}}
+          </select>
+        </div>
+      </div>
+      {{#hasIncomeOrigins}}
+      <section class="income-methods-card card" aria-label="Ingresos por origen">
+        <div class="section-head"><h3>Por origen</h3><span class="section-subtitle">Ingresos del período seleccionado</span></div>
+        <div class="income-methods-grid income-origins-grid">
+          {{#incomeOrigins}}<div class="income-method-tile has-money"><span class="income-method-name">{{label}}</span><strong class="income-method-val num">{{totalFormatted}}</strong></div>{{/incomeOrigins}}
+        </div>
+      </section>
+      {{/hasIncomeOrigins}}
+      {{#hasIncomeSources}}
+      <section class="income-methods-card card" aria-label="Ingresos por fuente">
+        <div class="section-head"><h3>Por fuente</h3><span class="section-subtitle">Incluye devoluciones registradas</span></div>
+        <div class="income-source-breakdown">
+          {{#incomeSourceBreakdown}}
+          <div class="income-source-breakdown-row">
+            <span class="income-source-color" style="--income-source-color: {{color}}" aria-hidden="true"></span>
+            <span>{{label}}</span><strong class="num">{{totalFormatted}}</strong>
+          </div>
+          {{/incomeSourceBreakdown}}
+        </div>
+      </section>
+      {{/hasIncomeSources}}
+    </div>
+    {{#hasMethodBreakdown}}
+    <section class="income-methods-card card" aria-label="Ingresos por medio de pago">
+      <div class="section-head">
+        <h3>Por medio de pago</h3>
+        <span class="section-subtitle">Dónde entró el dinero del período</span>
+      </div>
+      <div class="income-methods-grid">
+        {{#paymentMethodsBreakdown}}
+        <div class="income-method-tile {{#hasMoney}}has-money{{/hasMoney}}">
+          <span class="income-method-name">{{method}}</span>
+          <strong class="income-method-val num">{{totalFormatted}}</strong>
+          <span class="income-method-count">{{countLabel}}</span>
+        </div>
+        {{/paymentMethodsBreakdown}}
+      </div>
+    </section>
+    {{/hasMethodBreakdown}}
+    {{#hasPending}}
+    <section class="income-pending">
+      <div class="section-head">
+        <div class="section-head-title-group">
+          <h3>Citas pendientes de cobro</h3>
+          <span class="section-count">{{pendingCount}}</span>
+        </div>
+      </div>
+      <div class="card money-list-card">
+        {{#pendingRows}}
+        <div class="tx-row">
+          <div class="tx-row-interactive" data-open-cita="{{id}}" role="button" tabindex="0" aria-label="Ver cita de {{personName}}">
+            <div class="tx-title">{{personName}} <span class="badge badge-indigo">{{status}}</span></div>
+            <div class="tx-sub">{{date}} · {{start}} · {{place}}{{#serviceSummary}} · {{serviceSummary}}{{/serviceSummary}}{{#hasPartialPayment}} · Abonado {{receivedFormatted}}{{/hasPartialPayment}}</div>
+          </div>
+          <div class="tx-pending-actions">
+            <span class="num tx-pending-balance">{{balance}}</span>
+            <button type="button" class="btn-sm btn-primary btn-compact" data-cobrar-cita="{{id}}">Cobrar saldo</button>
+          </div>
+        </div>
+        {{/pendingRows}}
+      </div>
+    </section>
+    {{/hasPending}}
+    <section class="income-payments">
+      <div class="section-head"><h3>Cobros recibidos</h3><span class="section-count">{{paymentCountNumber}}</span></div>
+      <div class="card money-list-card">
+        {{#hasPayments}}
+          {{#payments}}
+          <div class="tx-row tx-row-clickable" data-edit-ingreso="{{id}}" role="button" tabindex="0" aria-label="Editar cobro de {{payer}}">
+            <div>
+              <div class="tx-title">{{payer}}
+                {{#isRefund}}<span class="badge badge-rose">Devolución</span>{{/isRefund}}
+                {{#isAppointmentPayment}}<span class="badge badge-teal">Cita</span>{{/isAppointmentPayment}}
+                {{#isManualPayment}}<span class="badge badge-indigo">Manual</span>{{/isManualPayment}}
+                {{#sourceName}}<span class="badge income-source-badge">{{sourceName}}{{#sourceInactive}} · Inactiva{{/sourceInactive}}</span>{{/sourceName}}
+              </div>
+              <div class="tx-sub">{{date}} · {{method}}{{#concept}} · {{concept}}{{/concept}}{{#note}} · {{note}}{{/note}}</div>
+            </div>
+            <div class="tx-amount num {{amountClass}}">{{amountLabel}}</div>
+          </div>
+          {{/payments}}
+        {{/hasPayments}}
+        {{^hasPayments}}
+        <div class="empty-state money-empty-state">
+          <span class="empty-state-icon" aria-hidden="true">↗</span>
+          <div><h4>Aún no hay ingresos</h4><p>Los ingresos registrados en {{rangeLabel}} aparecerán aquí.</p></div>
+        </div>
+        {{/hasPayments}}
+      </div>
+    </section>
+  </section>
+  {{/showIncome}}
+
+  {{#showExpenses}}
+  <section class="money-section money-expenses">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">GASTOS DEL PERÍODO</span>
+        <h3>Gastos</h3>
+        <p>Registra gastos y revisa cuánto representan en el período.</p>
+      </div>
+      <div class="expense-actions expense-management-actions">
+        <button type="button" class="btn-sm btn-primary" id="btnAddOtroGasto" {{^canCreateExpense}}disabled{{/canCreateExpense}}>+ Registrar gasto</button>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Más acciones</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnProgramarGasto" {{^canCreateExpense}}disabled{{/canCreateExpense}}>Programar gasto</button>
+            <button type="button" class="btn-sm btn-soft" id="btnGestionarCategorias">Categorías</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    {{#hasExpenseActionNotice}}<p class="expense-action-notice" role="status">{{expenseActionNotice}}</p>{{/hasExpenseActionNotice}}
+    <div class="money-period-controls period-controls-panel">
+      {{{scopeCarousel}}}{{{periodNavigation}}}
+    </div>
+    <section class="card expense-summary">
+      <div class="expense-summary-label">{{expenseSummaryLabel}}</div>
+      <div class="expense-summary-total num">{{expenseTotal}}</div>
+      <div class="expense-breakdown">
+        {{#hasBreakdown}}
+          {{#breakdownRows}}<div class="expense-breakdown-item"><span>{{label}}</span><strong class="num">{{amount}}</strong></div>{{/breakdownRows}}
+        {{/hasBreakdown}}
+        {{^hasBreakdown}}<div class="expense-empty">No hay gastos registrados para esta opción en {{rangeLabel}}.</div>{{/hasBreakdown}}
+      </div>
+      <div class="expense-type-breakdown">
+        <span class="control-group-label">Por tipo de gasto (con el filtro actual)</span>
+        {{#typeSummary}}<div class="expense-breakdown-item"><span>{{label}}</span><strong class="num">{{amount}}</strong></div>{{/typeSummary}}
+      </div>
+      <p>{{expenseSummaryNote}}</p>
+      {{#hasPendingExpenses}}
+      <div class="expense-forecast-summary" role="group" aria-label="Gastos reales y previstos">
+        <div class="expense-forecast-item">
+          <span>Pendiente de pago</span>
+          <strong class="num">{{pendingExpenses}}</strong>
+        </div>
+        <div class="expense-forecast-item expense-forecast-total">
+          <span>Total previsto (real + pendiente)</span>
+          <strong class="num">{{projectedExpenseTotal}}</strong>
+        </div>
+        <p class="expense-forecast-note">Es una referencia para anticiparte: no cambia el total real ni marca esos gastos como pagados.</p>
+      </div>
+      {{/hasPendingExpenses}}
+    </section>
+    <section class="expense-schedules">
+      <div class="section-head">
+        <div>
+          <h3>Gastos recurrentes</h3>
+          <span class="expense-filter-note">Cada gasto aparece como pendiente cuando llega su fecha; no se proyectan cargos futuros.</span>
+        </div>
+        <span class="section-count">{{scheduledExpenseCount}}</span>
+      </div>
+      <div class="card expense-movement-list">
+        {{#hasScheduledExpenses}}
+          {{#scheduledExpenses}}
+          <div class="tx-row expense-schedule-row">
+            <div class="expense-movement-info">
+              <div class="tx-title">{{name}} <span class="badge {{statusClass}}">{{statusLabel}}</span></div>
+              <div class="tx-sub">{{category}} · {{recurrenceSummary}} · {{amountType}} · {{amount}} · {{occurrenceSummary}}</div>
+            </div>
+            <div class="expense-schedule-actions">
+              <button type="button" class="btn-sm btn-soft" data-edit-gasto-programado="{{id}}">Editar</button>
+              {{#canToggle}}
+              <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+                <summary>Más acciones</summary>
+                <div class="mobile-disclosure-content">
+                  <button type="button" class="btn-sm btn-ghost" data-toggle-gasto-programado="{{id}}">{{toggleLabel}}</button>
+                </div>
+              </details>
+              {{/canToggle}}
+            </div>
+          </div>
+          {{/scheduledExpenses}}
+        {{/hasScheduledExpenses}}
+        {{^hasScheduledExpenses}}
+          <p class="expense-empty">Aún no hay gastos programados.</p>
+        {{/hasScheduledExpenses}}
+      </div>
+    </section>
+    <section class="expense-movements">
+      <div class="section-head">
+        <div>
+          <h3>Gastos registrados ({{movementCount}})</h3>
+          <span class="expense-filter-note">Los gastos pagados se cuentan desde la fecha en que los pagaste. Los pendientes, desde la fecha prevista. El filtro muestra un subtotal según cada cuánto se repiten.</span>
+        </div>
+      </div>
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Frecuencia: {{#frequencyOptions}}{{#active}}{{label}}{{/active}}{{/frequencyOptions}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="control-group expense-frequency-filter">
+            <span class="control-group-label">Ver gastos según cada cuánto se repiten</span>
+            <div class="carousel-shell" data-carousel>
+              <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver opciones anteriores"></button>
+              <div class="carousel-track" role="group" aria-label="Filtrar gastos según cada cuánto se repiten">
+                {{#frequencyOptions}}<button type="button" aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-otro-gasto-frecuencia="{{label}}">{{label}}</button>{{/frequencyOptions}}
+              </div>
+              <button type="button" class="carousel-arrow" data-car-next aria-label="Ver opciones siguientes"></button>
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="card expense-movement-list">
+        {{#hasMovements}}
+          {{#movements}}
+          <article class="tx-row expense-movement-row">
+            <button type="button" class="expense-movement-main" data-edit-otro-gasto="{{id}}" aria-label="Editar gasto {{title}}">
+              <span class="expense-movement-info">
+                <span class="tx-title">{{title}} <span class="badge {{badgeClass}}">{{frequency}}</span> <span class="badge badge-indigo">{{expenseType}}</span>{{#isPending}} <span class="badge badge-rose">Pendiente</span>{{/isPending}}{{#isPaid}} <span class="badge badge-green">Pagado</span>{{/isPaid}}</span>
+                <span class="tx-sub">{{date}}{{#detail}} · {{detail}}{{/detail}}</span>
+              </span>
+              <span class="tx-amount num val-rose">− {{value}}</span>
+            </button>
+            {{#canMarkPaid}}<button type="button" class="btn-sm btn-soft expense-mark-paid" data-mark-otro-gasto-paid="{{id}}" aria-label="Marcar pagado el gasto {{title}}">Marcar pagado</button>{{/canMarkPaid}}
+          </article>
+          {{/movements}}
+        {{/hasMovements}}
+        {{^hasMovements}}<p class="expense-empty">{{emptyMovements}}</p>{{/hasMovements}}
+      </div>
+    </section>
+  </section>
+  {{/showExpenses}}
+
+  {{#showApartments}}
+  <section class="money-section money-apartments">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">AHORRO Y DINERO SEPARADO</span>
+        <h3>Apartados</h3>
+        <p>Organiza el dinero que quieres reservar y revisa cuánto falta por separar.</p>
+      </div>
+    </div>
+    <div class="money-period-controls period-controls-panel">
+      {{{periodCarousel}}}{{{periodNavigation}}}
+    </div>
+    <div class="apartments-overview">
+      <p class="apartments-calculation-note">{{apartmentCallout}}</p>
+      <div class="card apartments-summary-card">
+        <div class="apartments-balance">
+          <div class="apartments-balance-copy">
+            <span class="apartments-balance-label">Saldo libre estimado</span>
+            <strong class="apartments-balance-value num">{{availableAfterApartments}}</strong>
+            <span class="apartments-balance-caption">Después de aplicar gastos y reglas en este período</span>
+          </div>
+          <span class="apartments-balance-icon" aria-hidden="true">$</span>
+        </div>
+        <div class="apartments-quick-stats">
+          <div><span>Programado</span><strong class="num">{{plannedApartments}}</strong></div>
+          <div><span>Por separar</span><strong class="num">{{pendingApartments}}</strong></div>
+        </div>
+        <details class="apartments-calculation">
+          <summary class="apartments-summary-title">Ver cómo se calcula</summary>
+          <div class="apartments-summary-list">
+            {{#apartmentSummaryRows}}
+            <div class="apartments-summary-row {{rowClass}}"><span>{{label}}</span><span class="num {{valueClass}}">{{value}}</span></div>
+            {{/apartmentSummaryRows}}
+          </div>
+        </details>
+        <div class="apartments-summary-footnote">Los aportes registrados abajo representan dinero efectivamente separado o entregado.</div>
+      </div>
+    </div>
+    <section class="apartments-rules">
+      <div class="section-head">
+        <div><h3>Reglas de ahorro</h3><span class="section-subtitle">Dinero que estas reglas recomiendan separar en este período</span></div>
+        <div class="apartments-heading-actions"><span class="section-count">{{ruleCount}}</span><button type="button" class="btn-sm btn-primary" id="btnNewApartado"><span aria-hidden="true">＋</span> Nueva regla</button></div>
+      </div>
+      {{#hasRules}}
+      <div class="list-stack">
+        {{#rules}}
+        <div class="card rule-card">
+          <div class="rule-card-head">
+            <div>
+              <div class="rule-card-title-row"><strong>{{name}}</strong><span class="badge {{statusBadgeClass}}">{{statusLabel}}</span></div>
+              <div class="rule-card-meta">{{ruleValue}} · Destino: {{destination}}</div>
+            </div>
+            <div class="rule-card-amount"><span>A separar</span><strong class="num val-indigo rule-card-due">{{due}}</strong></div>
+          </div>
+          <div class="rule-card-progressbar" role="progressbar" aria-label="Progreso de {{name}}" aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100">
+            <span style="{{progressStyle}}"></span>
+          </div>
+          <div class="rule-card-formula"><strong>Cálculo aplicado:</strong> {{formula}} = <strong class="num">{{due}}</strong></div>
+          <div class="rule-card-progress"><span>{{progressLabel}}</span><span>Separado: <strong class="num">{{delivered}}</strong> · Falta: <strong class="num">{{remaining}}</strong></span></div>
+          <div class="rule-card-actions">
+            <button type="button" class="btn-sm btn-soft" data-record-ap="{{id}}">Registrar aporte</button>
+            <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+              <summary>Más acciones</summary>
+              <div class="mobile-disclosure-content">
+                <button type="button" class="btn-sm btn-ghost" data-edit-ap="{{id}}">Configurar regla</button>
+              </div>
+            </details>
+          </div>
+        </div>
+        {{/rules}}
+      </div>
+      {{/hasRules}}
+      {{^hasRules}}
+      <div class="empty-state">
+        <span class="empty-state-icon" aria-hidden="true">◇</span>
+        <div><h4>Aún no tienes reglas de ahorro</h4><p>Crea una regla para calcular cuánto separar en cada período.</p></div>
+      </div>
+      {{/hasRules}}
+    </section>
+    <section class="apartments-rules apartments-tithe">
+      <div class="section-head">
+        <div>
+          <h3>Diezmo e historial</h3>
+          <span class="section-subtitle">Regla: {{titheConfigurationValue}} · {{titheConfigurationMeta}}</span>
+          <span class="section-subtitle">Diezmos confirmados de los períodos consultados</span>
+        </div>
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Opciones del diezmo</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" data-edit-ap="apa_diezmo">Configurar diezmo</button>
+          </div>
+        </details>
+      </div>
+      {{#hasTitheDeductions}}
+      <div class="list-stack">
+        {{#titheDeductions}}
+        <div class="card rule-card">
+          <div class="rule-card-head">
+            <div>
+              <strong>Diezmo {{percentage}}</strong>
+              <div class="rule-card-meta">{{range}} · {{status}}</div>
+            </div>
+            <div class="rule-card-amount"><span>Deducción</span><strong class="num val-indigo rule-card-due">{{amount}}</strong></div>
+          </div>
+          <div class="rule-card-formula">Ganancia usada para calcularlo: <strong class="num">{{base}}</strong></div>
+        </div>
+        {{/titheDeductions}}
+      </div>
+      {{/hasTitheDeductions}}
+      {{^hasTitheDeductions}}
+      <div class="empty-state"><div><h4>No hay diezmos confirmados en este período</h4><p>Los cálculos aproximados de períodos abiertos se muestran por separado y no quedan guardados como definitivos.</p></div></div>
+      {{/hasTitheDeductions}}
+    </section>
+  </section>
+  {{/showApartments}}
+
+  {{#showSummary}}
+  <section class="money-section money-summary">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">ANÁLISIS DEL PERÍODO</span>
+        <h3>Análisis financiero</h3>
+        <p>Compara ingresos, gastos y saldo; descarga el detalle financiero o guarda este resumen como PDF.</p>
+      </div>
+      <div class="expense-actions money-report-actions">
+        <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+          <summary>Descargar o imprimir</summary>
+          <div class="mobile-disclosure-content">
+            <button type="button" class="btn-sm btn-soft" id="btnExportFinanceCsv">Descargar informe CSV</button>
+            <button type="button" class="btn-sm btn-primary" id="btnPrintFinanceReport">Imprimir / Guardar PDF</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="money-period-controls summary-period-controls period-controls-panel">
+      {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
+    </div>
+    <div class="card money-chart-card">
+      <div class="chart-card-heading">
+        <div>
+          <h4>Comparativa del período</h4>
+          <span>Valores en pesos colombianos</span>
+        </div>
+        <div class="chart-heading-meta">
+          <span class="badge badge-teal comparison-badge">{{comparisonLabel}}</span>
+          <span class="chart-legend"><i></i> Valor</span>
+        </div>
+      </div>
+      <svg class="money-chart-svg" viewBox="0 0 320 120" role="img" aria-label="Gráfico financiero">
+        <line x1="10" y1="96" x2="310" y2="96" stroke="var(--border-strong)" stroke-width="1"/>
+        {{#bars}}
+        <text x="{{textX}}" y="{{valueY}}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--text-muted)">{{valueLabel}}</text>
+        <rect x="{{x}}" y="{{y}}" width="42" height="{{height}}" rx="8" fill="{{color}}"/>
+        <text x="{{textX}}" y="112" text-anchor="middle" font-size="10" fill="var(--text-light)">{{label}}</text>
+        {{/bars}}
+      </svg>
+      {{^hasComparisonData}}<p class="chart-empty-note">Cuando registres ingresos o gastos, aquí podrás comparar los valores del período.</p>{{/hasComparisonData}}
+    </div>
+    <details class="analysis-details">
+      <summary class="analysis-details-toggle">Ver más cifras del período</summary>
+      <div class="ind-grid">
+        {{#indicators}}
+        <div class="ind-card {{#wide}}span-2{{/wide}}">
+          <div class="ind-name">{{name}}</div>
+          <div class="ind-val num {{valueClass}}">{{value}}</div>
+          <div class="ind-hint">{{hint}}</div>
+        </div>
+        {{/indicators}}
+      </div>
+    </details>
+  </section>
+  {{/showSummary}}
+
+  {{#showProjections}}
+  <section class="money-section money-projections">
+    <div class="money-view-heading">
+      <div>
+        <span class="view-eyebrow">ESTIMACIÓN CON TUS DATOS</span>
+        <h3>Estimación de períodos futuros</h3>
+        <p>Compara lo que recibiste y gastaste antes con una estimación para los próximos períodos. Incluye gastos pendientes, reglas de ahorro y citas por cobrar.</p>
+      </div>
+    </div>
+    <div class="money-period-controls period-controls-panel projection-period-controls">
+      {{{periodCarousel}}}{{{periodNavigation}}}
+    </div>
+    <section class="card projection-controls">
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Ajustar estimación</summary>
+        <div class="mobile-disclosure-content">
+          <div class="projection-control-copy">
+            <strong>Períodos anteriores usados para la estimación</strong>
+            {{#hasClosedPeriods}}<span>Elige de 1 a {{periodCount}} períodos cerrados con las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
+            {{^hasClosedPeriods}}<span>Cierra primero un período que ya haya terminado y use las mismas fechas del período seleccionado.</span>{{/hasClosedPeriods}}
+          </div>
+          {{#hasClosedPeriods}}
+          <label class="projection-range-control" for="moneyProjectionPeriods">
+            <span>Períodos anteriores incluidos <strong id="moneyProjectionPeriodsLabel">{{selectedPeriodCount}}</strong></span>
+            <input id="moneyProjectionPeriods" type="range" min="1" max="{{periodCount}}" value="{{selectedPeriodCount}}" aria-label="Cantidad de períodos anteriores incluidos en la estimación" />
+            <span class="projection-range-ends"><span>1</span><span>{{periodCount}}</span></span>
+          </label>
+          <label class="projection-horizon-control" for="moneyProjectionHorizon">
+            <span>Estimar los próximos</span>
+            <select id="moneyProjectionHorizon" class="input-box">
+              {{#horizons}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/horizons}}
+            </select>
+          </label>
+          {{/hasClosedPeriods}}
+        </div>
+      </details>
+      <p class="projection-data-note">Tu información no se envía a otros servicios. Los gastos pendientes con fecha aparecen como pagos por hacer. Las citas futuras se muestran por separado.</p>
+    </section>
+
+    {{#hasNoClosedPeriods}}
+    <div class="empty-state projection-empty-state">
+      <span class="empty-state-icon" aria-hidden="true">⌁</span>
+      <div><h4>Aún no hay períodos cerrados para comparar</h4><p>Cierra un período terminado con las mismas fechas del período seleccionado para hacer una estimación.</p></div>
+    </div>
+    {{/hasNoClosedPeriods}}
+    {{#isLoading}}
+    <div class="card projection-loading" role="status"><span class="projection-spinner" aria-hidden="true"></span><span>Preparando una estimación con tus períodos guardados…</span></div>
+    {{/isLoading}}
+    {{#hasError}}
+    <div class="callout callout-warn" role="alert">No se pudo calcular la estimación: {{errorMessage}}</div>
+    {{/hasError}}
+
+    {{#hasResults}}
+    <section class="projection-summary card">
+      <div>
+        <span class="view-eyebrow">ESTIMACIÓN CON TUS DATOS</span>
+        <h4>{{modelLabel}}</h4>
+        {{#modelDescription}}<span class="projection-summary-meta">{{modelDescription}}</span>{{/modelDescription}}
+        <span class="projection-summary-meta">{{selectedPeriodCount}} períodos · {{targetPeriodLabel}}</span>
+        {{#referenceRangeLabel}}<span class="projection-summary-meta">Período más reciente usado: {{referenceRangeLabel}}</span>{{/referenceRangeLabel}}
+        {{#trainingRangeLabel}}<span class="projection-summary-meta">Períodos anteriores usados: {{trainingRangeLabel}}</span>{{/trainingRangeLabel}}
+        {{#errorMetricLabel}}<span class="projection-summary-meta">{{errorMetricLabel}}</span>{{/errorMetricLabel}}
+      </div>
+      <div class="projection-confidence-wrap">
+        <span class="projection-confidence {{confidenceClass}}">Confianza de la estimación: {{confidence}}</span>
+        {{#confidenceExplanation}}<small>{{confidenceExplanation}}</small>{{/confidenceExplanation}}
+      </div>
+    </section>
+    {{#hasChart}}
+    <section class="card projection-chart-card">
+      <div class="section-head">
+        <div><h3>Ingresos menos gastos en cada período</h3><span class="section-subtitle">No representa el efectivo que tienes disponible.</span></div>
+      </div>
+      {{{chartSvg}}}
+      <div class="projection-chart-legend" aria-label="Leyenda del gráfico">
+        <span class="is-history">Historial</span>
+        <span class="is-prudent">Prudente</span>
+        <span class="is-base">Intermedio</span>
+        <span class="is-favorable">Favorable</span>
+      </div>
+      <p class="projection-scenario-note">Los resultados muestran distintas posibilidades según tus datos y gastos que se repiten. No son garantías ni representan el efectivo que tienes disponible.</p>
+    </section>
+    <section class="card projection-chart-card">
+      <div class="section-head">
+        <div><h3>Ingresos y gastos del período</h3><span class="section-subtitle">Compara lo que registraste con una estimación para los próximos períodos.</span></div>
+      </div>
+      {{{incomeExpenseChartSvg}}}
+      <div class="projection-chart-legend" aria-label="Leyenda del gráfico de ingresos y gastos">
+        <span class="is-income">Ingresos netos</span>
+        <span class="is-expenses">Gastos</span>
+      </div>
+    </section>
+    {{/hasChart}}
+    <section class="projection-forecast-grid" aria-label="Períodos estimados">
+      {{#forecasts}}
+      <article class="card projection-forecast-card">
+        <div class="projection-forecast-heading"><div><span>{{label}}</span>{{#dateRange}}<small>{{dateRange}}</small>{{/dateRange}}</div><span class="badge badge-indigo">Estimación</span></div>
+        <div class="projection-metric">
+          <span>Ingresos netos</span><strong class="num val-primary">{{incomeFormatted}}</strong>
+          <small>Valor aproximado: {{incomeRange}}</small>
+        </div>
+        <div class="projection-metric">
+          <span>Gastos previstos y pendientes</span><strong class="num val-rose">{{expenseFormatted}}</strong>
+          <small>Valor aproximado: {{expenseRange}} · incluye gastos pendientes con fecha</small>
+        </div>
+        <div class="projection-balance {{balanceClass}}">
+          <span>Ingresos menos gastos</span><strong class="num">{{balanceFormatted}}</strong>
+          {{#balanceRange}}<small>Valor aproximado: {{balanceRange}}</small>{{/balanceRange}}
+        </div>
+        <section class="projection-scenarios" aria-label="Comparación de resultados posibles">
+          <strong>Resultado después del diezmo y los ahorros</strong>
+          {{#scenarios}}
+          <div class="projection-scenario-row {{className}}">
+            <span>{{name}}</span><strong class="num {{disposableClass}}">{{disposable}}</strong>
+            <small>Ingreso neto {{income}} · bruto {{grossIncome}} · devoluciones {{refunds}} · gastos {{expenses}} · diezmo {{tithe}} · apartados {{savings}}</small>
+          </div>
+          {{/scenarios}}
+        </section>
+        {{#hasExpenseCategories}}
+        <section class="projection-expense-breakdown" aria-label="Gastos estimados por categoría">
+          <strong>Gastos base por categoría</strong>
+          {{#expenseCategories}}
+          <div class="projection-expense-row">
+            <span>{{category}}<small>{{type}} · {{frequency}}</small></span><strong class="num">{{amount}}</strong>
+            <span class="projection-expense-track"><span style="width: {{width}}%"></span></span>
+          </div>
+          {{/expenseCategories}}
+        </section>
+        {{/hasExpenseCategories}}
+        {{#hasIncomeSources}}
+        <section class="projection-income-breakdown" aria-label="Ingresos estimados por fuente">
+          <strong>Ingresos estimados por fuente (antes de devoluciones)</strong>
+          {{#incomeSources}}
+          <div class="projection-income-row">
+            <span><i aria-hidden="true" style="--projection-source-color: {{color}}"></i>{{label}}</span>
+            <strong class="num">{{amount}}</strong>
+            <span class="projection-income-track"><span style="width: {{width}}%; --projection-source-color: {{color}}"></span></span>
+          </div>
+          {{/incomeSources}}
+        </section>
+        {{/hasIncomeSources}}
+        {{#hasSavingsAllocations}}
+        <section class="projection-commitments">
+          <strong>Ahorros incluidos en la estimación</strong>
+          {{#savingsAllocations}}
+          <div><span>{{name}}{{#destination}} · {{destination}}{{/destination}} · {{frequency}}</span><strong class="num">{{amount}}</strong></div>
+          {{/savingsAllocations}}
+        </section>
+        {{/hasSavingsAllocations}}
+        {{#hasCommitments}}
+        <section class="projection-commitments">
+          <strong>Gastos programados y pendientes</strong>
+          {{#recurringCommitments}}
+          <div><span>{{date}} · {{name}}</span><strong class="num">{{amount}}</strong></div>
+          {{/recurringCommitments}}
+          {{#pendingCommitments}}
+          <div><span>{{date}} · {{name}} (pendiente)</span><strong class="num">{{amount}}</strong></div>
+          {{/pendingCommitments}}
+        </section>
+        {{/hasCommitments}}
+        {{#hasAppointmentPipeline}}
+        <p class="projection-pipeline-note">Hay {{appointmentCount}} citas futuras que podrían sumar hasta {{appointmentPotential}} en cobros. {{appointmentAssumption}} Se muestran por separado para no contar el ingreso dos veces.</p>
+        {{/hasAppointmentPipeline}}
+        {{#hasAppointmentDetails}}
+        <section class="projection-appointments" aria-label="Detalle de citas futuras">
+          <strong>Citas futuras (se muestran por separado)</strong>
+          {{#appointmentPipeline}}
+          <div class="projection-appointment-row">
+            <div><strong>{{date}}{{timeLabel}}</strong><span>{{personName}} · {{serviceSummary}}</span></div>
+            <div><span class="projection-appointment-status">{{statusLabel}}</span><strong class="num">{{expectedCollection}}</strong><small>Valor por cobrar · saldo pendiente {{outstanding}}</small></div>
+          </div>
+          {{/appointmentPipeline}}
+        </section>
+        {{/hasAppointmentDetails}}
+      </article>
+      {{/forecasts}}
+    </section>
+    <section class="projection-recommendations">
+      <div class="section-head"><div><h3>Señales y recomendaciones</h3><span class="section-subtitle">Explicadas a partir de las tendencias observadas</span></div></div>
+      {{#hasRecommendations}}
+      <div class="projection-recommendation-grid">
+        {{#recommendations}}
+        <article class="card projection-recommendation {{className}}">
+          <strong>{{title}}</strong><p>{{detail}}</p>
+        </article>
+        {{/recommendations}}
+      </div>
+      {{/hasRecommendations}}
+    </section>
+    {{#hasHistory}}
+    <details class="projection-history">
+      <summary>Ver períodos anteriores usados</summary>
+      <div class="card projection-history-list">
+        {{#history}}
+        <div class="projection-history-row">
+          <div><strong>{{dateRange}}</strong><span>{{daysLabel}}</span></div>
+          <span>Ingresos <strong class="num">{{income}}</strong></span>
+          <span>Gastos <strong class="num">{{expenses}}</strong></span>
+          <span>Saldo <strong class="num">{{balance}}</strong></span>
+        </div>
+        {{/history}}
+      </div>
+    </details>
+    {{/hasHistory}}
+    <p class="projection-disclaimer">Estas cifras son estimaciones, no promesas. Muestran la diferencia entre ingresos y gastos del período; no indican cuánto efectivo tienes disponible, porque la aplicación no registra un saldo inicial. Con pocos períodos registrados, la estimación puede variar bastante. Revisa tus datos antes de tomar decisiones.</p>
+    {{/hasResults}}
+  </section>
+  {{/showProjections}}
+</div>

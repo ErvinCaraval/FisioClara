@@ -1,0 +1,9 @@
+<div class="period-navigation {{#showTodayButton}}period-navigation-with-today{{/showTodayButton}}" aria-label="Navegación del período de citas">
+  <button type="button" class="btn-sm btn-ghost" id="btnPrevRange" aria-label="Período anterior">◀</button>
+  <span class="period-navigation-current">
+    <span class="period-navigation-caption">Período seleccionado</span>
+    <span class="period-navigation-label">{{label}}</span>
+  </span>
+  {{#showTodayButton}}<button type="button" class="btn-sm btn-soft period-today-btn" id="btnTodayRange" aria-label="Ir a hoy">Hoy</button>{{/showTodayButton}}
+  <button type="button" class="btn-sm btn-ghost" id="btnNextRange" aria-label="Período siguiente">▶</button>
+</div>

@@ -1,0 +1,218 @@
+<div class="agenda-page">
+  <details class="mobile-disclosure mobile-navigation-disclosure agenda-navigation-disclosure" data-mobile-disclosure open>
+    <summary>Sección: {{#tabs}}{{#active}}{{label}} ({{count}}){{/active}}{{/tabs}}</summary>
+    <div class="mobile-disclosure-content">
+      <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
+        {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
+      </div>
+    </div>
+  </details>
+
+  {{#showServices}}
+  <section class="agenda-section agenda-services">
+    <div class="view-section-heading">
+      <div>
+        <span class="view-eyebrow">CATÁLOGO PROFESIONAL</span>
+        <h3>Servicios y tarifas</h3>
+        <p>Define qué ofreces y cuánto dura cada atención. Las citas agendadas conservan su valor.</p>
+      </div>
+      <button type="button" class="btn-sm btn-primary" id="btnAddServicio"><span aria-hidden="true">＋</span> Crear servicio</button>
+    </div>
+    {{#serviceCount}}
+    <div class="service-grid">
+      {{#services}}
+      <button type="button" class="service-card" data-edit-srv="{{id}}">
+        <span class="service-card-top">
+          <span class="service-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3.1A4.2 4.2 0 0 1 19 11c0 5.6-7 10-7 10Z"></path><path d="M8 12h2l1.2-2.2 1.6 4.4 1.1-2.2H16"></path></svg>
+          </span>
+          <span class="service-card-price num">{{valor}}</span>
+        </span>
+        <span class="service-card-name">{{nombre}}</span>
+        <span class="service-card-details">
+          <span>{{duracion}} min</span>
+          <span>{{lugar}}</span>
+        </span>
+        {{#hasSurcharge}}<span class="service-card-surcharge">+{{surcharge}} por domicilio</span>{{/hasSurcharge}}
+        <span class="service-card-edit">Editar servicio <span aria-hidden="true">→</span></span>
+      </button>
+      {{/services}}
+    </div>
+    {{/serviceCount}}
+    {{^serviceCount}}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3.1A4.2 4.2 0 0 1 19 11c0 5.6-7 10-7 10Z"></path><path d="M8 12h2l1.2-2.2 1.6 4.4 1.1-2.2H16"></path></svg>
+      </span>
+      <div><h4>Aún no tienes servicios</h4><p>Crea tu primer servicio para definir tarifas y poder agendar citas.</p></div>
+    </div>
+    {{/serviceCount}}
+  </section>
+  {{/showServices}}
+
+  {{#showPeople}}
+  <section class="agenda-section agenda-people">
+    <div class="people-toolbar">
+      <div class="view-section-heading">
+        <div>
+          <span class="view-eyebrow">DIRECTORIO DE PACIENTES</span>
+          <h3>Pacientes</h3>
+          <p>Consulta sus datos, servicios asignados y citas anteriores.</p>
+        </div>
+      </div>
+      <div class="people-search-actions">
+        <label class="search-field" aria-label="Buscar paciente">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
+          <input type="search" id="agPacSearch" class="input-box" placeholder="Nombre, teléfono o dirección" value="{{search}}" />
+        </label>
+        <button type="button" class="btn-sm btn-primary" id="btnNewPersona"><span aria-hidden="true">＋</span> Agregar paciente</button>
+      </div>
+    </div>
+    {{#hasPeople}}
+    <div class="people-grid">
+      {{#people}}
+      <article class="person-card {{#inactive}}person-card-inactive{{/inactive}}">
+        <button type="button" class="person-card-main" data-edit-persona="{{id}}">
+          <span class="person-avatar">{{initials}}</span>
+          <span class="person-card-copy">
+            <span class="person-name-row">
+              <strong>{{name}}</strong>
+              {{#inactive}}<span class="person-inactive-badge">Inactiva</span>{{/inactive}}
+            </span>
+            <span class="person-contact">{{contact}}</span>
+            <span class="person-services">Servicios: {{serviceSummary}}</span>
+            <span class="person-appointments">{{appointmentCountLabel}}</span>
+          </span>
+        </button>
+        <div class="person-card-actions">
+          <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
+            <summary>Acciones del paciente</summary>
+            <div class="mobile-disclosure-content">
+              <button type="button" class="btn-sm btn-soft" data-edit-persona="{{id}}">Editar</button>
+              <button type="button" class="btn-sm btn-danger-soft" data-del-persona="{{id}}" title="Eliminar paciente" aria-label="Eliminar paciente {{name}}">Eliminar</button>
+            </div>
+          </details>
+        </div>
+      </article>
+      {{/people}}
+    </div>
+    {{/hasPeople}}
+    {{^hasPeople}}
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg></span>
+      {{#hasPeopleRecords}}
+      <div><h4>No encontramos resultados</h4><p>Prueba con otro nombre, teléfono o dirección.</p></div>
+      {{/hasPeopleRecords}}
+      {{^hasPeopleRecords}}
+      <div><h4>Aún no tienes pacientes</h4><p>Agrega a tus pacientes para asignarles servicios y organizar sus citas.</p></div>
+      {{/hasPeopleRecords}}
+    </div>
+    {{/hasPeople}}
+  </section>
+  {{/showPeople}}
+
+  {{#showAppointments}}
+  <section class="agenda-section agenda-appointments">
+    <div class="appointments-heading">
+      <div class="view-section-heading">
+        <div>
+          <span class="view-eyebrow">PLANIFICACIÓN</span>
+          <h3>Agenda de citas</h3>
+          <p>Organiza tus atenciones, márcalas como realizadas o registra su cobro en un toque.</p>
+        </div>
+      </div>
+      <button type="button" class="btn-sm btn-primary appointment-create-action" id="btnNewCitaAgenda"><span aria-hidden="true">＋</span> Nueva cita</button>
+    </div>
+    <div class="agenda-period-navigation">
+      {{{periodNavigation}}}
+    </div>
+    <div class="agenda-appointments-toolbar period-controls-panel">
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Período: {{periodLabel}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="control-group period-options-control">
+            <span class="control-group-label">Ver citas por período</span>
+            <div class="period-options-row responsive-period-options-row">
+              <div class="carousel-shell" data-carousel>
+                <button type="button" class="carousel-arrow" data-car-prev aria-label="Ver vistas anteriores"></button>
+                <div class="carousel-track" role="tablist" aria-label="Período de citas">
+                  {{#periodOptions}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-view="{{id}}">{{label}}</button>{{/periodOptions}}
+                </div>
+                <button type="button" class="carousel-arrow" data-car-next aria-label="Ver vistas siguientes"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+    {{#hasStatusFilters}}
+    <div class="agenda-toolbar-footer">
+      <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
+        <summary>Estado: {{#statusFilters}}{{#active}}{{label}}{{/active}}{{/statusFilters}}</summary>
+        <div class="mobile-disclosure-content">
+          <div class="agenda-status-filters" role="tablist" aria-label="Filtrar citas por estado en el período seleccionado">
+            {{#statusFilters}}
+            <button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="pill-tab {{#active}}active{{/active}}" data-agenda-status-filter="{{id}}">{{label}}</button>
+            {{/statusFilters}}
+          </div>
+        </div>
+      </details>
+      <div class="agenda-toolbar-summary">
+        <span class="agenda-period-summary">{{filteredCountLabel}} · {{periodLabel}} ({{rangeLabel}})</span>
+      </div>
+    </div>
+    <p class="agenda-period-help">La pestaña «Citas» muestra el total de citas de todos los períodos; esta lista solo incluye el período seleccionado.</p>
+    {{/hasStatusFilters}}
+    {{#hasAppointments}}
+    <div class="appointment-groups">
+      {{#dateGroups}}
+      <div class="appointment-day-group">
+        {{#showGroupHeaders}}
+        <div class="appointment-day-header">
+          <strong>{{dayLabel}}</strong>
+          <span>{{countLabel}}</span>
+        </div>
+        {{/showGroupHeaders}}
+        <div class="appointment-list">
+          {{#items}}
+          <article class="cita-row-card appointment-card {{#dimmed}}dimmed{{/dimmed}}">
+            <div class="time-pill"><strong class="num">{{start}}</strong><span>{{dateLabel}}</span></div>
+            <div class="cita-info" data-edit-cita="{{id}}" role="button" tabindex="0" aria-label="Editar cita de {{personName}}">
+              <div class="cita-name">{{personName}}</div>
+              <div class="cita-subline">{{place}} · {{serviceSummary}} · <span class="num">{{value}}</span></div>
+            </div>
+            <div class="appointment-status">
+              <span class="badge {{badgeClass}}">{{status}}</span>
+              {{#hasPayment}}<span class="badge {{paymentBadgeClass}}">{{paymentStatus}}</span>{{/hasPayment}}
+              {{#canComplete}}
+              <button type="button" class="btn-sm btn-soft btn-compact appointment-complete-button" data-agenda-complete="{{id}}" title="Marcar cita como realizada">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 7"/></svg>
+                <span>Realizada</span>
+              </button>
+              {{/canComplete}}
+              {{#canCollect}}
+              <button type="button" class="btn-sm btn-primary btn-compact" data-agenda-collect="{{id}}" title="Registrar pago pendiente">$ Cobrar</button>
+              {{/canCollect}}
+            </div>
+            <button type="button" class="dots-btn" data-edit-cita="{{id}}" aria-label="Editar o eliminar cita">···</button>
+          </article>
+          {{/items}}
+        </div>
+      </div>
+      {{/dateGroups}}
+    </div>
+    {{/hasAppointments}}
+    {{^hasAppointments}}
+    <div class="empty-state appointment-empty">
+      <span class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
+      {{#hasAnyInRange}}
+      <div><h4>No hay citas con ese filtro</h4><p>Prueba cambiando el filtro de estado arriba para ver todas tus citas en {{rangeLabel}}.</p></div>
+      {{/hasAnyInRange}}
+      {{^hasAnyInRange}}
+      <div><h4>Tu agenda está despejada</h4><p>No hay citas en {{rangeLabel}}. Crea una nueva atención para verla aquí.</p></div>
+      {{/hasAnyInRange}}
+    </div>
+    {{/hasAppointments}}
+  </section>
+  {{/showAppointments}}
+</div>

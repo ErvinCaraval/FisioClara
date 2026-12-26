@@ -1,0 +1,4 @@
+{"version":10,"type":"context-options","origin":"library","browserName":"chromium","playwrightVersion":"1.65.2","options":{"baseURL":"http://127.0.0.1:4183","viewport":{"width":768,"height":1024},"deviceScaleFactor":2,"isMobile":true,"userAgent":"Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"},"platform":"linux","wallTime":1798250950748,"monotonicTime":3754.387,"sdkLanguage":"javascript","testIdAttributeName":"data-testid","title":"visual-regression.spec.js:25 › visual summary baseline"}
+{"type":"before","callId":"etgd@444","startTime":3757.276,"class":"BrowserContext","method":"newPage","params":{}}
+{"type":"event","time":3783.662,"class":"BrowserContext","method":"page","params":{"pageId":"page@4cb5181955f7cce308078ffae0c0a9f9"}}
+{"type":"after","callId":"etgd@444","endTime":3783.713,"result":{"page":"<Page>"}}

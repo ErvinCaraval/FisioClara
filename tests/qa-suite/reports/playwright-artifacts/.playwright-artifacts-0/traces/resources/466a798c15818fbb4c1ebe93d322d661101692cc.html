@@ -1,0 +1,355 @@
+<template id="modal-appointment">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label-row">
+      <label class="field-label" for="citPac">Paciente</label>
+      <button type="button" class="link-btn link-btn-compact" id="btnInlineNewPersona">+ Agregar paciente</button>
+    </div>
+    {{#hasPatients}}
+    <select id="citPac" class="input-box">
+      {{#patients}}
+      <option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>
+      {{/patients}}
+    </select>
+    {{/hasPatients}}
+    {{^hasPatients}}
+    <div class="callout callout-warn callout-row">
+      <span>Aún no tienes pacientes registrados.</span>
+      <button type="button" class="btn-sm btn-primary btn-compact" id="btnModalCreateFirstPerson">+ Agregar primer paciente</button>
+    </div>
+    <select id="citPac" class="input-box hidden"></select>
+    {{/hasPatients}}
+  </div>
+
+  <div class="field-group">
+    <span class="field-label">Servicios</span>
+    <div id="citServices" class="service-choice-list">
+      {{#hasServices}}
+        {{#services}}
+        <label class="service-choice">
+          <input type="checkbox" data-cit-service="{{id}}" {{#checked}}checked{{/checked}} />
+          <span class="service-choice-copy">
+            <strong>{{name}}</strong>
+            <span>{{priceFormatted}} · {{duration}} min</span>
+          </span>
+        </label>
+        {{/services}}
+      {{/hasServices}}
+      {{^hasServices}}
+        {{#hasServiceCatalog}}
+        <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
+        {{/hasServiceCatalog}}
+        {{^hasServiceCatalog}}
+        <p class="service-choice-empty">Aún no tienes servicios. Crea uno en Agenda → Servicios para poder agendar citas.</p>
+        {{/hasServiceCatalog}}
+      {{/hasServices}}
+    </div>
+    <span class="field-help" id="citDurationSummary"></span>
+  </div>
+
+  <div class="form-grid-2 appointment-date-time">
+    <div class="field-group">
+      <label class="field-label" for="citFecha">Fecha</label>
+      <input type="date" id="citFecha" class="input-box" value="{{defaultDate}}" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="citInicio">Hora</label>
+      <input type="time" id="citInicio" class="input-box" value="{{defaultStart}}" />
+    </div>
+  </div>
+
+  <div class="form-grid-2">
+    <div class="field-group">
+      <label class="field-label" for="citValor">Valor de la cita (COP)</label>
+      <input type="number" id="citValor" class="input-box num" value="{{defaultValue}}" step="5000" />
+      <span class="field-help">{{valueHelp}}</span>
+    </div>
+    {{#isEdit}}
+    <div class="field-group">
+      <label class="field-label" for="citEstado">Estado</label>
+      <select id="citEstado" class="input-box">
+        {{#statuses}}
+        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+        {{/statuses}}
+      </select>
+    </div>
+    {{/isEdit}}
+    {{^isEdit}}
+    <div class="field-group recurrence-field">
+      <label class="recurrence-toggle" for="citRepetir">
+        <input type="checkbox" id="citRepetir" />
+        <span class="recurrence-toggle-copy">
+          <strong>Repetir esta cita</strong>
+          <span>Úsalo para dejar varias sesiones agendadas de una vez.</span>
+        </span>
+      </label>
+      <div class="recurrence-panel hidden" id="citRecFields">
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="citRecInterval">Cada cuánto se repite</label>
+            <select id="citRecInterval" class="input-box">
+              <option value="1">Cada semana</option>
+              <option value="2">Cada 2 semanas</option>
+              <option value="3">Cada 3 semanas</option>
+              <option value="4">Cada 4 semanas</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <span class="field-label">Días de la semana</span>
+            <div class="weekday-picker" role="group" aria-label="Días de la semana para las citas">
+              {{#weekdays}}
+              <label class="weekday-choice">
+                <input type="checkbox" data-cit-weekday value="{{value}}" {{#selected}}checked{{/selected}} />
+                <span>{{label}}</span>
+              </label>
+              {{/weekdays}}
+            </div>
+          </div>
+        </div>
+        <span class="field-help">La fecha que elegiste siempre queda incluida. Puedes marcar otros días.</span>
+        <div class="field-group">
+          <span class="field-label">¿Cuándo termina?</span>
+          <label class="recurrence-end-choice" id="citRecCountWrap">
+            <input type="radio" name="citRecEnd" value="count" checked />
+            <span>Después de</span>
+            <input type="number" id="citRecCount" class="input-box recurrence-count" min="2" max="{{maxSeriesAppointments}}" value="4" aria-label="Cantidad de citas" />
+            <span>citas</span>
+          </label>
+          <label class="recurrence-end-choice" id="citRecEndDateWrap">
+            <input type="radio" name="citRecEnd" value="date" />
+            <span>Hasta el</span>
+            <input type="date" id="citRecEndDate" class="input-box recurrence-end-date" value="{{defaultRecurrenceEnd}}" aria-label="Fecha en que termina la serie" />
+          </label>
+          <span class="field-help">Puedes agendar hasta 365 citas por serie.</span>
+        </div>
+        <div class="recurrence-preview" id="citRecPreview" role="status" aria-live="polite">
+          <strong>Así quedaría tu agenda</strong>
+          <span id="citRecPreviewText"></span>
+        </div>
+        <div class="recurrence-property">
+          <label class="field-label" for="citRecStatus">Estado de las nuevas citas</label>
+          <select id="citRecStatus" class="input-box">
+            <option value="programada" selected>Programada</option>
+            <option value="confirmada">Confirmada</option>
+            <option value="realizada">Realizada</option>
+            <option value="cancelada">Cancelada</option>
+            <option value="no_asistio">No asistió</option>
+          </select>
+          <label class="field-label" for="citRecStatusScope">Aplicar este estado a</label>
+          <select id="citRecStatusScope" class="input-box">
+            <option value="all" selected>Todas las citas</option>
+            <option value="selected">Solo las citas que elija</option>
+            <option value="none">Ninguna (quedan programadas)</option>
+          </select>
+          <div class="recurrence-date-options hidden" id="citRecStatusDates" aria-label="Citas que recibirán el estado seleccionado"></div>
+        </div>
+      </div>
+    </div>
+    {{/isEdit}}
+  </div>
+
+  {{#isEdit}}
+  <p class="field-help appointment-payment-summary">
+    <strong>Pagos recibidos:</strong> {{paymentsReceivedFormatted}} ·
+    <strong>Saldo de la cita:</strong> {{paymentBalanceFormatted}}.
+    Los cambios en la cita no modifican los pagos registrados.
+  </p>
+  {{#hasSeries}}
+  <div class="field-group series-edit-field">
+    <label class="field-label" for="citEditScope">¿A cuáles citas aplicar los cambios?</label>
+    <select id="citEditScope" class="input-box">
+      <option value="one">Solo esta cita</option>
+      <option value="future">Esta y las siguientes</option>
+      <option value="all">Todas las citas de la serie</option>
+    </select>
+    <span class="field-help" id="citEditScopeHelp">Esta serie tiene {{seriesAppointmentCount}} citas.</span>
+  </div>
+  {{/hasSeries}}
+  {{/isEdit}}
+
+  {{^isEdit}}
+  <div class="field-group modal-payment-box">
+    <span class="field-label">Pago de la cita</span>
+    <div class="chip-select" id="citPagoChips" role="group" aria-label="Estado del pago">
+      <button type="button" class="chip-opt selected" data-cit-pago="pendiente" aria-pressed="true">Pendiente por cobrar</button>
+      <button type="button" class="chip-opt" data-cit-pago="cobrada" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 7"/></svg>
+        <span>Ya cobrada</span>
+      </button>
+    </div>
+    <div id="citPagoExtra" class="modal-payment-extra hidden">
+      <div class="field-group">
+        <label class="field-label" for="citFechaCobro">Fecha real de cobro</label>
+        <input type="date" id="citFechaCobro" class="input-box" value="{{paymentDateDefault}}" />
+      </div>
+      <div class="field-group">
+        <span class="field-label">Medio de pago</span>
+        <div class="chip-select" role="group" aria-label="Medio de pago">
+          {{#methods}}
+          <button type="button" class="chip-opt {{#selected}}selected{{/selected}}" data-cit-medio="{{name}}" aria-pressed="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">{{name}}</button>
+          {{/methods}}
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="citMontoPagado">Valor recibido (COP)</label>
+        <input type="number" id="citMontoPagado" class="input-box num" value="{{defaultPaymentAmount}}" min="1" step="1000" />
+      </div>
+      <div class="field-group hidden" id="citRecPaymentSettings">
+        <label class="field-label" for="citRecPaymentScope">Registrar este cobro en</label>
+        <select id="citRecPaymentScope" class="input-box">
+          <option value="first" selected>Solo la primera cita</option>
+          <option value="all">Todas las citas</option>
+          <option value="selected">Solo las citas que elija</option>
+          <option value="none">Ninguna cita</option>
+        </select>
+        <div class="recurrence-date-options hidden" id="citRecPaymentDates" aria-label="Citas que recibirán el cobro"></div>
+        <span class="field-help" id="citRecPaymentHelp">Este cobro se registra para esta cita.</span>
+      </div>
+    </div>
+  </div>
+  {{/isEdit}}
+
+  <div class="field-group">
+    <label class="field-label" for="citLugar">Lugar / Dirección</label>
+    <input type="text" id="citLugar" class="input-box" value="{{defaultPlace}}" />
+  </div>
+
+  <div class="field-group">
+    <label class="field-label" for="citNota">Nota para la agenda (opcional)</label>
+    <input type="text" id="citNota" class="input-box" value="{{defaultNote}}" placeholder="Sin diagnósticos ni datos clínicos" />
+  </div>
+
+  <div id="citConflictBox" class="callout callout-warn hidden" role="alert"></div>
+  <div id="citPaidCancelWarn" class="callout callout-warn hidden" role="status">
+    Esta cita ya tiene pagos registrados ({{paymentsReceivedFormatted}}). Si devolviste el dinero al cancelar, registra la devolución en Dinero.
+  </div>
+
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnGuardarCita">{{submitLabel}}</button>
+
+  {{#isEdit}}
+  <button type="button" class="btn-sm btn-ghost btn-full" id="btnIcsCita">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
+    Descargar cita para tu calendario
+  </button>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnEliminarCita">Eliminar cita</button>
+  {{#hasSeries}}
+  <span class="field-help">Eliminar la cita afecta solo a esta fecha de la serie.</span>
+  {{/hasSeries}}
+  <span class="field-help">Al eliminarla, los cobros ya registrados se conservan.</span>
+  {{/isEdit}}
+</template>
+
+<template id="modal-appointment-repeat-date-options">
+  {{#dates}}
+  <label class="recurrence-date-option">
+    <input type="checkbox" data-cit-repeat-date="{{date}}" value="{{date}}" {{#checked}}checked{{/checked}} />
+    <span>{{label}}</span>
+  </label>
+  {{/dates}}
+</template>
+
+<template id="modal-appointment-services">
+  {{#hasServices}}
+    {{#services}}
+    <label class="service-choice">
+      <input type="checkbox" data-cit-service="{{id}}" {{#checked}}checked{{/checked}} />
+      <span class="service-choice-copy">
+        <strong>{{name}}</strong>
+        <span>{{priceFormatted}} · {{duration}} min</span>
+      </span>
+    </label>
+    {{/services}}
+  {{/hasServices}}
+  {{^hasServices}}
+    {{#hasServiceCatalog}}
+    <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
+    {{/hasServiceCatalog}}
+    {{^hasServiceCatalog}}
+    <p class="service-choice-empty">Aún no tienes servicios. Crea uno en Agenda → Servicios para poder agendar citas.</p>
+    {{/hasServiceCatalog}}
+  {{/hasServices}}
+</template>
+
+<template id="modal-person">
+  <div class="modal-head">
+    <h3>{{title}}</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="npNom">Nombre completo o alias</label>
+    <input type="text" id="npNom" class="input-box" value="{{name}}" placeholder="Ej. Laura Pérez" required />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="npIni">Iniciales</label>
+    <input type="text" id="npIni" class="input-box" value="{{initials}}" placeholder="L.P." maxlength="6" />
+  </div>
+  <div class="field-group">
+    <span class="field-label">Servicios que recibe</span>
+    <div class="service-choice-list" id="npServices">
+      {{#hasServices}}
+        {{#services}}
+        <label class="service-choice">
+          <input type="checkbox" data-person-service="{{id}}" {{#checked}}checked{{/checked}} />
+          <span class="service-choice-copy">
+            <strong>{{name}}</strong>
+            <span>{{priceFormatted}} · {{duration}} min</span>
+          </span>
+        </label>
+        {{/services}}
+      {{/hasServices}}
+      {{^hasServices}}
+        {{#hasServiceCatalog}}
+        <p class="service-choice-empty">No hay servicios asignados a este paciente. Asígnale uno desde su ficha.</p>
+        {{/hasServiceCatalog}}
+        {{^hasServiceCatalog}}
+        <p class="service-choice-empty">Aún no tienes servicios. Puedes guardar este paciente sin asignarle uno y hacerlo más adelante.</p>
+        {{/hasServiceCatalog}}
+      {{/hasServices}}
+    </div>
+    <span class="field-help">El precio de cada servicio se toma de su ficha y se actualiza al cambiarla.</span>
+  </div>
+  <div class="form-grid-2">
+    <div class="field-group">
+      <label class="field-label" for="npTel">Teléfono</label>
+      <input type="tel" id="npTel" class="input-box" value="{{phone}}" placeholder="310 555 0000" />
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="npPag">Pagador habitual</label>
+      <input type="text" id="npPag" class="input-box" value="{{payer}}" />
+    </div>
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="npDir">Dirección frecuente</label>
+    <input type="text" id="npDir" class="input-box" value="{{address}}" placeholder="Barrio / dirección" />
+  </div>
+  <div class="field-group">
+    <label class="field-label" for="npNota">Nota administrativa</label>
+    <input type="text" id="npNota" class="input-box" value="{{note}}" placeholder="Ej. Portería pide cédula" />
+  </div>
+  {{#isEdit}}
+  <div class="switch-row">
+    <strong class="switch-label">Paciente activo</strong>
+    <button type="button" class="toggle-btn {{#isActive}}on{{/isActive}}" id="npActivo" role="switch" aria-checked="{{#isActive}}true{{/isActive}}{{^isActive}}false{{/isActive}}" aria-label="Paciente activo"></button>
+  </div>
+  {{/isEdit}}
+  <button type="button" class="btn-sm btn-primary btn-full" id="btnSavePac">{{submitLabel}}</button>
+  {{#isEdit}}
+  <p class="field-help" id="patient-delete-help">Al eliminar al paciente, también se eliminarán sus citas asociadas. Los ingresos históricos ya cobrados se conservan.</p>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnDeletePac" aria-describedby="patient-delete-help">Eliminar paciente</button>
+  {{/isEdit}}
+</template>
+
+<template id="modal-person-delete-confirm">
+  <div class="modal-head">
+    <h3>Eliminar paciente</h3>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="callout callout-warn">
+    ¿Seguro que deseas eliminar a <strong>{{name}}</strong>? También se eliminarán sus <strong>{{appointmentCount}}</strong> citas asociadas. Los ingresos históricos ya cobrados se conservan.
+  </div>
+  <button type="button" class="btn-sm btn-danger-soft btn-full" id="btnConfDelPac">Sí, eliminar paciente</button>
+</template>
