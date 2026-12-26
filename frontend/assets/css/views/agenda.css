@@ -2,8 +2,9 @@
    Agenda View (Services, People, Appointments)
    ========================================================= */
 .agenda-tabs {
-  align-self: center;
-  width: min(100%, 720px);
+  align-self: flex-start;
+  width: calc(100% - clamp(28px, 3.6vw, 40px));
+  margin-left: clamp(14px, 1.8vw, 20px);
   padding: 0;
   gap: 12px;
   border: 0;
