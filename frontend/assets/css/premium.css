@@ -464,6 +464,81 @@ select.input-box[aria-invalid="true"] {
     width: min(100%, calc(var(--premium-page-width) + 112px));
   }
 
+  .income-period-controls {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .agenda-appointments-toolbar .period-options-control,
+  .agenda-appointments-toolbar .period-options-row,
+  .agenda-appointments-toolbar .carousel-shell {
+    width: 100%;
+  }
+
+  .agenda-appointments-toolbar .carousel-shell {
+    display: block;
+    flex: 1 1 100% !important;
+  }
+
+  .agenda-appointments-toolbar .carousel-arrow {
+    display: none;
+  }
+
+  .agenda-appointments-toolbar .carousel-track {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+
+  .agenda-appointments-toolbar .carousel-track .pill-tab {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .income-period-controls .carousel-shell,
+  .money-period-controls .carousel-shell {
+    display: block;
+    width: 100%;
+    flex: 1 1 100% !important;
+  }
+
+  .income-period-controls .period-options-control,
+  .money-period-controls .period-options-control {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .income-period-controls .period-options-row,
+  .money-period-controls .period-options-row {
+    width: 100%;
+  }
+
+  .income-period-controls .carousel-arrow,
+  .money-period-controls .carousel-arrow {
+    display: none;
+  }
+
+  .income-period-controls .carousel-track,
+  .money-period-controls .carousel-track {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    padding: 2px 0;
+  }
+
+  .income-period-controls .carousel-track .pill-tab,
+  .money-period-controls .carousel-track .pill-tab {
+    width: 100%;
+    min-width: 0;
+    padding-right: 3px;
+    padding-left: 3px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
   .money-page > .money-navigation-row {
     display: block;
     padding: 0;
@@ -553,7 +628,7 @@ select.input-box[aria-invalid="true"] {
   }
 
   .agenda-tabs {
-    width: min(100%, 760px);
+    width: calc(100% - clamp(28px, 3.2vw, 40px));
     gap: 12px;
     padding: 6px;
     border: 1px solid var(--outline-variant);

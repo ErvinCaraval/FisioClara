@@ -19,7 +19,7 @@ El frontend nunca usa el nombre interno `backend` como dirección en el navegado
 - `docker/compose/compose.yaml`: stack completo de desarrollo, con un perfil opcional para el proxy HTTPS local.
 - `docker/compose/compose.production.yaml`: stack de producción con imágenes publicadas y el mismo perfil opcional de proxy local.
 - `docker/compose/compose.database.yaml`: alternativa independiente que inicia PostgreSQL y pgAdmin; no reemplaza los stacks completos.
-- `scripts/`: iniciadores de desarrollo y producción, publicación de imágenes y limpieza de recursos.
+- `scripts/`: iniciadores de desarrollo y producción, publicación de imágenes y limpieza de recursoss.
 
 Para iniciar solo PostgreSQL y pgAdmin, desde la raíz:
 

@@ -133,7 +133,7 @@
 
   .agenda-page > .agenda-navigation-disclosure {
     align-self: center;
-    width: min(100%, 720px);
+    width: calc(100% - clamp(28px, 3.2vw, 40px));
   }
 
   .money-page > .money-navigation-row {
@@ -909,6 +909,7 @@
 
   .agenda-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-left: 0;
     gap: 8px;
   }
 
