@@ -1,119 +1,509 @@
-# FisioClara
+# Resumen consolidado de la documentación de FisioClara
 
-FisioClara es una aplicación web progresiva para administrar la agenda de una consulta de fisioterapia y su operación financiera: pacientes, servicios, citas, cobros, gastos, apartados y períodos cerrados. El frontend se sirve por separado del backend; PostgreSQL conserva el estado de la aplicación.
+Este archivo consolida la información principal contenida en la documentación anterior del proyecto. Es un resumen operativo: describe arquitectura, funcionamiento, seguridad, despliegue, pruebas, diseño, auditorías y limitaciones conocidas sin reproducir los documentos originales.
 
-## Inicio rápido
+## 1. Producto y propósito
 
-### Desarrollo
+FisioClara es una PWA para una consulta de fisioterapia independiente. Permite administrar pacientes, servicios, citas, cobros e ingresos, gastos, ahorro o dinero reservado, diezmo, períodos financieros cerrados, historial y reportes.
 
-1. Instala Docker Engine con Docker Compose y crea `.env.development` en la raíz a partir de `.env.example`. Consulta [DOCKER.md](./DOCKER.md) para las variables necesarias; no compartas ni confirmes ese archivo.
-2. Desde la raíz, ejecuta:
+La aplicación está orientada a usuarios individuales y también incluye una consola administrativa para cuentas autorizadas. Sus módulos principales son:
 
-   ```sh
-   ./scripts/run-development.sh
-   ```
+- Resumen: panorama financiero del período y citas del día.
+- Agenda: citas, pacientes y servicios.
+- Dinero: ingresos, gastos, apartados, análisis y proyección.
+- Historial: períodos cerrados y movimientos.
+- Administración: usuarios, permisos y consultas de administración.
+- Ayuda: centro de ayuda, FAQ, checklist y recorridos guiados.
 
-El script construye las imágenes, inicia los servicios en segundo plano, espera a que estén listos y muestra el enlace del frontend. Si el callback de Google OAuth es `https://localhost:4173/api/auth/google/callback`, también configura el proxy HTTPS local.
+## 2. Arquitectura técnica
 
-Para ver los logs:
-
-```sh
-docker compose --env-file .env.development --project-name fisioclara-dev -f docker/compose/compose.yaml logs -f
+```text
+Navegador/PWA
+  -> Frontend (Nginx/Vite)
+  -> API Node.js
+  -> PostgreSQL
 ```
 
-Para detener desarrollo sin borrar los datos:
+### Frontend
 
-```sh
-docker compose --env-file .env.development --project-name fisioclara-dev --profile local-https -f docker/compose/compose.yaml down
-```
+- JavaScript modular.
+- Renderizado con plantillas, presenters, controladores y vistas.
+- PWA con caché y service worker.
+- CSS organizado por tokens, base, layout, componentes y vistas.
+- Rutas principales: resumen, agenda, dinero e historial.
+- El estado local se sincroniza con el backend y mantiene una copia en el navegador.
+
+### Backend
+
+- Node.js con módulos ES.
+- API HTTP bajo `/api`.
+- OAuth Google, sesiones, autorización y protección CSRF.
+- Validación de estado y estructuras financieras.
+- Cálculos de métricas, fórmulas de gastos y proyecciones.
+- Administración de cierre de períodos y conciliación de diezmo.
+
+### Base de datos
+
+- PostgreSQL, sin ORM.
+- Migraciones versionadas y privilegios separados para aplicación y migraciones.
+- Esquemas por usuario/tenant en instalaciones multiusuario.
+- Protección de registros cerrados y revisión optimista.
+- Las migraciones deben ejecutarse bajo los procedimientos documentados y no a la base equivocada.
+
+## 3. Estructura del repositorio
+
+- `frontend/`: PWA, vistas, controladores, presenters, plantillas, CSS y exportaciones.
+- `backend/`: API, autenticación, autorización, validación y cálculos financieros.
+- `database/`: esquema, migraciones, scripts y adaptador PostgreSQL.
+- `tests/`: pruebas frontend, backend, base de datos, QA, seguridad y E2E.
+- `docker/compose/`: Compose de desarrollo y producción.
+- `docker/`: configuración de proxy y TLS local.
+- `scripts/`: ejecución, publicación y limpieza de entornos.
+- `docs/`: documentación técnica, operativa y de QA.
+
+Los manifiestos npm están separados por paquete y en la raíz existe orquestación general.
+
+## 4. Flujo de datos y operaciones
+
+1. El navegador obtiene el estado remoto y conserva una copia local.
+2. Las mutaciones se sincronizan mediante la API de estado.
+3. El backend valida estructura y relaciones antes de persistir.
+4. Las métricas se calculan por el rango seleccionado.
+5. Los períodos cerrados protegen movimientos y registros históricos.
+6. Las plantillas usan escape HTML por defecto.
+
+Las operaciones críticas usan confirmaciones, revisión esperada y protección adicional en backend. El cierre de período no debe considerarse reversible.
+
+## 5. API HTTP
+
+Las convenciones generales incluyen autenticación por sesión, respuestas JSON y cabeceras CSRF en mutaciones.
+
+Superficies documentadas:
+
+- Salud: `/api/health`.
+- OAuth y sesión: Google login/callback, sesión y logout.
+- Estado: consulta, escritura, respaldo/restauración y reinicio.
+- Métricas: rangos y cifras financieras.
+- Gastos: vista previa de fórmulas.
+- Proyecciones.
+- Conciliación de diezmo y gastos recurrentes.
+- Administración: usuarios, permisos y datos administrativos.
+- Historial y eliminación de períodos cerrados.
+
+Los contratos HTTP deben conservarse salvo cambios deliberados y probados.
+
+## 6. Autenticación, sesiones y seguridad
+
+- Inicio de sesión Google.
+- Protección PKCE, nonce, state y validación de emisor.
+- Sesiones aleatorias guardadas como hash.
+- Cookies `HttpOnly`, `SameSite=Lax` y `Secure` según el entorno.
+- CSRF en mutaciones.
+- Identificador de pestaña vinculado a la sesión.
+- Control de acceso por rol para administración.
+- Aislamiento por esquema o contexto autorizado.
+- Límites de tasa en API/OAuth.
+- Cabeceras CSP, HSTS, Permissions-Policy y anti-sniffing.
+- Separación de credenciales y bases entre desarrollo, pruebas y producción.
+
+Los documentos señalan como riesgos altos o medios una URL mal configurada, credenciales reales expuestas, OAuth real sin credenciales controladas y pruebas visuales sin base comparativa estable.
+
+## 7. Configuración, Docker y despliegue
+
+### Desarrollo local
+
+- Compose construye imágenes desde el código local.
+- PostgreSQL interno no se publica al host en producción.
+- En desarrollo, el puerto publicado puede limitarse a `127.0.0.1`.
+- Existe un proxy HTTPS local opcional para OAuth.
+- Los scripts deben usarse desde la raíz y con archivos de entorno separados.
 
 ### Producción
 
-Configura `.env.production` a partir de `.env.example` y define las credenciales de Docker Hub, PostgreSQL y OAuth con un dominio HTTPS real. Usa credenciales diferentes a las de desarrollo. Desde la raíz, ejecuta:
+- Compose de producción usa imágenes publicadas.
+- Deben configurarse dominios HTTPS, OAuth, PostgreSQL y credenciales de despliegue reales.
+- Las credenciales de producción deben ser diferentes a las de desarrollo.
+- Los volúmenes y datos son persistentes; eliminarlos es irreversible.
 
-```sh
-./scripts/run-production.sh
-```
+### Vercel
 
-El script descarga las imágenes publicadas, inicia los servicios en segundo plano, espera a que estén listos y muestra el enlace del frontend. Para consultar logs:
+- Desarrollo y producción deben usar bases separadas.
+- Las variables sensibles deben configurarse como secretos del proveedor.
+- Las migraciones deben ejecutarse con la URL administrativa correcta.
+- Se recomienda despliegues con HTTPS real y OAuth configurado para el dominio objetivo.
 
-```sh
-docker compose --env-file .env.production --project-name fisioclara -f docker/compose/compose.production.yaml logs -f
-```
+### Neon
 
-Publica nuevas imágenes con `./scripts/publish-dockerhub.sh`. Para eliminar los contenedores y los volúmenes de datos de ambos entornos existe `./scripts/remove-fisioclara.sh`; pide confirmación y borra los datos de forma irreversible.
+- Neon proporciona PostgreSQL, no necesariamente el frontend ni el backend.
+- `DATABASE_URL` se usa para consultas con pool y `DATABASE_URL_UNPOOLED` para operaciones directas/migraciones.
+- Los contextos locales de Neon deben mantenerse fuera de Git.
 
-### Neon PostgreSQL
+## 8. Diseño visual y experiencia de usuario
 
-El contexto local de Neon se guarda en `database/.neon` (ignorado por Git) y la política del proyecto está en `database/neon.ts`, con sus dependencias dentro del paquete `database/`. Revisa cualquier cambio de política antes de aplicarlo:
+El frontend pasó por transformaciones Material 3 y una capa premium posterior.
 
-```sh
-npm --prefix database run neon:plan
-npm --prefix database run neon:deploy
-```
+Principios consolidados:
 
-El backend usa `pg`: `DATABASE_URL` (pooler) para las consultas de la aplicación y `DATABASE_URL_UNPOOLED` (directa) para las migraciones. Para ejecutar la aplicación localmente contra Neon, abre dos terminales:
+- Paleta verde/teal profesional con superficies neutras.
+- Tipografía legible y jerarquía clara.
+- Bordes, radios y elevaciones coherentes.
+- Navegación primaria diferenciada de acciones secundarias.
+- Estados vacíos con orientación.
+- Modales y hojas inferiores adaptadas a escritorio y móvil.
+- Carruseles de períodos y filtros adaptables.
+- Controles táctiles de al menos tamaños apropiados.
+- Reducción de contenido repetido y revelado progresivo de información secundaria.
 
-```sh
-npm --prefix backend run start:neon
-npm --prefix frontend run dev:neon
-```
+Auditorías posteriores identificaron y abordaron:
 
-Los scripts `.sh` del proyecto solo orquestan Docker Compose; no crean manifiestos npm. La raíz conserva un `package.json` con scripts generales y dependencias compartidas; `frontend/`, `backend/` y `database/` también tienen sus propios manifiestos. Los paquetes que usan `package-lock.json` lo mantienen junto al manifiesto para fijar las dependencias. Neon proporciona PostgreSQL, no aloja el frontend ni el backend. Para producción, configura las variables como secretos del proveedor donde alojes la aplicación.
+- Contadores `undefined` en fallbacks de Resumen.
+- Navegación y anchos inconsistentes entre Agenda y Dinero.
+- Espaciado móvil que no se aplicaba por contenedores incorrectos.
+- Cuadrículas de servicios/personas desalineadas.
+- Acciones de Gastos con tamaños y estilos desiguales.
+- Texto secundario con contraste insuficiente.
+- Indicadores financieros repetidos.
+- Necesidad de una sola personalización de período en contextos apropiados.
+- Ayuda y navegación que podían ser más simples y directas.
 
-## Arquitectura
+## 9. Navegación y vistas principales
 
-```text
-Navegador → frontend (Nginx/Vite) → API Node.js → PostgreSQL
-```
+### Resumen
 
-El frontend envía las llamadas al mismo origen bajo `/api`; Nginx o Vite las reenvía al backend. El backend valida las solicitudes, aplica las reglas del dominio, administra las sesiones de Google y persiste los datos mediante el adaptador PostgreSQL. El backend ejecuta las migraciones pendientes al iniciar.
+- Métricas del período.
+- Ganancia o saldo estimado.
+- Ingresos, gastos, citas realizadas y pendiente por cobrar.
+- Agenda del día.
+- Navegación y personalización de períodos.
 
-| Componente | Responsabilidad |
-| --- | --- |
-| `frontend/` | PWA, vistas, controladores, presentadores, reglas de interfaz, plantillas, estilos y exportaciones. |
-| `backend/` | API HTTP, autenticación, autorización, validación y cálculos financieros del servidor. |
-| `database/` | Esquema relacional, migraciones y adaptador de PostgreSQL. |
-| `tests/` | Pruebas unitarias por componente y pruebas E2E de Playwright. |
-| `docker/compose/` | Manifiestos Compose de desarrollo, producción y PostgreSQL/pgAdmin independiente. |
-| `docker/` | Configuración Nginx del proxy HTTPS local. |
-| `scripts/` | Iniciadores de entornos, publicación de imágenes y limpieza. |
-| `docs/` | Guías funcionales, técnicas, de desarrollo y despliegue. |
+### Agenda
 
-El Compose de desarrollo (`docker/compose/compose.yaml`) construye desde el código local. El de producción (`docker/compose/compose.production.yaml`) usa imágenes publicadas. Todos los manifiestos Compose están en `docker/compose/` y los iniciadores en `scripts/`. El perfil opcional `local-https` habilita el proxy para OAuth local; los scripts lo activan cuando corresponde. La persistencia de PostgreSQL queda aislada por proyecto Compose.
+- Citas, pacientes y servicios.
+- Filtros por estado.
+- Períodos diarios, semanales, quincenales, mensuales, trimestrales, semestrales y anuales.
+- Recurrencias, pagos y estados de citas.
+- Acciones de creación, edición y cancelación según restricciones.
 
-## Desarrollo y verificaciones
+### Dinero
 
-Instala las dependencias de cada paquete una vez:
+- Ingresos manuales y cobros asociados a citas.
+- Gastos pagados y pendientes.
+- Categorías y frecuencia de gastos.
+- Apartados o dinero reservado y ahorro.
+- Diezmo y aportes.
+- Análisis financiero y proyección.
+- Cierre de períodos desde el contexto apropiado.
 
-```sh
-npm --prefix database ci
-npm --prefix backend ci
-npm --prefix frontend ci
-```
+### Historial
 
-Desde la raíz, ejecuta las comprobaciones:
+- Períodos cerrados.
+- Movimientos asociados.
+- Cifras consolidadas.
+- Descargas en formatos disponibles.
+- Restricciones para borrar o modificar períodos cerrados.
 
-```sh
-npm --prefix database run check
-npm --prefix database test
-npm --prefix backend test
-npm --prefix frontend test
-npm --prefix frontend run build
-```
+## 10. Períodos financieros
 
-Las pruebas de `database` y `backend` se conectan a PostgreSQL; ejecútalas contra una base de pruebas desechable, nunca contra producción. Las pruebas unitarias del frontend y el build no requieren la base activa.
+Las vistas ofrecen periodicidades diaria, semanal, quincenal, mensual, trimestral, semestral y anual. Los períodos pueden usar valores naturales del calendario o rangos personalizados según la frecuencia.
 
-Las pruebas E2E requieren PostgreSQL accesible con la configuración de `.env.development` y Chromium disponible:
+Puntos operativos:
 
-```sh
-npm --prefix frontend run test:e2e
-```
+- El usuario debe saber qué período está consultado y qué fechas comprende.
+- La navegación puede avanzar o retroceder sin cerrar automáticamente el período anterior.
+- Los movimientos quedan asociados al período seleccionado o a su fecha efectiva según la lógica del módulo.
+- Las personalizaciones pueden estar bloqueadas cuando el período tiene movimientos o está cerrado.
+- Un período cerrado conserva citas, ingresos, gastos y aportes según las reglas de la aplicación.
+- Cierres están protegidos por requisitos de rango, movimientos y superposición.
 
-El `package.json` de la raíz no configura workspaces npm; cada componente conserva scripts y dependencias propias, que se ejecutan con `npm --prefix`.
+Al cerrar un período se archivan los movimientos permitidos y se restringen modificaciones posteriores. Es una operación destructiva desde el punto de vista operativo y debe explicarse antes de confirmar.
 
-## Documentación
+## 11. Diezmo, ganancia y apartados
 
-- [DOCKER.md](./DOCKER.md): Compose, variables de entorno, HTTPS local, publicación, despliegue, respaldos y solución de problemas.
-- [Informes QA y pruebas](./qa/TEST_EXECUTION_REPORT.md): resultados, defectos, regresiones, inventario y casos de prueba.
-- [Informes de diseño](./design/INFORME_TRANSFORMACION_MATERIAL_DESIGN_3.md): transformación Material Design 3 y rediseño premium.
+La documentación distingue:
+
+- Ingresos recibidos.
+- Gastos pagados.
+- Ganancia antes de reglas.
+- Diezmo confirmado o estimado.
+- Ganancia posterior al diezmo.
+- Dinero reservado mediante reglas y aportes.
+
+El diezmo se calcula con la regla configurada sobre la base definida por el sistema y no debe presentarse como definitivo mientras el período está abierto si la aplicación lo marca como estimado. La documentación recomienda explicar siempre sobre qué valor se calcula y cuándo se confirma.
+
+“Apartados” es el término técnico conservado en partes de la interfaz para reglas y dinero reservado. La presentación de usuario debe acompañarlo con lenguaje cotidiano, por ejemplo «dinero reservado».
+
+## 12. Centro de ayuda y onboarding
+
+El sistema incluye:
+
+- Botón flotante de ayuda.
+- Centro lateral/panel responsive.
+- Guías paso a paso.
+- Checklist de primeros pasos.
+- FAQ agrupadas.
+- Recorridos contextuales.
+- Explicaciones de práctica sin guardar cambios.
+
+La ayuda debe cubrir navegación, configuración inicial, servicios, pacientes, citas, ingresos, gastos, períodos, diezmo, indicadores, cierres, respaldo y administración.
+
+Las instrucciones deben coincidir con los selectores reales y evitar abrir o cerrar vistas inesperadamente. Los recorridos se diseñaron para practicar sin modificar datos reales.
+
+## 13. Pruebas y QA
+
+Tipos de cobertura:
+
+- Pruebas unitarias frontend y backend.
+- Pruebas de dominio y presentadores.
+- Pruebas de base de datos y migraciones.
+- Pruebas de seguridad.
+- Integración API/estado.
+- Playwright E2E.
+- Pruebas responsive y visuales.
+- Pruebas de carga o resistencia cuando el entorno lo permite.
+- OAuth real y despliegue real con cuentas/entornos controlados.
+
+Comandos generales documentados:
+
+- `npm run build`.
+- `npm run test:frontend`.
+- `npm run test:backend`.
+- `npm run test:database`.
+- `npm run test:e2e`.
+- Suites `qa:*` para cobertura completa, seguridad, regresión, rendimiento y matrices.
+
+Resultados consolidados reportados en distintos documentos incluyen cientos de pruebas unitarias y suites E2E en varios navegadores. Algunos documentos son históricos y sus cifras pueden quedar desactualizadas; se debe considerar la ejecución más reciente.
+
+## 14. Hallazgos de QA y seguridad
+
+Fortalezas reportadas:
+
+- Separación clara de capas.
+- Migraciones versionadas.
+- Validación integral del estado.
+- Protección de períodos cerrados.
+- Presencia de Playwright y suites de dominio.
+
+Defectos o riesgos documentados:
+
+- Compatibilidad PostgreSQL 16 respecto a directivas generadas por PostgreSQL 17.
+- Precondiciones E2E obsoletas.
+- Riesgos de configurar una URL contra una base no aislada.
+- Necesidad de rotar credenciales si fueron expuestas.
+- OAuth real no puede automatizarse sin credenciales controladas.
+- Pruebas visuales necesitan comparativas estables.
+- Pruebas locales no sustituyen producción.
+- Cobertura incompleta en OAuth completo, cierres administrativos multiusuario, cross-browser exhaustivo y resistencia prolongada.
+
+## 15. Limitaciones de testing
+
+- OAuth real depende de cuentas y consentimiento externo.
+- Reproducción visual debe comparar la misma versión, navegador y datos.
+- Carga local no sustituye rendimiento de producción.
+- Entornos externos pueden depender de DNS, proxy, TLS y secretos.
+- La limpieza y aislamiento de bases es parte esencial de las pruebas.
+- Las cuentas reales no deben usarse como datos de prueba.
+
+## 16. Problemas pendientes o reiterados
+
+- Mantener actualizadas las cifras de ejecución QA.
+- Ejecutar OAuth real y despliegue real con credenciales controladas.
+- Ampliar pruebas visuales cross-browser y matrices responsive.
+- Verificar recuperación prolongada y carga sostenida.
+- Completar pruebas reales de usuario en flujos críticos.
+- Mantener Ayuda y recorridos sincronizados con la interfaz.
+- Revisar que términos financieros sean comprensibles sin alterar fórmulas.
+
+## 17. Estado de UX/UI consolidado
+
+Auditorías UX/UI documentaron:
+
+- Necesidad de contenido financiero más claro y menos repetitivo.
+- Importancia de jerarquía visual y estados vacíos orientadores.
+- Navegación secundaria demasiado ancha o inconsistente.
+- Espaciados móvil que podían no aplicarse.
+- Acciones secundarias con estilos débiles o tamaños desiguales.
+- Indicadores técnicos o términos financieros difíciles de comprender.
+- Necesidad de no ocultar funciones importantes tras demasiados desplegables.
+
+Intervenciones posteriores buscaban:
+
+- Navegación horizontal limpia en escritorio y compacta en móvil.
+- Tarjetas y superficies más consistentes.
+- Ayuda más detallada y contextual.
+- Lenguaje cotidiano junto a términos precisos.
+- Formularios con instrucciones cercanas al campo.
+- Confirmaciones claras para operaciones destructivas.
+- Controles táctiles y modales dentro del viewport.
+
+Estas mejoras deben verificarse en el entorno desplegado y con datos reales.
+
+## 18. Documentación operativa relacionada
+
+La documentación anterior cubre además:
+
+- Docker y Docker Hub.
+- Migraciones PostgreSQL.
+- Esquema y Neon.
+- API HTTP.
+- Guía de testing.
+- Estrategia y catálogo de casos.
+- Inventario de testing.
+- Limitaciones de pruebas.
+- Reportes de ejecución.
+- Pruebas manuales de proyección.
+- Auditorías y informes finales por fase.
+- Informes de transformación Material 3 y premium.
+
+Para cambios futuros, la fuente de verdad debe ser el código actual y las pruebas más recientes; los informes históricos deben tratarse como registros de fases anteriores.
+
+## 19. Rutas de usuario y administración
+
+La aplicación principal utiliza rutas amigables para las vistas principales:
+
+- `/resumen`: panorama financiero y citas del día.
+- `/agenda`: citas, pacientes y servicios.
+- `/dinero`: ingresos, gastos, apartados, análisis y proyección.
+- `/historial`: períodos cerrados y movimientos.
+
+El portal administrativo puede estar disponible en una ruta o aplicación separada según el despliegue y las autorizaciones. Los usuarios administradores pueden revisar cuentas, permisos y ciertos datos financieros en modo controlado.
+
+## 20. Endpoints principales
+
+Los endpoints HTTP documentados incluyen:
+
+- `GET /api/health`.
+- `GET|POST /api/auth/google`, `GET /api/auth/google/callback`, `GET /api/auth/session` y `POST /api/auth/logout`.
+- `GET|PUT /api/state`.
+- `POST /api/state/reset` y `POST /api/backup/restore`.
+- `POST /api/periods/closed/delete`.
+- `GET /api/metrics`.
+- `POST /api/expenses/formula/preview`.
+- `GET /api/finance/projections`.
+- `POST /api/tithe/reconcile`.
+- `GET|POST /api/cron/recurring-expenses`.
+- `/api/admin/*` para operaciones administrativas autorizadas.
+- `/api/onboarding/progress` para progreso de ayuda y recorridos.
+
+Las rutas exactas deben verificarse en `backend/src/routes`, `backend/src/router.js` y `backend/src/server.js` antes de integrar clientes externos.
+
+## 21. Modelo funcional de datos
+
+Los conceptos principales del estado de FisioClara incluyen:
+
+- Pacientes y sus datos administrativos.
+- Servicios, precios, duración y ubicación habitual.
+- Citas, recurrencias, estados, pagos y relaciones con servicios/pacientes.
+- Cobros, ingresos manuales, fuentes y devoluciones.
+- Gastos, categorías, frecuencia y estado de pago.
+- Reglas de ahorro/apartados y entregas o aportes.
+- Regla de diezmo y cálculo asociado.
+- Configuración de períodos por frecuencia y rangos personalizados.
+- Períodos cerrados y movimientos archivados.
+- Preferencias visuales y progreso de onboarding.
+- Usuarios, sesiones y datos administrativos autorizados.
+
+No se debe cambiar el modelo de datos ni las reglas financieras solo por motivos visuales.
+
+## 22. Organización del frontend
+
+Capas principales:
+
+- `frontend/src/core/`: estado, API, rutas, plantillas y utilidades.
+- `frontend/src/controllers/`: coordinación de acciones de cada vista.
+- `frontend/src/presenters/`: preparación de modelos para plantillas.
+- `frontend/src/views/`: renderizado específico de Resumen, Agenda, Dinero e historial.
+- `frontend/src/onboarding/`: ayuda, recorridos y progreso.
+- `frontend/templates/`: páginas, vistas y modales.
+- `frontend/assets/css/`: tokens, layout, componentes y CSS responsive.
+- `frontend/public/`: recursos PWA.
+
+El diseño reutiliza plantillas y componentes compartidos siempre que sea razonable. La compilación genera los artefactos distribuidos en `frontend/dist/`.
+
+## 23. Comandos de desarrollo y pruebas
+
+Desde la raíz:
+
+- `npm run build`: compila el frontend.
+- `npm run test:frontend`: pruebas unitarias frontend.
+- `npm run test:backend`: pruebas backend.
+- `npm run test:database`: pruebas de base de datos.
+- `npm run test:e2e`: suites Playwright frontend con PostgreSQL configurado.
+- `npm run qa:unit`: unidades QA.
+- `npm run qa:integration`: integración QA.
+- `npm run qa:security`: seguridad.
+- `npm run qa:e2e:matrix`: matriz Playwright de escritorio y móvil.
+- `npm run qa:all`: conjunto amplio de guardas, compilación, QA y suites disponibles.
+
+Los scripts pueden requerir Docker, PostgreSQL, variables de entorno, OAuth real o bases controladas. Los secretos no deben copiarse a reportes ni confirmarse en Git.
+
+## 24. Docker
+
+Los manifiestos Compose están en `docker/compose/`. Los scripts de raíz orquestan desarrollo, producción y limpieza.
+
+Operaciones habituales:
+
+- Desarrollo: `./scripts/run-development.sh`.
+- Logs: Compose con el proyecto y archivo de entorno adecuados.
+- Producción: `./scripts/run-production.sh`.
+- Publicación de imágenes: `./scripts/publish-dockerhub.sh`.
+- Eliminación irreversible: `./scripts/remove-fisioclara.sh`.
+
+El proxy HTTPS local opcional usa el perfil `local-https` y puede ser necesario para OAuth local.
+
+## 25. Migraciones y esquema
+
+Las migraciones están versionadas en `database/migrations/` y se apoyan en scripts y chequeos del paquete `database/`.
+
+Comprobaciones comunes:
+
+- `npm --prefix database run check`.
+- `npm --prefix database test`.
+- `npm --prefix database run schema:check`.
+- Scripts de migración Neon según la configuración del proyecto.
+
+Una URL de aplicación no debe confundirse con una URL administrativa de migraciones. PostgreSQL debe estar aislado y la política de seguridad del esquema debe revisarse antes de desplegar.
+
+## 26. Seguridad operativa
+
+- Mantener secretos fuera de Git y reportes.
+- Usar bases separadas para desarrollo, pruebas y producción.
+- Rotar credenciales si podrían haber sido expuestas.
+- Mantener PostgreSQL protegido y sin privilegios innecesarios.
+- Conservar CSRF, autorización y validación de sesiones.
+- Revisar cabeceras, OAuth, CSP y cookies en producción.
+- No usar cuentas reales como datos de prueba.
+- Confirmar cualquier operación destructiva y su alcance.
+
+## 27. Estado actual conocido
+
+El proyecto contiene documentación histórica que puede citar cifras o estados de fases anteriores. Se deben usar como registro, no como sustituto del estado actual del código y de la ejecución más reciente.
+
+Los pendientes comunes mencionados por auditorías incluyen:
+
+- OAuth real con cuentas controladas.
+- Pruebas visuales cross-browser más amplias.
+- Pruebas reales de usuario.
+- Resistencia prolongada y carga sostenida.
+- Ejecución completa de suites con secretos y bases disponibles.
+- Sincronización continua entre interfaz, ayuda y recorridos.
+
+## 28. Criterios para cambiar el proyecto
+
+Antes de modificar el frontend:
+
+1. Comprender la vista, su controlador y presenter.
+2. Revisar plantilla y CSS asociado.
+3. Conservar contratos API y reglas financieras.
+4. Considerar escritorio y smartphone.
+5. Verificar accesibilidad y estados vacíos/carga/error.
+6. Ejecutar build y pruebas relacionadas.
+
+Antes de modificar base de datos o backend:
+
+1. Revisar migraciones y aislamiento de esquema.
+2. Separar URL de aplicación y migraciones.
+3. Conservar autorización, CSRF y sesiones.
+4. Ejecutar pruebas de base de datos y seguridad.
+5. Evitar usar datos reales para pruebas.
+
+Este README es el único documento consolidado solicitado dentro de `Docs/`. Para decisiones de implementación debe prevalecer el código actual y las pruebas verificables.
