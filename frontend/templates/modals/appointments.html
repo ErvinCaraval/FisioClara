@@ -23,6 +23,7 @@
     </div>
     <select id="citPac" class="input-box hidden"></select>
     {{/hasPatients}}
+    <span class="field-help">Si la persona no aparece, puedes agregarla desde este formulario.</span>
   </div>
 
   <div class="field-group">
@@ -55,10 +56,12 @@
     <div class="field-group">
       <label class="field-label" for="citFecha">Fecha</label>
       <input type="date" id="citFecha" class="input-box" value="{{defaultDate}}" />
+      <p class="field-help">Día en que ocurrirá la atención.</p>
     </div>
     <div class="field-group">
       <label class="field-label" for="citInicio">Hora</label>
       <input type="time" id="citInicio" class="input-box" value="{{defaultStart}}" />
+      <p class="field-help">Hora de inicio de la cita.</p>
     </div>
   </div>
 
@@ -282,10 +285,12 @@
   <div class="field-group">
     <label class="field-label" for="npNom">Nombre completo o alias</label>
     <input type="text" id="npNom" class="input-box" value="{{name}}" placeholder="Ej. Laura Pérez" required />
+    <p class="field-help">Es el nombre que aparecerá en la agenda.</p>
   </div>
   <div class="field-group">
     <label class="field-label" for="npIni">Iniciales</label>
     <input type="text" id="npIni" class="input-box" value="{{initials}}" placeholder="L.P." maxlength="6" />
+    <p class="field-help">Opcional. Si las dejas vacías, la aplicación puede usar las iniciales del nombre.</p>
   </div>
   <div class="field-group">
     <span class="field-label">Servicios que recibe</span>
@@ -316,10 +321,12 @@
     <div class="field-group">
       <label class="field-label" for="npTel">Teléfono</label>
       <input type="tel" id="npTel" class="input-box" value="{{phone}}" placeholder="310 555 0000" />
+      <p class="field-help">Opcional. Incluye solo números y símbolos habituales.</p>
     </div>
     <div class="field-group">
       <label class="field-label" for="npPag">Pagador habitual</label>
       <input type="text" id="npPag" class="input-box" value="{{payer}}" />
+      <p class="field-help">Quién suele pagar: el paciente, un familiar o una empresa.</p>
     </div>
   </div>
   <div class="field-group">

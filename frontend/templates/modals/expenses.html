@@ -41,6 +41,7 @@
     <div class="field-group">
       <label class="field-label" for="registroGastoValor">Valor por gasto (COP)</label>
       <input type="number" id="registroGastoValor" class="input-box num" min="1" step="1" placeholder="Ej. 25.000" />
+      <p class="field-help">Monto de cada gasto individual. El resumen calcula el total del rango.</p>
     </div>
   </section>
   <section class="expense-schedule-section" aria-labelledby="expenseRegisterDatesTitle">
@@ -51,10 +52,12 @@
       <div class="field-group">
         <label class="field-label" for="registroGastoDesde">Desde</label>
         <input type="date" id="registroGastoDesde" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultStart}}" required />
+        <p class="field-help">Primera fecha en la que puede ocurrir el gasto.</p>
       </div>
       <div class="field-group">
         <label class="field-label" for="registroGastoHasta">Hasta</label>
         <input type="date" id="registroGastoHasta" class="input-box" min="{{minDate}}" max="{{maxDate}}" value="{{defaultEnd}}" required />
+        <p class="field-help">Última fecha incluida en el rango seleccionado.</p>
       </div>
     </div>
     <p class="expense-register-summary expense-schedule-preview" id="registroGastoRango" aria-live="polite"></p>

@@ -1014,7 +1014,7 @@ test("the financial period close control appears only in Money analysis", () => 
       `The close control should only appear in Money analysis (got ${tab})`
     );
     if (tab === "resumen") {
-      assert.match(html, /Cerrar y guardar período/);
+      assert.match(html, /Guardar y cerrar período/);
       assert.match(html, /period-close-range/);
     }
     assert.doesNotMatch(html, /data-period-jump-date/);

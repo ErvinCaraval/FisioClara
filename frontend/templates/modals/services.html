@@ -6,25 +6,30 @@
   <div class="field-group">
     <label class="field-label" for="srvNom">Nombre del servicio</label>
     <input type="text" id="srvNom" class="input-box" value="{{name}}" placeholder="Ej. Terapia respiratoria" />
+    <p class="field-help">Usa un nombre corto que reconozcas al agendar.</p>
   </div>
   <div class="form-grid-2">
     <div class="field-group">
       <label class="field-label" for="srvVal">Valor base (COP)</label>
       <input type="number" id="srvVal" class="input-box num" value="{{price}}" min="1" step="5000" />
+      <p class="field-help">Precio habitual de una atención.</p>
     </div>
     <div class="field-group">
       <label class="field-label" for="srvDom">Recargo domicilio</label>
       <input type="number" id="srvDom" class="input-box num" value="{{surcharge}}" min="0" step="2000" />
+      <p class="field-help">Valor adicional si se realiza en domicilio. Puede ser $0.</p>
     </div>
   </div>
   <div class="form-grid-2">
     <div class="field-group">
       <label class="field-label" for="srvDur">Duración (min)</label>
       <input type="number" id="srvDur" class="input-box num" value="{{duration}}" min="1" max="1439" step="10" />
+      <p class="field-help">Tiempo habitual de la atención.</p>
     </div>
     <div class="field-group">
       <label class="field-label" for="srvLug">Lugar habitual</label>
       <input type="text" id="srvLug" class="input-box" value="{{place}}" />
+      <p class="field-help">Ejemplo: Consultorio, domicilio o ambos.</p>
     </div>
   </div>
   <button type="button" class="btn-sm btn-primary btn-full" id="btnSaveSrv">Guardar servicio</button>

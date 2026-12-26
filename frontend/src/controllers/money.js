@@ -144,7 +144,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
         ? `Hay ${cobrosPosteriores.length} ingresos, ${gastosPosteriores.length} gastos y ${aportesPosteriores.length} aportes fechados después de hoy; se archivarán también. Ingresos netos: ${formatearCOP(ingresosPosteriores)}; gastos pagados: ${formatearCOP(gastosPagadosPosteriores)}.`
         : "";
       const aceptado = await confirmarDialog({
-        title: "Cerrar período financiero",
+        title: "Guardar y cerrar este período",
         message: [
           `Se guardarán ${cobros.length} ingresos, ${gastos.length} gastos y ${aportes.length} aportes en ${contexto.etiqueta}.`,
           citasPeriodo.length
@@ -154,7 +154,7 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
           mensajeMovimientosFuturos,
           "Después del cierre, los movimientos no se podrán editar ni eliminar. ¿Continuar?"
         ].filter(Boolean).join(" "),
-        confirmLabel: "Cerrar período",
+        confirmLabel: "Sí, guardar y cerrar",
         danger: true
       });
       if (!aceptado) return;
