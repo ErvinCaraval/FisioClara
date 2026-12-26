@@ -83,7 +83,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(guidesView).toBeHidden();
   await expect(faqView).toBeVisible();
   await expect(faqView.locator("h3")).toHaveText("Preguntas frecuentes");
-  await expect(pagina.locator(".onboarding-faq")).toHaveCount(13);
+  await expect(pagina.locator(".onboarding-faq")).toHaveCount(23);
   const faqGroups = pagina.locator(".onboarding-faq-group");
   await expect(faqGroups).toHaveCount(4);
   const periodFaq = faqGroups.nth(0).locator(".onboarding-faq")

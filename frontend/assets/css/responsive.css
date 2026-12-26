@@ -67,7 +67,7 @@
   .modal-sheet {
     width: 100%;
     max-width: none;
-    max-height: calc(92dvh - env(safe-area-inset-bottom));
+    max-height: calc(86dvh - env(safe-area-inset-bottom));
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
@@ -797,7 +797,7 @@
     right: 16px;
     bottom: calc(8px + env(safe-area-inset-bottom));
     left: 16px;
-    height: 68px;
+    height: 72px;
     padding: 5px;
     border: 1px solid var(--outline-variant);
     border-radius: 18px;
@@ -1366,8 +1366,8 @@
 
   .modal-sheet {
     width: 100%;
-    max-height: calc(92vh - env(safe-area-inset-top));
-    max-height: calc(92dvh - env(safe-area-inset-top));
+    max-height: calc(86vh - env(safe-area-inset-top));
+    max-height: calc(86dvh - env(safe-area-inset-top));
     padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
     border-radius: 22px 22px 0 0;
     border-bottom: 0;
