@@ -142,7 +142,8 @@ export async function bootstrapAplicacion() {
     return;
   }
   const loginUrl = new URL("/api/auth/google", window.location.origin);
-  loginUrl.searchParams.set("returnTo", window.location.pathname);
+  const rutaRetorno = window.location.pathname === "/" ? "/resumen" : window.location.pathname;
+  loginUrl.searchParams.set("returnTo", rutaRetorno);
   loginUrl.searchParams.set("tabId", idPestana);
   if (googleLoginButton) {
     googleLoginButton.href = `${loginUrl.pathname}${loginUrl.search}`;

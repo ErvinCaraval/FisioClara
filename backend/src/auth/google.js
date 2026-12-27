@@ -9,7 +9,7 @@ const LOGIN_STATE_TTL_MS = 10 * 60 * 1000;
 const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
 const PATRON_ENLACE_ADMIN = /^[A-Za-z0-9_-]{43}$/;
-const RUTAS_RETORNO_PERMITIDAS = new Set(["/", "/resumen", "/agenda", "/dinero", "/historial", "/admin"]);
+const RUTAS_RETORNO_PERMITIDAS = new Set(["/resumen", "/agenda", "/dinero", "/historial", "/admin"]);
 
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
@@ -33,7 +33,8 @@ function cookieSesion(nombre, token, { secure, maxAge }) {
 }
 
 function normalizarRutaRetorno(ruta) {
-  return RUTAS_RETORNO_PERMITIDAS.has(ruta) ? ruta : "/";
+  if (ruta === "/") return "/resumen";
+  return RUTAS_RETORNO_PERMITIDAS.has(ruta) ? ruta : "/resumen";
 }
 
 function redirigir(
@@ -41,7 +42,7 @@ function redirigir(
   estado,
   stateCookieName,
   secureCookies,
-  rutaRetorno = "/",
+  rutaRetorno = "/resumen",
   sessionCookieName = null,
   adminSetupToken = null
 ) {

@@ -119,7 +119,7 @@ test("Google OAuth rejects invalid state and handles provider cancellation witho
     invalidStateResponse,
     new URL("https://app.example/api/auth/google/callback?state=tampered&code=authorization-code")
   );
-  assert.equal(invalidStateResponse.headers.Location, "/?auth=error");
+  assert.equal(invalidStateResponse.headers.Location, "/resumen?auth=error");
 
   const cancelledState = await startLogin();
   const cancelledResponse = makeResponse();
@@ -128,7 +128,7 @@ test("Google OAuth rejects invalid state and handles provider cancellation witho
     cancelledResponse,
     new URL(`https://app.example/api/auth/google/callback?state=${cancelledState}&error=access_denied`)
   );
-  assert.equal(cancelledResponse.headers.Location, "/?auth=cancelled");
+  assert.equal(cancelledResponse.headers.Location, "/resumen?auth=cancelled");
   assert.equal(tokenExchangeAttempts, 0);
 });
 
@@ -189,7 +189,7 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
   await auth.handleRequest(
     { method: "GET", headers: {} },
     startResponse,
-    new URL(`https://app.example/api/auth/google?tabId=${tabId}&returnTo=%2Fagenda`)
+    new URL(`https://app.example/api/auth/google?tabId=${tabId}&returnTo=%2F`)
   );
   assert.equal(startResponse.statusCode, 302);
   assert.match(startResponse.headers.Location, /accounts\.google\.com/);
@@ -210,7 +210,7 @@ test("Google sign-in provisions a separate tenant for any verified account", asy
   );
 
   assert.equal(callbackResponse.statusCode, 303);
-  assert.equal(callbackResponse.headers.Location, "/agenda");
+  assert.equal(callbackResponse.headers.Location, "/resumen");
   assert.match(callbackResponse.headers["Set-Cookie"][0], new RegExp(`^fisioclara-session-${hash(tabId)}=`));
   assert.match(callbackResponse.headers["Set-Cookie"][1], new RegExp(`^fisioclara-oauth-state-${hash(tabId)}=;`));
   assert.deepEqual(calls.map(([type]) => type), ["user", "tenant", "session"]);
@@ -293,7 +293,7 @@ test("Google sign-in leaves unapproved accounts pending without creating a tenan
   );
 
   assert.equal(callback.statusCode, 303);
-  assert.equal(callback.headers.Location, "/?auth=pending");
+  assert.equal(callback.headers.Location, "/resumen?auth=pending");
   assert.equal(callback.headers["Set-Cookie"].length, 2);
   assert.match(callback.headers["Set-Cookie"][0], new RegExp(`^fisioclara-session-${hash(tabId)}=;`));
 });
@@ -495,7 +495,7 @@ test("Google sign-in does not register identities with an unverified email", asy
     new URL(`https://app.example/api/auth/google/callback?state=${state}&code=authorization-code`)
   );
 
-  assert.equal(callbackResponse.headers.Location, "/?auth=denied");
+  assert.equal(callbackResponse.headers.Location, "/resumen?auth=denied");
   assert.equal(registered, false);
 });
 
