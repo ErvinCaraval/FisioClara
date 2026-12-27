@@ -94,6 +94,7 @@ export function calcularDiezmoMetricas(
       const intervaloGastos = (estado.otrosGastos || [])
         .filter((gasto) => {
           const fecha = obtenerGastoFecha(gasto, fechaCriterio);
+          if (!fecha) return false;
           return movimientoPerteneceAlRango(
             gasto,
             fecha,
