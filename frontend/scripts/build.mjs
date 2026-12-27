@@ -317,6 +317,67 @@ async function main() {
     .replace('<script type="module" src="/src/admin.js"></script>', `<script defer src="/${adminJsRel}"></script>`);
   await fs.writeFile(path.join(DIST, "admin.html"), adminIndice, "utf8");
 
+  await fs.writeFile(path.join(DIST, "privacy.html"), `<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de privacidad · FisioClara</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #18322f; background: #f5faf8; }
+    body { max-width: 760px; margin: 0 auto; padding: 48px 20px; line-height: 1.65; }
+    h1, h2 { color: #08776c; } a { color: #08776c; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Política de privacidad</h1>
+    <p>Última actualización: 27 de diciembre de 2026.</p>
+    <p>FisioClara permite gestionar citas, pacientes, servicios, ingresos, gastos y apartados financieros.</p>
+    <h2>Datos tratados</h2>
+    <p>La aplicación conserva la información necesaria para el funcionamiento de la cuenta: identidad de inicio de sesión, pacientes y alias administrativos, citas, cobros, gastos, categorías y configuración financiera.</p>
+    <h2>Google Calendar</h2>
+    <p>La integración con Google Calendar es opcional. Cuando se autoriza, FisioClara usa el acceso de Calendar para crear, actualizar o eliminar eventos asociados a citas. Los eventos incluyen paciente o alias, servicios, valor, lugar, fecha, hora y estado. No se envían notas clínicas ni teléfonos.</p>
+    <h2>Uso y almacenamiento</h2>
+    <p>Los datos se usan para prestar las funciones solicitadas y sincronizar la cuenta del usuario. Los tokens de renovación de Google se almacenan cifrados en el servidor y se usan únicamente para sincronizar Calendar.</p>
+    <h2>Control del usuario</h2>
+    <p>El usuario puede desconectar Google Calendar desde la aplicación. Al desconectar, FisioClara deja de enviar cambios a Google; los eventos creados anteriormente pueden conservarse en Calendar hasta que el usuario los elimine.</p>
+    <h2>Contacto</h2>
+    <p>Para solicitudes relacionadas con privacidad, escribe a <a href="mailto:ervin.caravali@correounivalle.edu.co">ervin.caravali@correounivalle.edu.co</a>.</p>
+  </main>
+</body>
+</html>`, "utf8");
+
+  await fs.writeFile(path.join(DIST, "terms.html"), `<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Términos del servicio · FisioClara</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #18322f; background: #f5faf8; }
+    body { max-width: 760px; margin: 0 auto; padding: 48px 20px; line-height: 1.65; }
+    h1, h2 { color: #08776c; } a { color: #08776c; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Términos del servicio</h1>
+    <p>Última actualización: 27 de diciembre de 2026.</p>
+    <h2>Uso permitido</h2>
+    <p>FisioClara es una herramienta administrativa para organizar agendas y información financiera. El usuario es responsable de verificar los datos que registra y de mantener la confidencialidad de su cuenta.</p>
+    <h2>Integración con Google Calendar</h2>
+    <p>La sincronización con Google Calendar es opcional. El usuario autoriza que FisioClara cree, modifique o elimine eventos de citas en su cuenta según los cambios realizados en la aplicación.</p>
+    <h2>Limitaciones</h2>
+    <p>Los cálculos financieros mostrados son estimaciones o registros administrativos y no sustituyen asesoría contable, tributaria o legal. El usuario debe conservar respaldos y validar los cierres financieros.</p>
+    <h2>Disponibilidad</h2>
+    <p>FisioClara puede experimentar mantenimientos o interrupciones de terceros, incluidos Google, Vercel y la base de datos. Los datos se conservan mediante la configuración de respaldo y sincronización disponible para la cuenta.</p>
+    <h2>Contacto</h2>
+    <p>Consultas sobre estos términos: <a href="mailto:ervin.caravali@correounivalle.edu.co">ervin.caravali@correounivalle.edu.co</a>.</p>
+  </main>
+</body>
+</html>`, "utf8");
+
   const construirHash = hashContenido(cssHash + jsHash);
   const precacheUrls = [
     "./",
