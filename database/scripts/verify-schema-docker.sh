@@ -7,6 +7,7 @@ CONTAINER_NAME="fisioclara-schema-verify-$$"
 OUTPUT="$DATABASE_DIR/schema.sql"
 TEMP_OUTPUT="$(mktemp)"
 CHECK_ONLY=false
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:17-alpine}"
 
 if [[ "${1:-}" == "--check" ]]; then
   CHECK_ONLY=true
@@ -18,12 +19,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
+pull_attempt=1
+pull_attempts="${POSTGRES_PULL_ATTEMPTS:-5}"
+until docker pull "$POSTGRES_IMAGE"; do
+  if (( pull_attempt >= pull_attempts )); then
+    echo "Error: no se pudo descargar $POSTGRES_IMAGE después de $pull_attempts intentos." >&2
+    echo "Docker Hub respondió con un error de red (por ejemplo 502 Bad Gateway). Reintenta el workflow o verifica el servicio de Docker Hub." >&2
+    exit 1
+  fi
+  echo "No se pudo descargar $POSTGRES_IMAGE (intento $pull_attempt/$pull_attempts). Reintentando en 10 segundos..." >&2
+  sleep 10
+  ((pull_attempt+=1))
+done
+
 docker run -d \
   --name "$CONTAINER_NAME" \
   -e POSTGRES_USER=fisioclara_verify \
   -e POSTGRES_PASSWORD=fisioclara_verify \
   -e POSTGRES_DB=fisioclara_verify \
-  postgres:17-alpine >/dev/null
+  "$POSTGRES_IMAGE" >/dev/null
 
 DATABASE_READY=false
 for _ in $(seq 1 60); do
