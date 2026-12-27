@@ -156,12 +156,7 @@
           <strong>Aportes a reglas automáticas</strong>
           <strong class="num">Total aportado {{ruleContributionTotal}}</strong>
         </div>
-        {{#ruleContributions}}
-        <div class="history-period-savings-row">
-          <span>{{ruleName}} · {{date}}</span>
-          <strong class="num">{{amount}}</strong>
-        </div>
-        {{/ruleContributions}}
+        <p>Fechas, reglas y montos individuales aparecen en el registro de movimientos de este período.</p>
       </section>
       {{/hasRuleContributions}}
       {{#hasMovementsAfterClose}}

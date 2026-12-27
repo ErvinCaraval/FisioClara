@@ -36,14 +36,6 @@ function periodoCarousel(configuracion, section, opciones) {
   });
 }
 
-function formatearCompactoGraficaEtiqueta(monto, formatearCOP) {
-  const abs = Math.abs(Math.round(monto || 0));
-  if (abs === 0) return "$0";
-  if (abs >= 1000000) return `${monto < 0 ? "-" : ""}$${(abs / 1000000).toFixed(1).replace(".0", "")}M`;
-  if (abs >= 10000) return `${monto < 0 ? "-" : ""}$${Math.round(abs / 1000)}k`;
-  return formatearCOP(monto);
-}
-
 function representarIngreso(modelo) {
   const {
     info: informacion,
@@ -345,41 +337,36 @@ function representarAnalisis(modelo) {
 
   const barraValues = [
     {
-      x: 28,
-      textX: 49,
+      x: 20,
       height: barraHeight.income,
       label: "Ingresos",
-      valueLabel: formatearCompactoGraficaEtiqueta(metricas.ingresos, formatearCOP),
+      valueLabel: formatearCOP(metricas.ingresos),
       color: "var(--primary)"
     },
     {
-      x: 104,
-      textX: 125,
+      x: 86,
       height: barraHeight.expenses,
       label: "Gastos",
-      valueLabel: formatearCompactoGraficaEtiqueta(metricas.totalGastos, formatearCOP),
+      valueLabel: formatearCOP(metricas.totalGastos),
       color: "var(--rose)"
     },
     {
-      x: 180,
-      textX: 201,
+      x: 152,
       height: barraHeight.tithe,
       label: provisionalDiezmo > 0 ? "Diezmo aprox." : diezmoEtiqueta,
-      valueLabel: formatearCompactoGraficaEtiqueta(diezmoTotal, formatearCOP),
+      valueLabel: formatearCOP(diezmoTotal),
       color: "var(--indigo)"
     },
     {
-      x: 256,
-      textX: 277,
+      x: 218,
       height: barraHeight.available,
       label: provisionalDiezmo > 0 ? "Estimado" : "Disponible",
-      valueLabel: formatearCompactoGraficaEtiqueta(saldoEstimado, formatearCOP),
+      valueLabel: formatearCOP(saldoEstimado),
       color: "var(--green)"
     }
   ].map((barra) => ({
     ...barra,
-    y: 96 - barra.height,
-    valueY: 96 - barra.height - 5
+    y: 92 - barra.height
   }));
 
   const metodoHint = (metricas.ingresosPorMedio || [])
@@ -474,9 +461,23 @@ function representarAnalisis(modelo) {
       periodoOpciones
     ),
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
+    reportRange: formatearRangoEtiqueta(rango.start, rango.end),
+    reportDate: modelo.reportDate || "",
     comparisonLabel: comparacionEtiqueta,
     hasComparisonData: metricas.ingresos > 0 || metricas.totalGastos > 0,
     bars: barraValues,
+    reportMovements: modelo.reportMovements || [],
+    hasReportMovements: Boolean(modelo.hasReportMovements),
+    reportMovementCount: modelo.reportMovementCount || 0,
+    reportIncomeTotal: modelo.reportIncomeTotal || formatearCOP(0),
+    reportExpenseTotal: modelo.reportExpenseTotal || formatearCOP(0),
+    reportNetFlow: modelo.reportNetFlow || formatearCOP(0),
+    reportPendingItems: modelo.reportPendingItems || [],
+    hasReportPendingItems: Boolean(modelo.hasReportPendingItems),
+    reportTitheDeductions: modelo.reportTitheDeductions || [],
+    hasReportTitheDeductions: Boolean(modelo.hasReportTitheDeductions),
+    reportSavingsRules: modelo.reportSavingsRules || [],
+    hasReportSavingsRules: Boolean(modelo.hasReportSavingsRules),
     indicators: indicators.map((elemento) => ({
       ...elemento,
       valueClass: elemento.valueClass || ""

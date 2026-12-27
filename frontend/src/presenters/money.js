@@ -325,6 +325,154 @@ function crearApartmentsModelo(estado, obtenerActivoRango, servidorMetricas) {
   };
 }
 
+function crearDatosInforme(estado, rango, metricas) {
+  const contexto = crearContextoPeriodo(estado.config.selectorGlobal, rango);
+  const fuentes = new Map(
+    (estado.fuentesIngresos || []).map((fuente) => [fuente.id, fuente.nombre])
+  );
+  const movimientos = [];
+  const pendientes = [];
+
+  for (const pago of estado.cobros || []) {
+    if (!movimientoPerteneceAlPeriodo(pago, contexto, pago.fecha)) continue;
+    const monto = Number(pago.monto) || 0;
+    const esDevolucion = Boolean(pago.esDevolucion || monto < 0);
+    const esCita = Boolean(pago.citaId || pago.origen === "cita");
+    const egreso = esDevolucion ? Math.abs(monto) : 0;
+    movimientos.push({
+      dateISO: pago.fecha || "",
+      date: pago.fecha ? formatearFechaCorto(pago.fecha) : "Sin fecha",
+      title: esDevolucion ? "Devolución" : esCita ? "Cobro de cita" : "Ingreso manual",
+      detail: [
+        pago.concepto,
+        pago.pagador,
+        fuentes.get(pago.fuenteIngresoId),
+        pago.nota
+      ].filter(Boolean).join(" · "),
+      classification: esCita ? "Cita" : "Manual",
+      method: pago.medio || "Sin medio",
+      status: esDevolucion ? "Devuelto" : "Recibido",
+      incomeAmount: esDevolucion ? 0 : monto,
+      expenseAmount: egreso,
+      flowAmount: esDevolucion ? -egreso : monto
+    });
+  }
+
+  for (const gasto of estado.otrosGastos || []) {
+    const fecha = gasto.estadoPago === "pendiente"
+      ? gasto.fechaOcurrencia || gasto.fecha
+      : gasto.fechaPago || gasto.fechaOcurrencia || gasto.fecha;
+    if (!movimientoPerteneceAlPeriodo(gasto, contexto, fecha)) continue;
+    const valor = Math.abs(Number(gasto.valor) || 0);
+    const detalle = [
+      obtenerGastoTipo(estado, gasto),
+      obtenerGastoFrecuencia(estado, gasto),
+      gasto.nota
+    ].filter(Boolean).join(" · ");
+    if (gasto.estadoPago === "pendiente") {
+      pendientes.push({
+        date: fecha ? formatearFechaCorto(fecha) : "Sin fecha",
+        title: gasto.categoria || "Gasto",
+        detail: `${detalle}${detalle ? " · " : ""}Pendiente de pago`,
+        amount: formatearCOP(valor)
+      });
+      continue;
+    }
+    movimientos.push({
+      dateISO: fecha || "",
+      date: fecha ? formatearFechaCorto(fecha) : "Sin fecha",
+      title: gasto.categoria || "Gasto",
+      detail: detalle,
+      classification: obtenerGastoTipo(estado, gasto),
+      method: "—",
+      status: "Pagado",
+      incomeAmount: 0,
+      expenseAmount: valor,
+      flowAmount: -valor
+    });
+  }
+
+  const apartados = estado.apartados || [];
+  const diezmo = apartados.find((apartado) =>
+    apartado.id === "apa_diezmo" ||
+    (apartado.nombre || "").trim().toLocaleLowerCase() === "diezmo"
+  );
+  for (const apartado of apartados) {
+    for (const entrega of apartado.entregas || []) {
+      if (!movimientoPerteneceAlPeriodo(entrega, contexto, entrega.fecha)) continue;
+      const monto = Math.abs(Number(entrega.monto) || 0);
+      movimientos.push({
+        dateISO: entrega.fecha || "",
+        date: entrega.fecha ? formatearFechaCorto(entrega.fecha) : "Sin fecha",
+        title: apartado.id === diezmo?.id ? "Entrega de diezmo" : `Aporte: ${entrega.nombreRegla || apartado.nombre || "Apartado"}`,
+        detail: apartado.destino || "",
+        classification: apartado.id === diezmo?.id ? "Diezmo" : "Ahorro",
+        method: entrega.medio || "—",
+        status: "Entregado",
+        incomeAmount: 0,
+        expenseAmount: monto,
+        flowAmount: -monto
+      });
+    }
+  }
+
+  for (const cita of metricas.citasPendientesCobro || []) {
+    const paciente = (estado.pacientes || []).find((elemento) => elemento.id === cita.pacienteId);
+    const servicios = obtenerCitaServicioIds(cita)
+      .map((id) => (estado.servicios || []).find((servicio) => servicio.id === id)?.nombre)
+      .filter(Boolean);
+    pendientes.push({
+      date: cita.fecha ? formatearFechaCorto(cita.fecha) : "Sin fecha",
+      title: `Saldo por cobrar · ${paciente?.nombre || "Paciente"}${cita.inicio ? ` · ${cita.inicio}` : ""}`,
+      detail: servicios.join(" · ") || "Cita",
+      amount: formatearCOP(cita.saldoPendiente)
+    });
+  }
+
+  movimientos.sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.title.localeCompare(b.title, "es"));
+  let saldoAcumulado = 0;
+  for (const movimiento of movimientos) {
+    saldoAcumulado += movimiento.flowAmount;
+    movimiento.income = movimiento.incomeAmount ? formatearCOP(movimiento.incomeAmount) : "—";
+    movimiento.expense = movimiento.expenseAmount ? formatearCOP(movimiento.expenseAmount) : "—";
+    movimiento.balance = formatearCOP(saldoAcumulado);
+  }
+
+  const deduccionesDiezmo = (diezmo?.deducciones || [])
+    .filter((deduccion) => deduccion.inicio >= rango.start && deduccion.fin <= rango.end)
+    .map((deduccion) => ({
+      range: `${formatearFechaCorto(deduccion.inicio)} – ${formatearFechaCorto(deduccion.fin)}`,
+      status: deduccion.estado || "Definitivo",
+      base: formatearCOP(deduccion.gananciaNeta),
+      amount: formatearCOP(deduccion.monto)
+    }));
+  const reglasAhorro = (metricas.apartadosDetalle || []).map((regla) => ({
+    name: regla.nombre || "Regla de ahorro",
+    basis: formatearCOP(regla.baseMonto),
+    planned: formatearCOP(regla.debia),
+    delivered: formatearCOP(regla.entregado),
+    remaining: formatearCOP(regla.falta)
+  }));
+  pendientes.sort((a, b) => a.date.localeCompare(b.date));
+  const totalIngresos = movimientos.reduce((total, movimiento) => total + movimiento.incomeAmount, 0);
+  const totalEgresos = movimientos.reduce((total, movimiento) => total + movimiento.expenseAmount, 0);
+
+  return {
+    reportMovements: movimientos,
+    hasReportMovements: movimientos.length > 0,
+    reportMovementCount: movimientos.length,
+    reportIncomeTotal: formatearCOP(totalIngresos),
+    reportExpenseTotal: formatearCOP(totalEgresos),
+    reportNetFlow: formatearCOP(totalIngresos - totalEgresos),
+    reportPendingItems: pendientes,
+    hasReportPendingItems: pendientes.length > 0,
+    reportTitheDeductions: deduccionesDiezmo,
+    hasReportTitheDeductions: deduccionesDiezmo.length > 0,
+    reportSavingsRules: reglasAhorro,
+    hasReportSavingsRules: reglasAhorro.length > 0
+  };
+}
+
 function crearAnalisisModelo(estado, servidorMetricas, anteriorMetricas) {
   const configuracion = estado.config.selectorGlobal;
   const rango = resolverPeriodoRango(configuracion, configuracion.fechaReferencia || estado.meta.hoyISO);
@@ -373,13 +521,17 @@ function crearAnalisisModelo(estado, servidorMetricas, anteriorMetricas) {
     Math.max(0, metricas.diezmoMonto + (metricas.diezmoProvisional || 0)),
     Math.max(0, metricas.saldoEstimado ?? metricas.saldoDisponible)
   );
-  const barraHeight = (valor) => Math.max(8, Math.round((Math.max(0, valor) / maxBarra) * 82));
+  const barraHeight = (valor) => valor <= 0
+    ? 0
+    : Math.max(8, Math.round((valor / maxBarra) * 82));
 
   return {
     tab: "resumen",
     config: configuracion,
     range: rango,
+    reportDate: formatearFechaCorto(estado.meta.hoyISO),
     metrics: metricas,
+    ...crearDatosInforme(estado, rango, metricas),
     comparisonLabel: comparacionEtiqueta,
     barHeight: {
       income: barraHeight(metricas.ingresos),

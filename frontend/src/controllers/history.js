@@ -74,6 +74,23 @@ export function crearHistorialControlador({
         const diezmoEntregado = (diezmo?.entregas || [])
           .filter(entregaPerteneceAlPeriodo)
           .reduce((suma, entrega) => suma + Number(entrega.monto || 0), 0);
+        const entregasDiezmo = (diezmo?.entregas || [])
+          .filter(entregaPerteneceAlPeriodo)
+          .map((entrega) => ({
+            id: entrega.id,
+            sortDate: entrega.fecha,
+            dateISO: entrega.fecha,
+            date: formatearFechaCorto(entrega.fecha),
+            title: "Entrega de diezmo",
+            detail: [entrega.destino || diezmo.destino, entrega.medio, entrega.nota]
+              .filter(Boolean)
+              .join(" · "),
+            amount: `− ${formatearCOP(entrega.monto)}`,
+            amountNumber: -Math.abs(Number(entrega.monto || 0)),
+            type: "Diezmo entregado",
+            status: "Entregado",
+            amountClass: "val-indigo"
+          }));
         const diezmoPendiente = Math.max(0, diezmoCalculado - diezmoEntregado);
         const aportesReglas = (estado.apartados || [])
           .filter((apartado) => apartado.id !== diezmo?.id)
@@ -123,26 +140,31 @@ export function crearHistorialControlador({
         );
         const tipoPeriodo = PERIODO_OPCIONES.find((opcion) => opcion.id === periodo.opcion)?.label || "Período";
         const movements = [
-          ...cobros.map((pago) => ({
-            id: pago.id,
-            sortDate: pago.fecha,
-            dateISO: pago.fecha,
-            date: formatearFechaCorto(pago.fecha),
-            title: pago.esDevolucion
-              ? "Devolución"
-              : pago.origen === "manual" ? "Ingreso manual" : "Ingreso",
-            detail: [
-              pago.origen === "manual" ? pago.concepto : pago.pagador,
-              nombresFuentesIngresos.get(pago.fuenteIngresoId),
-              pago.medio,
-              pago.nota
-            ].filter(Boolean).join(" · "),
-            amount: formatearCOP(pago.monto),
-            amountNumber: Number(pago.monto || 0),
-            type: "Ingreso",
-            status: pago.esDevolucion || Number(pago.monto) < 0 ? "Devolución" : "Recibido",
-            amountClass: pago.monto < 0 ? "val-rose" : "val-primary"
-          })),
+          ...cobros.map((pago) => {
+            const monto = Number(pago.monto || 0);
+            const esDevolucion = Boolean(pago.esDevolucion || monto < 0);
+            const montoFirmado = esDevolucion ? -Math.abs(monto) : monto;
+            return {
+              id: pago.id,
+              sortDate: pago.fecha,
+              dateISO: pago.fecha,
+              date: formatearFechaCorto(pago.fecha),
+              title: esDevolucion
+                ? "Devolución"
+                : pago.origen === "manual" ? "Ingreso manual" : "Ingreso",
+              detail: [
+                pago.origen === "manual" ? pago.concepto : pago.pagador,
+                nombresFuentesIngresos.get(pago.fuenteIngresoId),
+                pago.medio,
+                pago.nota
+              ].filter(Boolean).join(" · "),
+              amount: formatearCOP(montoFirmado),
+              amountNumber: montoFirmado,
+              type: esDevolucion ? "Devolución" : "Ingreso",
+              status: esDevolucion ? "Devolución" : "Recibido",
+              amountClass: esDevolucion ? "val-rose" : "val-primary"
+            };
+          }),
           ...gastos.map((gasto) => ({
             id: gasto.id,
             sortDate: obtenerFechaEfectivaGasto(gasto),
@@ -159,24 +181,23 @@ export function crearHistorialControlador({
             type: "Gasto",
             status: gasto.estadoPago === "pendiente" ? "Pendiente de pago" : "Pagado",
             amountClass: "val-rose"
-          }))
-        ].sort((primero, segundo) => segundo.sortDate.localeCompare(primero.sortDate));
-        const exportMovements = [
-          ...movements,
+          })),
+          ...entregasDiezmo,
           ...aportesReglas.map((aporte) => ({
             id: aporte.id,
             sortDate: aporte.dateISO,
             dateISO: aporte.dateISO,
             date: aporte.date,
-            title: aporte.ruleName,
-            detail: "Aporte registrado a regla automática",
-            amount: aporte.amount,
-            amountNumber: aporte.amountNumber,
+            title: `Aporte: ${aporte.ruleName}`,
+            detail: "Transferencia registrada a regla de ahorro",
+            amount: `− ${aporte.amount}`,
+            amountNumber: -Math.abs(aporte.amountNumber),
             type: "Aporte de ahorro",
             status: "Aportado",
-            amountClass: "val-green"
+            amountClass: "val-indigo"
           }))
         ].sort((primero, segundo) => segundo.sortDate.localeCompare(primero.sortDate));
+        const exportMovements = movements;
         const chartBars = [
           {
             label: "Ingresos netos",

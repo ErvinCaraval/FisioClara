@@ -349,13 +349,27 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     });
 
     container.querySelector("#btnPrintFinanceReport")?.addEventListener("click", () => {
+      const details = [...container.querySelectorAll(".analysis-details, .finance-report-details")];
+      const estadoAnterior = details.map((elemento) => elemento.open);
+      details.forEach((elemento) => {
+        elemento.open = true;
+      });
       document.body.classList.add("printing-finance-report");
-      window.addEventListener(
-        "afterprint",
-        () => document.body.classList.remove("printing-finance-report"),
-        { once: true }
-      );
-      window.print();
+      const limpiarImpresion = () => {
+        document.body.classList.remove("printing-finance-report");
+        details.forEach((elemento, indice) => {
+          elemento.open = estadoAnterior[indice];
+        });
+      };
+      window.addEventListener("afterprint", limpiarImpresion, { once: true });
+      try {
+        window.print();
+      } catch (error) {
+        window.removeEventListener("afterprint", limpiarImpresion);
+        limpiarImpresion();
+        console.error("No se pudo abrir la impresión del análisis:", error);
+        mostrarToast("No se pudo preparar el PDF. Intenta usar la opción de impresión del navegador.");
+      }
     });
   }
 

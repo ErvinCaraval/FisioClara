@@ -401,7 +401,7 @@
       <div>
         <span class="view-eyebrow">ANÁLISIS DEL PERÍODO</span>
         <h3>Análisis financiero</h3>
-        <p>Compara ingresos, gastos y saldo; descarga el detalle financiero o guarda este resumen como PDF.</p>
+        <p>Compara ingresos, gastos y saldo; consulta el registro detallado de este período.</p>
       </div>
       <div class="expense-actions money-report-actions">
         <details class="mobile-disclosure mobile-action-disclosure" data-mobile-disclosure open>
@@ -413,6 +413,12 @@
         </details>
       </div>
     </div>
+    <header class="finance-report-cover">
+      <span>FISIOCLARA · INFORME CONTABLE</span>
+      <h2>Análisis financiero</h2>
+      <p>Período: <strong>{{reportRange}}</strong></p>
+      <p>Generado: <strong>{{reportDate}}</strong> · Valores en pesos colombianos (COP)</p>
+    </header>
     <div class="money-period-controls summary-period-controls period-controls-panel">
       {{{periodCarousel}}}{{{periodNavigation}}}{{{periodCloseControl}}}
     </div>
@@ -424,21 +430,30 @@
         </div>
         <div class="chart-heading-meta">
           <span class="badge badge-teal comparison-badge">{{comparisonLabel}}</span>
-          <span class="chart-legend"><i></i> Valor</span>
+          <span class="chart-legend"><i></i> Barras a escala</span>
         </div>
       </div>
-      <svg class="money-chart-svg" viewBox="0 0 320 120" role="img" aria-label="Gráfico financiero">
-        <line x1="10" y1="96" x2="310" y2="96" stroke="var(--border-strong)" stroke-width="1"/>
-        {{#bars}}
-        <text x="{{textX}}" y="{{valueY}}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--text-muted)">{{valueLabel}}</text>
-        <rect x="{{x}}" y="{{y}}" width="42" height="{{height}}" rx="8" fill="{{color}}"/>
-        <text x="{{textX}}" y="112" text-anchor="middle" font-size="10" fill="var(--text-light)">{{label}}</text>
-        {{/bars}}
-      </svg>
+      <div class="money-analysis-chart-layout">
+        <svg class="money-chart-svg" viewBox="0 0 280 108" aria-hidden="true" focusable="false">
+          <line x1="8" y1="92" x2="272" y2="92" stroke="var(--border-strong)" stroke-width="1"/>
+          {{#bars}}
+          <rect x="{{x}}" y="{{y}}" width="34" height="{{height}}" rx="8" fill="{{color}}"/>
+          {{/bars}}
+        </svg>
+        <ul class="money-chart-values" aria-label="Valores exactos de la comparativa">
+          {{#bars}}
+          <li class="money-chart-value-row">
+            <span class="money-chart-swatch" style="background:{{color}}" aria-hidden="true"></span>
+            <span class="money-chart-value-label">{{label}}</span>
+            <strong class="num">{{valueLabel}}</strong>
+          </li>
+          {{/bars}}
+        </ul>
+      </div>
       {{^hasComparisonData}}<p class="chart-empty-note">Cuando registres ingresos o gastos, aquí podrás comparar los valores del período.</p>{{/hasComparisonData}}
     </div>
     <details class="analysis-details">
-      <summary class="analysis-details-toggle">Ver más cifras del período</summary>
+      <summary class="analysis-details-toggle">Detalle financiero del período</summary>
       <div class="ind-grid">
         {{#indicators}}
         <div class="ind-card {{#wide}}span-2{{/wide}}">
@@ -447,6 +462,111 @@
           <div class="ind-hint">{{hint}}</div>
         </div>
         {{/indicators}}
+      </div>
+    </details>
+    <details class="finance-report-details">
+      <summary class="finance-report-details-toggle">Registro contable y movimientos · {{reportMovementCount}}</summary>
+      <div class="finance-report-content">
+        <section class="finance-report-ledger" aria-labelledby="financeLedgerTitle">
+          <div class="finance-report-section-heading">
+            <div>
+              <span class="view-eyebrow">MOVIMIENTOS REGISTRADOS</span>
+              <h4 id="financeLedgerTitle">Libro de caja del período</h4>
+            </div>
+            <span class="finance-report-note">El saldo acumulado inicia en $0 y muestra el flujo neto del período, no el saldo bancario.</span>
+          </div>
+          {{#hasReportMovements}}
+          <div class="finance-report-table-wrap">
+            <table class="finance-report-table">
+              <colgroup>
+                <col style="width: 11%">
+                <col style="width: 34%">
+                <col style="width: 16%">
+                <col style="width: 13%">
+                <col style="width: 13%">
+                <col style="width: 13%">
+              </colgroup>
+              <thead>
+                <tr><th scope="colgroup" colspan="6" class="finance-report-table-period">FISIOCLARA · LIBRO DE CAJA · {{reportRange}} · COP</th></tr>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Movimiento / detalle</th>
+                  <th scope="col">Clasificación / medio</th>
+                  <th scope="col" class="finance-report-number">Ingresos</th>
+                  <th scope="col" class="finance-report-number">Egresos</th>
+                  <th scope="col" class="finance-report-number">Flujo acumulado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#reportMovements}}
+                <tr>
+                  <td>{{date}}</td>
+                  <td><strong>{{title}}</strong>{{#detail}}<small>{{detail}}</small>{{/detail}}<small>{{status}}</small></td>
+                  <td>{{classification}}<small>{{method}}</small></td>
+                  <td class="finance-report-number">{{income}}</td>
+                  <td class="finance-report-number">{{expense}}</td>
+                  <td class="finance-report-number">{{balance}}</td>
+                </tr>
+                {{/reportMovements}}
+              </tbody>
+              <tbody class="finance-report-totals">
+                <tr>
+                  <th scope="row" colspan="3">Totales del flujo registrado</th>
+                  <td class="finance-report-number">{{reportIncomeTotal}}</td>
+                  <td class="finance-report-number">{{reportExpenseTotal}}</td>
+                  <td class="finance-report-number">{{reportNetFlow}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {{/hasReportMovements}}
+          {{^hasReportMovements}}<p class="finance-report-empty">No hay movimientos de efectivo registrados para este período.</p>{{/hasReportMovements}}
+        </section>
+        {{#hasReportTitheDeductions}}
+        <section class="finance-report-subledger">
+          <h4>Cálculo del diezmo · no es una entrega de efectivo</h4>
+          <div class="finance-report-table-wrap">
+            <table class="finance-report-table">
+              <thead><tr><th scope="col">Rango calculado</th><th scope="col">Estado</th><th scope="col" class="finance-report-number">Base</th><th scope="col" class="finance-report-number">Diezmo</th></tr></thead>
+              <tbody>
+                {{#reportTitheDeductions}}
+                <tr><td>{{range}}</td><td>{{status}}</td><td class="finance-report-number">{{base}}</td><td class="finance-report-number">{{amount}}</td></tr>
+                {{/reportTitheDeductions}}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {{/hasReportTitheDeductions}}
+        {{#hasReportSavingsRules}}
+        <section class="finance-report-subledger finance-report-savings">
+          <h4>Apartados de ahorro · valores de la regla, no movimientos</h4>
+          <div class="finance-report-table-wrap">
+            <table class="finance-report-table">
+              <thead><tr><th scope="col">Regla</th><th scope="col" class="finance-report-number">Base</th><th scope="col" class="finance-report-number">Meta</th><th scope="col" class="finance-report-number">Aportado</th><th scope="col" class="finance-report-number">Pendiente</th></tr></thead>
+              <tbody>
+                {{#reportSavingsRules}}
+                <tr><td>{{name}}</td><td class="finance-report-number">{{basis}}</td><td class="finance-report-number">{{planned}}</td><td class="finance-report-number">{{delivered}}</td><td class="finance-report-number">{{remaining}}</td></tr>
+                {{/reportSavingsRules}}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {{/hasReportSavingsRules}}
+        {{#hasReportPendingItems}}
+        <section class="finance-report-subledger">
+          <h4>Pendientes · no incluidos en el flujo de caja</h4>
+          <div class="finance-report-table-wrap">
+            <table class="finance-report-table">
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Detalle / estado</th><th scope="col" class="finance-report-number">Valor pendiente</th></tr></thead>
+              <tbody>
+                {{#reportPendingItems}}
+                <tr><td>{{date}}</td><td><strong>{{title}}</strong></td><td>{{detail}}</td><td class="finance-report-number">{{amount}}</td></tr>
+                {{/reportPendingItems}}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        {{/hasReportPendingItems}}
       </div>
     </details>
   </section>

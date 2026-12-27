@@ -315,11 +315,13 @@ test("financial history attributes automatic-rule contributions to their closed 
   });
 
   assert.match(container.innerHTML, /Aportes a reglas automáticas/);
-  assert.match(container.innerHTML, /Ahorro para equipo de terapia · 2 abr 2027/);
+  assert.match(container.innerHTML, /Aporte: Ahorro para equipo de terapia/);
+  assert.match(container.innerHTML, /2 abr 2027 · Transferencia registrada a regla de ahorro/);
   assert.match(container.innerHTML, /Total aportado \$27\.000/);
   assert.match(container.innerHTML, /Saldo después del diezmo \$135\.000/);
   assert.match(container.innerHTML, /Disponible después del diezmo y ahorro aportado \$108\.000/);
-  assert.match(container.innerHTML, /Ver 2 movimientos/);
+  assert.match(container.innerHTML, /Fechas, reglas y montos individuales aparecen en el registro/);
+  assert.match(container.innerHTML, /Ver 3 movimientos/);
 });
 
 test("financial history attributes tithe deliveries to their assigned closed period", () => {
@@ -358,6 +360,7 @@ test("financial history attributes tithe deliveries to their assigned closed per
 
   assert.match(container.innerHTML, /entregado: <strong class="num">\$10\.000<\/strong>/);
   assert.match(container.innerHTML, /entregado: <strong class="num">\$20\.000<\/strong>/);
+  assert.match(container.innerHTML, /Entrega de diezmo/);
   assert.doesNotMatch(container.innerHTML, /entregado: <strong class="num">\$30\.000<\/strong>/);
 });
 
@@ -1656,6 +1659,196 @@ test("empty money summary explains how its comparison will populate", () => {
   assert.match(html, /Cuando registres ingresos o gastos/);
   assert.match(html, /id="btnExportFinanceCsv"/);
   assert.match(html, /id="btnPrintFinanceReport"/);
+  assert.doesNotMatch(html, /Ver historial y PDF multiperíodo/);
+  assert.match(html, /finance-report-cover/);
+  assert.match(html, /Registro contable y movimientos/);
+  assert.match(html, /<rect x="20" y="92" width="34" height="0"/);
+});
+
+test("financial report separates cash movements, pending items, tithe, and savings", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-08" },
+    config: {
+      selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-08" },
+      periodicidades: {}
+    },
+    pacientes: [{ id: "patient-1", nombre: "Laura" }],
+    cobros: [
+      {
+        id: "income-1",
+        fecha: "2026-12-02",
+        monto: 1250000,
+        origen: "manual",
+        concepto: "Tratamiento",
+        medio: "Transferencia"
+      },
+      {
+        id: "refund-1",
+        fecha: "2026-12-03",
+        monto: 250000,
+        esDevolucion: true,
+        medio: "Efectivo"
+      }
+    ],
+    otrosGastos: [
+      {
+        id: "expense-1",
+        fecha: "2026-12-04",
+        fechaPago: "2026-12-04",
+        valor: 100000,
+        categoria: "Consultorio",
+        estadoPago: "pagado"
+      },
+      {
+        id: "expense-pending",
+        fecha: "2026-12-05",
+        fechaOcurrencia: "2026-12-05",
+        valor: 40000,
+        categoria: "Transporte",
+        estadoPago: "pendiente"
+      }
+    ],
+    categoriasGastos: [
+      { nombre: "Consultorio", frecuencia: "Mensual", tipo: "Trabajo" },
+      { nombre: "Transporte", frecuencia: "Ocasional", tipo: "Personal" }
+    ],
+    apartados: [
+      {
+        id: "apa_diezmo",
+        nombre: "Diezmo",
+        destino: "Iglesia",
+        deducciones: [{
+          inicio: "2026-12-01",
+          fin: "2026-12-31",
+          monto: 100000,
+          gananciaNeta: 1000000,
+          estado: "definitivo"
+        }],
+        entregas: [{ id: "tithe-1", fecha: "2026-12-06", monto: 50000, destino: "Iglesia" }]
+      },
+      {
+        id: "apa_vacaciones",
+        nombre: "Vacaciones",
+        entregas: [{ id: "saving-1", fecha: "2026-12-07", monto: 20000, nombreRegla: "Vacaciones" }]
+      }
+    ]
+  };
+  const modelo = crearMoneyModelo(estado, {
+    tab: "resumen",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    serverMetrics: {
+      ingresos: 1000000,
+      totalGastos: 100000,
+      totalGastosTrabajo: 100000,
+      totalGastosPersonales: 0,
+      totalGastosSinClasificar: 0,
+      diezmoMonto: 100000,
+      diezmoProvisional: 0,
+      diezmoReglaConfigurada: true,
+      diezmoTipo: "porcentaje",
+      diezmoPorcentaje: 10,
+      diezmoBaseMonto: 1000000,
+      saldoDisponible: 900000,
+      gananciaAntesDiezmo: 1000000,
+      resultadoReal: 900000,
+      resultadoProyectado: 900000,
+      ingresosProyectados: 1000000,
+      gastosProyectados: 100000,
+      ingresosPorMedio: [],
+      cobrosCount: 2,
+      pendienteCobro: 30000,
+      citasPendientesCobro: [{
+        id: "appointment-1",
+        pacienteId: "patient-1",
+        fecha: "2026-12-05",
+        inicio: "10:00",
+        saldoPendiente: 30000
+      }],
+      citasCount: 1,
+      citasRealizadasCount: 1,
+      apartadosDetalle: [{
+        nombre: "Vacaciones",
+        baseMonto: 900000,
+        debia: 180000,
+        entregado: 20000,
+        falta: 160000
+      }]
+    }
+  });
+  const html = representarMoneyVista(modelo);
+
+  assert.match(html, /Libro de caja del período/);
+  assert.match(html, /Cobro de cita|Ingreso manual/);
+  assert.match(html, /Entrega de diezmo/);
+  assert.match(html, /Aporte: Vacaciones/);
+  assert.match(html, /Pendiente de pago/);
+  assert.match(html, /Saldo por cobrar · Laura/);
+  assert.match(html, /Cálculo del diezmo · no es una entrega de efectivo/);
+  assert.match(html, /Apartados de ahorro · valores de la regla, no movimientos/);
+  assert.match(html, /FISIOCLARA · LIBRO DE CAJA · 1 al 31 dic 2026 · COP/);
+  assert.match(html, /<td class="finance-report-number">\$1\.250\.000<\/td>/);
+  assert.match(html, /<td class="finance-report-number">\$420\.000<\/td>/);
+  assert.match(html, /<td class="finance-report-number">\$830\.000<\/td>/);
+});
+
+test("financial analysis chart shows complete COP amounts without compact rounding", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-08" },
+    config: {
+      selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-08" },
+      periodicidades: {}
+    },
+    citas: [],
+    cobros: [],
+    otrosGastos: [],
+    categoriasGastos: [],
+    apartados: []
+  };
+  const modelo = crearMoneyModelo(estado, {
+    tab: "resumen",
+    periodSource: "global",
+    expenseFrequency: "Todos",
+    serverMetrics: {
+      ingresos: 1234567,
+      totalGastos: 234567,
+      totalGastosTrabajo: 234567,
+      totalGastosPersonales: 0,
+      totalGastosSinClasificar: 0,
+      diezmoMonto: 50000,
+      diezmoProvisional: 12345,
+      diezmoProvisionalBaseMonto: 123450,
+      diezmoProvisionalInicio: "2026-12-08",
+      diezmoProvisionalFin: "2026-12-14",
+      diezmoReglaConfigurada: true,
+      diezmoTipo: "porcentaje",
+      diezmoPorcentaje: 10,
+      diezmoBaseMonto: 500000,
+      saldoDisponible: 950000,
+      saldoEstimado: 937655,
+      gananciaAntesDiezmo: 1000000,
+      resultadoReal: 1000000,
+      resultadoProyectado: 1000000,
+      ingresosProyectados: 1234567,
+      gastosProyectados: 234567,
+      ingresosPorMedio: [],
+      cobrosCount: 1,
+      pendienteCobro: 0,
+      citasPendientesCobro: [],
+      citasCount: 1,
+      citasRealizadasCount: 1,
+      activeFrequency: "Mensual"
+    }
+  });
+  const html = representarMoneyVista(modelo);
+
+  assert.match(html, /class="money-chart-value-row"[\s\S]*Ingresos[\s\S]*\$1\.234\.567/);
+  assert.match(html, /class="money-chart-value-row"[\s\S]*Gastos[\s\S]*\$234\.567/);
+  assert.match(html, /class="money-chart-value-row"[\s\S]*Diezmo aprox\.[\s\S]*\$62\.345/);
+  assert.match(html, /class="money-chart-value-row"[\s\S]*Estimado[\s\S]*\$937\.655/);
+  assert.doesNotMatch(html, /\$1\.2M|\$234k|\$62k|\$938k/);
+  assert.match(html, /Período: <strong>1 al 31 dic 2026<\/strong>/);
+  assert.match(html, /Generado: <strong>8 dic 2026<\/strong>/);
 });
 
 test("financial analysis subtracts provisional tithe from the estimated balance", () => {
@@ -1714,7 +1907,7 @@ test("financial analysis subtracts provisional tithe from the estimated balance"
   assert.match(html, /Ganancia estimada después del diezmo/);
   assert.match(html, /\$72\.000/);
   assert.match(html, /<details class="analysis-details">/);
-  assert.match(html, /Ver más cifras del período/);
+  assert.match(html, /Detalle financiero del período/);
   assert.match(html, /<details class="analysis-details">[\s\S]*class="ind-grid"/);
   assert.doesNotMatch(html, /<details class="analysis-details"[^>]*open/);
 });
