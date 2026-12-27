@@ -134,6 +134,16 @@ Los documentos señalan como riesgos altos o medios una URL mal configurada, cre
 - Las migraciones deben ejecutarse con la URL administrativa correcta.
 - Se recomienda despliegues con HTTPS real y OAuth configurado para el dominio objetivo.
 
+#### Sincronización opcional con Google Calendar
+
+Para habilitar la conexión por usuario, activa Google Calendar API en el proyecto de Google Cloud y configura OAuth con el URI exacto `https://<dominio>/api/calendar/google/callback` en **Authorized redirect URIs**. Configura en Vercel:
+
+- `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` del cliente OAuth web existente.
+- `GOOGLE_CALENDAR_REDIRECT_URI` con el URI HTTPS anterior. Si se omite, el backend lo deriva de `GOOGLE_REDIRECT_URI`.
+- `FISIOCLARA_CALENDAR_TOKEN_KEY` como una clave aleatoria de 32 bytes en Base64, por ejemplo generada con `openssl rand -base64 32`. Mantén la misma clave al rotar despliegues; cambiarla sin volver a conectar las cuentas impide descifrar los tokens existentes.
+
+La aplicación solicita `calendar.events`, sincroniza solo hacia el calendario principal y almacena los tokens de renovación cifrados en cada esquema de usuario. Los eventos son privados y contienen una etiqueta genérica, fecha, hora y estado; no se envían nombres ni notas clínicas. La cola se procesa después de guardar cambios y el cron diario existente sirve como respaldo de reintentos, sin sondeo periódico frecuente. Desconectar elimina la credencial local y solicita a Google revocar el permiso; los eventos ya creados se conservan en Google Calendar.
+
 ### Neon
 
 - Neon proporciona PostgreSQL, no necesariamente el frontend ni el backend.

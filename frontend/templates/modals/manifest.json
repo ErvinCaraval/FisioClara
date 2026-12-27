@@ -27,6 +27,10 @@
     "id": "modal-confirm",
     "path": "templates/modals/confirm.html"
   },
+  "modal-google-calendar": {
+    "id": "modal-google-calendar",
+    "path": "templates/modals/google-calendar.html"
+  },
   "modal-expense-register": {
     "id": "modal-expense-register",
     "path": "templates/modals/expenses.html"

@@ -1,4 +1,4 @@
-const PLANTILLA_VERSION = "30";
+const PLANTILLA_VERSION = "31";
 
 const STATIC_PLANTILLA_PATHS = {
   summary: "templates/views/summary.html",

@@ -11,6 +11,7 @@ import { enviarJson } from "../http/response.js";
 import { manejarAdminRutas } from "./admin.js";
 import { manejarEliminarPeriodosCerrados } from "./closed-periods.js";
 import { manejarCronRutas } from "./cron.js";
+import { manejarRutasGoogleCalendar } from "./calendar.js";
 import { validarCitasFueraDePeriodosCerrados } from "../period-appointments.js";
 
 function errorSolicitud(mensaje, statusCode = 400) {
@@ -59,7 +60,26 @@ export async function manejarApiSolicitud({
     return;
   }
 
-  if (await manejarCronRutas({ req, res, pathname, db, procesarGastosRecurrentes })) return;
+  if (await manejarCronRutas({
+    req,
+    res,
+    pathname,
+    db,
+    configuracion,
+    procesarGastosRecurrentes
+  })) return;
+
+  if (pathname === "/api/calendar/google/callback" && req.method === "GET") {
+    await manejarRutasGoogleCalendar({
+      req,
+      res,
+      url,
+      db,
+      auth,
+      configuracion
+    });
+    return;
+  }
 
   if (await auth.handleRequest(req, res, url)) return;
 
@@ -82,6 +102,16 @@ export async function manejarApiSolicitud({
   if (await manejarAdminRutas({ req, res, pathname, db, configuracion, sesion })) return;
 
   const dbUsuario = sesion ? db.forUser(sesion.userId) : db;
+  if (await manejarRutasGoogleCalendar({
+    req,
+    res,
+    url,
+    db,
+    dbUsuario,
+    auth,
+    sesion,
+    configuracion
+  })) return;
   const procesarGastosUsuario = procesarGastosRecurrentes
     ? () => procesarGastosRecurrentes(sesion?.userId)
     : null;
@@ -145,7 +175,8 @@ export async function manejarApiSolicitud({
     validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
     const guardado = await dbUsuario.writeState(candidatoEstado, {
       expectedRevision: esperadoRevision,
-      protectClosedPeriods: true
+      protectClosedPeriods: true,
+      syncCalendarAppointments: true
     });
     const resultado = guardado.periodConfigurationOnly
       ? guardado
@@ -155,7 +186,10 @@ export async function manejarApiSolicitud({
     enviarJson(res, 200, {
       revision: resultado.revision,
       updatedAt: resultado.updatedAt,
-      state: resultado.state
+      state: resultado.state,
+      ...(guardado.calendarSyncQueued > 0
+        ? { calendarSyncQueued: guardado.calendarSyncQueued }
+        : {})
     });
     return;
   }
@@ -173,20 +207,29 @@ export async function manejarApiSolicitud({
       ? await dbUsuario.readState()
       : null;
     validarCitasFueraDePeriodosCerrados(candidatoEstado, instantaneaActual?.state?.citas || []);
-    await dbUsuario.writeState(candidatoEstado, { expectedRevision: null });
+    const guardado = await dbUsuario.writeState(candidatoEstado, {
+      expectedRevision: null,
+      syncCalendarAppointments: true
+    });
     const resultado = procesarGastosUsuario
       ? await procesarGastosUsuario()
       : await dbUsuario.readState();
     enviarJson(res, 200, {
       revision: resultado.revision,
       updatedAt: resultado.updatedAt,
-      state: resultado.state
+      state: resultado.state,
+      ...(guardado.calendarSyncQueued > 0
+        ? { calendarSyncQueued: guardado.calendarSyncQueued }
+        : {})
     });
     return;
   }
 
   if (pathname === "/api/state/reset" && req.method === "POST") {
-    const resultado = await dbUsuario.writeState(construirLimpioEstado(), { expectedRevision: null });
+    const resultado = await dbUsuario.writeState(construirLimpioEstado(), {
+      expectedRevision: null,
+      syncCalendarAppointments: true
+    });
     enviarJson(res, 200, resultado);
     return;
   }
