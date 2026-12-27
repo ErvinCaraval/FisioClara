@@ -74,6 +74,11 @@ pruebaSinBootstrap("unauthenticated visitors only see the Google login gate", as
   await expect(page.locator("#loginPitch")).toBeVisible();
   await expect(page.getByText("Agenda y pacientes en orden")).toBeVisible();
   await expect(page.getByRole("link", { name: "Privacidad" })).toBeVisible();
+  await expect(page.locator(".login-card")).toHaveCSS("animation-name", "login-card-enter");
+  await expect(page.locator(".login-access-mark svg")).toHaveCSS("animation-name", "login-heartbeat");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".login-card")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".login-access-mark svg")).toHaveCSS("animation-name", "none");
   await expect(page.locator("#applicationRoot")).toBeHidden();
   await expect(page.locator("#googleLoginButton")).toBeHidden();
   await expect(page.locator("#loginSetupMessage")).toContainText("no está configurado");
