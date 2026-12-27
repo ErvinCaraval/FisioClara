@@ -142,7 +142,7 @@ Para habilitar la conexión por usuario, activa Google Calendar API en el proyec
 - `GOOGLE_CALENDAR_REDIRECT_URI` con el URI HTTPS anterior. Si se omite, el backend lo deriva de `GOOGLE_REDIRECT_URI`.
 - `FISIOCLARA_CALENDAR_TOKEN_KEY` como una clave aleatoria de 32 bytes en Base64, por ejemplo generada con `openssl rand -base64 32`. Mantén la misma clave al rotar despliegues; cambiarla sin volver a conectar las cuentas impide descifrar los tokens existentes.
 
-La aplicación solicita `calendar.events`, sincroniza solo hacia el calendario principal y almacena los tokens de renovación cifrados en cada esquema de usuario. Los eventos son privados y contienen una etiqueta genérica, fecha, hora y estado; no se envían nombres ni notas clínicas. La cola se procesa después de guardar cambios y el cron diario existente sirve como respaldo de reintentos, sin sondeo periódico frecuente. Desconectar elimina la credencial local y solicita a Google revocar el permiso; los eventos ya creados se conservan en Google Calendar.
+La aplicación solicita `calendar.events`, sincroniza solo hacia el calendario principal y almacena los tokens de renovación cifrados en cada esquema de usuario. Los eventos privados incluyen nombre del paciente, servicios, valor, lugar, fecha, hora y estado; no se envían notas clínicas ni teléfonos. La interfaz informa qué datos se comparten antes de conectar. La cola se procesa después de guardar cambios y el cron diario existente sirve como respaldo de reintentos, sin sondeo periódico frecuente. Desconectar elimina la credencial local y solicita a Google revocar el permiso; los eventos ya creados se conservan en Google Calendar.
 
 ### Neon
 

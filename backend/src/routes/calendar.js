@@ -184,7 +184,10 @@ async function manejarCallbackGoogle({ req, res, url, db, auth, configuracion })
     const citasFuturas = instantanea.state.citas.filter(
       (cita) => typeof cita.fecha === "string" && cita.fecha >= fechaHoyBogota()
     );
-    await dbUsuario.enqueueGoogleCalendarAppointments(citasFuturas);
+    await dbUsuario.enqueueGoogleCalendarAppointments({
+      ...instantanea.state,
+      citas: citasFuturas
+    });
     redirigirResultado(
       res,
       payload.returnTo,

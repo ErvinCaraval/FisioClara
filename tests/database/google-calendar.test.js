@@ -49,9 +49,10 @@ test("Google Calendar queue writes atomically and remains isolated per tenant", 
       fecha: "2099-01-20",
       inicio: "09:00",
       fin: "09:30",
-      valor: 50000,
       estado: "programada",
-      servicioIds: []
+      servicioIds: [],
+      valor: 50000,
+      lugar: "Domicilio"
     });
     const saved = await firstTenant.writeState(next, {
       expectedRevision: initial.revision,
@@ -69,10 +70,15 @@ test("Google Calendar queue writes atomically and remains isolated per tenant", 
       date: "2099-01-20",
       start: "09:00",
       end: "09:30",
-      status: "programada"
+      status: "programada",
+      patientName: "Paciente privado",
+      serviceNames: [],
+      value: 50000,
+      place: "Domicilio"
     });
-    assert.equal(JSON.stringify(job.payload).includes("Paciente privado"), false);
+    assert.equal(JSON.stringify(job.payload).includes("Paciente privado"), true);
     assert.equal(JSON.stringify(job.payload).includes("Nota clínica privada"), false);
+    assert.equal(JSON.stringify(job.payload).includes("3001234567"), false);
     assert.equal(await firstTenant.completeGoogleCalendarJob({
       appointmentId: job.appointmentId,
       generation: job.generation,
