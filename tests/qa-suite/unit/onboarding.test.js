@@ -140,6 +140,7 @@ test("configuración de tours incluye recorridos de usuario y administrador", ()
       "primer-periodo",
       "periodo-personalizado",
       "agenda-citas",
+      "integrar-google-calendar",
       "agenda-personas",
       "agenda-servicios",
       "dinero-ingresos",

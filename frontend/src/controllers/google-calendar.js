@@ -27,7 +27,7 @@ export function abrirIntegracionGoogleCalendar() {
 
   abrirPanel(
     inicial,
-    (panel) => {
+    (panel, cerrar) => {
       async function consultarEstado(extra = {}) {
         try {
           const status = await obtenerEstadoGoogleCalendar();
@@ -44,6 +44,7 @@ export function abrirIntegracionGoogleCalendar() {
 
       function representar(modelo) {
         panel.innerHTML = representarPlantilla("modal-google-calendar", modelo);
+        panel.querySelector("[data-close-modal]")?.addEventListener("click", cerrar);
         panel.querySelector("[data-calendar-connect]")?.addEventListener("click", async (event) => {
           const button = event.currentTarget;
           button.disabled = true;

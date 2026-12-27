@@ -83,7 +83,7 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(guidesView).toBeHidden();
   await expect(faqView).toBeVisible();
   await expect(faqView.locator("h3")).toHaveText("Preguntas frecuentes");
-  await expect(pagina.locator(".onboarding-faq")).toHaveCount(23);
+  await expect(pagina.locator(".onboarding-faq")).toHaveCount(24);
   const faqGroups = pagina.locator(".onboarding-faq-group");
   await expect(faqGroups).toHaveCount(4);
   const periodFaq = faqGroups.nth(0).locator(".onboarding-faq")
@@ -107,6 +107,8 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
     .toContainText("Si el período es futuro, puede aparecer en $0 hasta que comience");
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("¿Qué pasa al cerrar un período?");
+  await expect(pagina.locator(".onboarding-help-panel"))
+    .toContainText("¿Cómo conecto FisioClara con Google Calendar?");
   await expect(pagina.locator(".onboarding-help-panel"))
     .toContainText("Las citas existentes se conservan en Agenda e Historial");
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(1);
@@ -142,6 +144,46 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   await expect(pagina.locator(".onboarding-help-panel")).toHaveCount(0);
   await expect(pagina.locator("#btnHeaderHelp"))
     .toHaveAttribute("aria-expanded", "false");
+});
+
+prueba("la guía de Google Calendar aparece tras la guía de citas y no ejecuta la conexión", async ({ page: pagina }) => {
+  await pagina.evaluate(async () => {
+    const { iniciarOnboarding } = await import("/src/onboarding/index.js");
+    window.__onboarding = await iniciarOnboarding({
+      root: document.getElementById("onboardingRoot"),
+      helpButton: document.getElementById("btnHeaderHelp"),
+      userId: 1,
+      role: "usuario",
+      welcomeEnabled: false,
+      remoteSyncEnabled: false,
+      navigate: () => {},
+      getState: () => ({})
+    });
+  });
+
+  await pagina.locator("#btnHeaderHelp").click();
+  await pagina.locator(".onboarding-tour-group summary")
+    .filter({ hasText: /^Agenda/ })
+    .click();
+  const agendaGuides = pagina.locator(".onboarding-tour-group")
+    .filter({ hasText: "Agenda · Citas" })
+    .locator(".onboarding-tour-card strong");
+  const agendaGuideTitles = await agendaGuides.allTextContents();
+  expect(agendaGuideTitles.indexOf("Agenda · Citas"))
+    .toBeLessThan(agendaGuideTitles.indexOf("Conectar Google Calendar"));
+
+  await pagina.locator(".onboarding-tour-card")
+    .filter({ hasText: "Conectar Google Calendar" })
+    .click();
+  await expect(pagina.locator(".onboarding-tour-title"))
+    .toHaveText("Google Calendar: integración opcional");
+  await expect(pagina.locator(".onboarding-tour-example"))
+    .toContainText("No se envían notas clínicas ni teléfonos");
+  await expect(pagina.locator("#btnHeaderCalendar")).toBeVisible();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+  await pagina.locator(".onboarding-tour-controls .btn-primary").click();
+  await expect(pagina.locator("#modalBackdrop")).toHaveClass(/hidden/);
+  await expect(pagina.locator(".onboarding-tour")).toHaveCount(0);
 });
 
 prueba("elegir un paso de ayuda mantiene el recorrido abierto si la vista vuelve a renderizarse", async ({ page: pagina }) => {
@@ -1217,7 +1259,7 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
 
   await pagina.locator("#adminHelpButton").click();
   await expect(pagina.locator(".onboarding-checklist-item")).toHaveCount(10);
-  await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(24);
+  await expect(pagina.locator(".onboarding-tour-card")).toHaveCount(25);
   const guidesView = pagina.locator(".onboarding-help-view-guides");
   const faqView = pagina.locator(".onboarding-help-view-faq");
   await expect(guidesView.locator(".onboarding-help-section")).toHaveCount(2);
