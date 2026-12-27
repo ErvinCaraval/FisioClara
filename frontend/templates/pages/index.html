@@ -11,18 +11,36 @@
   <link rel="stylesheet" href="/assets/css/main.css" />
 </head>
 <body>
-  <a class="skip-link" href="#appMain">Saltar al contenido principal</a>
+  <a class="skip-link" href="#loginTitle">Saltar al contenido principal</a>
   <main id="authGate" class="login-page" aria-labelledby="loginTitle">
+    <header class="login-header">
+      <a class="login-brand" href="/" aria-label="FisioClara, inicio">
+        <span class="login-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none"><path d="M20 32s-12-7.1-12-16.2A6.3 6.3 0 0 1 20 12a6.3 6.3 0 0 1 12 3.8C32 24.9 20 32 20 32Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M11.5 20h5l2-4.3 3.1 8.2 2.1-3.9h4.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="login-brand-copy"><strong>FISIOCLARA</strong><small>Tu práctica, más clara.</small></span>
+      </a>
+      <a class="login-help" href="mailto:ervin.caravali@correounivalle.edu.co">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M9.7 9a2.4 2.4 0 1 1 4.1 1.7c-1.1 1-1.8 1.3-1.8 2.8M12 17h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        ¿Necesitas ayuda?
+      </a>
+    </header>
+    <section class="login-intro" aria-labelledby="loginPitch">
+      <p class="login-eyebrow"><span aria-hidden="true"></span> ESPACIO DE TRABAJO PERSONAL</p>
+      <h1 id="loginPitch">Cuida tu práctica.<br /><em>Nosotros cuidamos<br />el orden.</em></h1>
+      <p class="login-intro-copy">Una forma tranquila de organizar tus pacientes, tus citas y el dinero de tu consulta, todo en un mismo lugar.</p>
+      <ul class="login-benefits">
+        <li><span class="login-benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="16" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 3v4M16 3v4M4 9.5h16M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>Agenda y pacientes en orden</li>
+        <li><span class="login-benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="14" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 9h17M7.5 14h3M15 13v4M13 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>Dinero claro, sin complicaciones</li>
+        <li><span class="login-benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 8 3v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Tu información siempre protegida</li>
+      </ul>
+      <p class="login-independents">Hecho para profesionales independientes</p>
+    </section>
     <section class="login-card">
-      <img class="login-brand-icon" src="/assets/icons/icon.svg" alt="" />
-      <p class="login-eyebrow">FISIOCLARA · ACCESO PERSONAL</p>
-      <h1 id="loginTitle">Inicia sesión</h1>
-      <p class="login-description">Entra con tu cuenta de Google. Cada cuenta tiene su propio espacio de trabajo privado.</p>
-      <p class="login-about">
-        FisioClara ayuda a profesionales de fisioterapia independientes a organizar citas, períodos,
-        ingresos y gastos. La conexión con Google Calendar es opcional; sincroniza eventos privados
-        con paciente, servicio, valor y lugar, sin enviar notas clínicas ni teléfonos.
-      </p>
+      <span class="login-access-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 32s-12-7.1-12-16.2A6.3 6.3 0 0 1 20 12a6.3 6.3 0 0 1 12 3.8C32 24.9 20 32 20 32Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M11.5 20h5l2-4.3 3.1 8.2 2.1-3.9h4.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <p class="login-welcome">BIENVENIDA DE VUELTA</p>
+      <h2 id="loginTitle">Inicia sesión</h2>
+      <p class="login-description">Entra a tu espacio de trabajo privado.</p>
       <a id="googleLoginButton" class="login-google-button" href="/api/auth/google">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -31,12 +49,21 @@
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.87l-7.64-5.93c-2.13 1.43-4.85 2.28-8.27 2.28-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
         </svg>
         <span>Continuar con Google</span>
+        <span class="login-button-arrow" aria-hidden="true">↗</span>
       </a>
       <p id="loginMessage" class="login-message" role="status" aria-live="polite">
-        Tu contraseña de Google nunca se comparte con FisioClara.
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>Tu contraseña de Google nunca se comparte con FisioClara.</span>
       </p>
       <p id="loginSetupMessage" class="login-setup-message hidden" role="alert"></p>
+      <div class="login-security-divider"><span>ACCESO SEGURO</span></div>
+      <p class="login-consent">Al continuar aceptas que usemos tu cuenta únicamente para identificar tu espacio de trabajo.</p>
     </section>
+    <footer class="login-footer">
+      <span>© 2026 FisioClara</span>
+      <span>Fisioterapia independiente, con claridad.</span>
+      <span><a href="/privacy">Privacidad</a><span aria-hidden="true"> · </span><a href="/terms">Términos</a></span>
+    </footer>
   </main>
 
   <div id="applicationRoot" class="hidden">
