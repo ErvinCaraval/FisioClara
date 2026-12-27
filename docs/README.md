@@ -2,6 +2,8 @@
 
 Este archivo consolida la información principal contenida en la documentación anterior del proyecto. Es un resumen operativo: describe arquitectura, funcionamiento, seguridad, despliegue, pruebas, diseño, auditorías y limitaciones conocidas sin reproducir los documentos originales.
 
+
+
 ## 1. Producto y propósito
 
 FisioClara es una PWA para una consulta de fisioterapia independiente. Permite administrar pacientes, servicios, citas, cobros e ingresos, gastos, ahorro o dinero reservado, diezmo, períodos financieros cerrados, historial y reportes.
