@@ -191,6 +191,10 @@ export function crearHelpPanel({
         "Abre la cita desde la lista de Agenda o desde el calendario. Usa la opción de edición para cambiar datos permitidos; usa la acción de eliminar cuando quieras cancelar la atención. Las citas de períodos cerrados tienen restricciones para proteger el historial."
       ),
       crearFaq(
+        "¿Cómo conecto FisioClara con Google Calendar?",
+        "En Resumen, abre el botón de Google Calendar. La conexión es opcional y requiere que la integración esté configurada en el servidor. FisioClara envía a la cuenta autorizada el nombre del paciente, servicios, valor, lugar, fecha, hora y estado; no envía notas clínicas ni teléfonos. Los eventos son privados y la sincronización va en una sola dirección. Al desconectar, los eventos ya creados se conservan en Google Calendar."
+      ),
+      crearFaq(
         "¿Cómo se programa una cita repetida?",
         "En una cita nueva activa «Repetir esta cita», elige cada cuánto, qué días y cuándo termina. Revisa las fechas antes de guardar. También puedes elegir a cuáles citas aplicar el estado y el pago."
       ),

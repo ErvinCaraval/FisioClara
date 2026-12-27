@@ -623,6 +623,36 @@ const usuarioTours = [
     ]
   },
   {
+    id: "integrar-google-calendar",
+    version: 1,
+    title: "Conectar Google Calendar",
+    group: "Agenda",
+    route: "hoy",
+    routeLabel: "Resumen",
+    steps: [
+      {
+        route: "hoy",
+        selector: "#btnHeaderCalendar",
+        routeLabel: "Resumen",
+        title: "Google Calendar: integración opcional",
+        description: "Este botón abre el estado de conexión y las acciones para conectar o sincronizar. La guía solo explica la función; no inicia la autorización ni modifica tus citas.",
+        action: "Ubicar el acceso; conecta solo cuando quieras",
+        placement: "top",
+        timeout: 9000,
+        example: {
+          title: "Qué se sincroniza",
+          details: [
+            "Los eventos privados incluyen paciente, servicios, valor, lugar, fecha, hora y estado",
+            "No se envían notas clínicas ni teléfonos; los cambios viajan de FisioClara a Google",
+            "Editar o borrar un evento en Google no cambia la cita original",
+            "Al desconectar, los eventos ya creados se conservan en Google Calendar",
+            "La conexión requiere configuración del servidor y autorización de la cuenta de Google"
+          ]
+        }
+      }
+    ]
+  },
+  {
     id: "agenda-personas",
     version: 3,
     title: "Agenda · Pacientes",
