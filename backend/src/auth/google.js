@@ -251,6 +251,14 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
     return db.getAuthSession(tokenHash, tabIdHash);
   }
 
+  async function obtenerSesionParaTab(req, tabId) {
+    if (!PATRON_ID_PESTANA.test(tabId || "")) return null;
+    return obtenerSesion({
+      ...req,
+      headers: { ...req.headers, "x-fisioclara-tab-id": tabId }
+    });
+  }
+
   async function manejarSolicitud(req, res, url) {
     const ruta = url.pathname;
     if (ruta === "/api/auth/session" && req.method === "GET") {
@@ -548,6 +556,7 @@ export function crearAutenticacionGoogle(configuracion, db, oauthClientForTests 
     configured: oauthConfigurado,
     handleRequest: manejarSolicitud,
     getSession: obtenerSesion,
+    getSessionForTab: obtenerSesionParaTab,
     validateProtectedRequest: validarSolicitudProtegida
   };
 }

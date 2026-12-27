@@ -33,7 +33,9 @@ export function crearSolicitudManejador({
       const esRutaAuth =
         url.pathname === "/api/auth/google" ||
         url.pathname === "/api/auth/google/callback" ||
-        url.pathname === "/api/auth/logout";
+        url.pathname === "/api/auth/logout" ||
+        url.pathname === "/api/calendar/google/connect" ||
+        url.pathname === "/api/calendar/google/callback";
       const limite = esRutaAuth
         ? limitadorAuth.permitir(claveCliente)
         : limitadorApi.permitir(claveCliente);

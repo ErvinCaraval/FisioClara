@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { procesarGastosRecurrentesTodos } from "../finance/recurring-expenses.js";
+import { procesarColasGoogleCalendarTodos } from "../calendar/google-calendar-sync.js";
 import { enviarJson } from "../http/response.js";
 
 function tokensCoinciden(recibido, esperado) {
@@ -19,6 +20,7 @@ export async function manejarCronRutas({
   res,
   pathname,
   db,
+  configuracion,
   procesarGastosRecurrentes,
   cronSecret = process.env.CRON_SECRET || ""
 }) {
@@ -43,6 +45,10 @@ export async function manejarCronRutas({
   const processedUsers = procesarGastosRecurrentes
     ? await procesarGastosRecurrentesTodos(db, procesarGastosRecurrentes)
     : 0;
-  enviarJson(res, 200, { ok: true, processedUsers });
+  const response = { ok: true, processedUsers };
+  if (configuracion) {
+    response.calendar = await procesarColasGoogleCalendarTodos(db, configuracion);
+  }
+  enviarJson(res, 200, response);
   return true;
 }

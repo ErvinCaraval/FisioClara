@@ -547,6 +547,46 @@ CREATE TABLE gastos_recurrentes_ocurrencias (
 
 
 --
+-- Name: google_calendar_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE google_calendar_connections (
+    id smallint NOT NULL,
+    google_email text NOT NULL,
+    encrypted_refresh_token text NOT NULL,
+    scope text NOT NULL,
+    connected_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT google_calendar_connections_id_check CHECK ((id = 1))
+);
+
+
+--
+-- Name: google_calendar_sync_queue; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE google_calendar_sync_queue (
+    appointment_id text NOT NULL,
+    google_event_id text NOT NULL,
+    operation text NOT NULL,
+    payload jsonb,
+    status text DEFAULT 'pending'::text NOT NULL,
+    generation integer DEFAULT 1 NOT NULL,
+    attempt_count integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    locked_until timestamp with time zone,
+    last_error text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT google_calendar_sync_queue_attempt_count_check CHECK ((attempt_count >= 0)),
+    CONSTRAINT google_calendar_sync_queue_check CHECK ((((operation = 'upsert'::text) AND (jsonb_typeof(payload) = 'object'::text)) OR ((operation = 'delete'::text) AND (payload IS NULL)))),
+    CONSTRAINT google_calendar_sync_queue_generation_check CHECK ((generation > 0)),
+    CONSTRAINT google_calendar_sync_queue_google_event_id_check CHECK ((google_event_id ~ '^[0-9a-f]{32}$'::text)),
+    CONSTRAINT google_calendar_sync_queue_operation_check CHECK ((operation = ANY (ARRAY['upsert'::text, 'delete'::text]))),
+    CONSTRAINT google_calendar_sync_queue_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'failed'::text, 'synced'::text])))
+);
+
+
+--
 -- Name: onboarding_progress; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1080,6 +1120,30 @@ ALTER TABLE ONLY gastos_recurrentes
 
 
 --
+-- Name: google_calendar_connections google_calendar_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY google_calendar_connections
+    ADD CONSTRAINT google_calendar_connections_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: google_calendar_sync_queue google_calendar_sync_queue_google_event_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY google_calendar_sync_queue
+    ADD CONSTRAINT google_calendar_sync_queue_google_event_id_key UNIQUE (google_event_id);
+
+
+--
+-- Name: google_calendar_sync_queue google_calendar_sync_queue_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY google_calendar_sync_queue
+    ADD CONSTRAINT google_calendar_sync_queue_pkey PRIMARY KEY (appointment_id);
+
+
+--
 -- Name: onboarding_progress onboarding_progress_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1382,6 +1446,20 @@ CREATE INDEX idx_entregas_apartado_periodo ON entregas_apartado USING btree (per
 --
 
 CREATE INDEX idx_gastos_recurrentes_categoria ON gastos_recurrentes USING btree (categoria_id);
+
+
+--
+-- Name: idx_google_calendar_sync_locked; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_google_calendar_sync_locked ON google_calendar_sync_queue USING btree (locked_until) WHERE (status = 'processing'::text);
+
+
+--
+-- Name: idx_google_calendar_sync_ready; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_google_calendar_sync_ready ON google_calendar_sync_queue USING btree (next_attempt_at, updated_at) WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]));
 
 
 --
@@ -1869,7 +1947,8 @@ VALUES
   ('20270113_prevent_overlapping_closed_periods'),
   ('20270114_persist_period_customization_restore'),
   ('20270115_prevent_early_financial_period_closures'),
-  ('20270116_preserve_appointments_with_closed_periods')
+  ('20270116_preserve_appointments_with_closed_periods'),
+  ('20270117_google_calendar_integration')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

@@ -1,0 +1,149 @@
+<template id="modal-google-calendar">
+  <div class="modal-head calendar-modal-head">
+    <div class="calendar-modal-heading">
+      <span class="calendar-heading-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+          <path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"></path>
+        </svg>
+      </span>
+      <div>
+        <p class="modal-eyebrow">Integraciones</p>
+        <h3>Google Calendar</h3>
+      </div>
+    </div>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+
+  <div class="modal-stack calendar-modal-body">
+    <p class="calendar-modal-lede">
+      Mantén tus citas de FisioClara visibles en el calendario principal de tu cuenta de Google.
+    </p>
+
+    <div class="calendar-privacy-note">
+      <span class="calendar-privacy-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"></path>
+        </svg>
+      </span>
+      <p>
+        <strong>Datos incluidos</strong>
+        Nombre del paciente, servicios, valor, lugar, fecha, hora y estado. No se envían notas clínicas ni teléfonos. Los eventos se crean como privados en Google Calendar.
+      </p>
+    </div>
+
+    {{#loading}}
+      <div class="calendar-loading" role="status">
+        <span class="calendar-loading-spinner" aria-hidden="true"></span>
+        <span>Consultando el estado de la conexión…</span>
+      </div>
+    {{/loading}}
+
+    {{#errorMessage}}
+      <p class="form-error calendar-error" role="alert">{{errorMessage}}</p>
+    {{/errorMessage}}
+
+    {{#connected}}
+      <section class="calendar-connection-card" aria-label="Estado de Google Calendar">
+        <div class="calendar-account-row">
+          <span class="calendar-account-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="3.5"></circle>
+              <path d="M5 20a7 7 0 0 1 14 0"></path>
+            </svg>
+          </span>
+          <div class="calendar-account-copy">
+            <span>Cuenta conectada</span>
+            <strong>{{googleEmail}}</strong>
+          </div>
+          <span class="calendar-connected-badge"><span aria-hidden="true"></span>Activa</span>
+        </div>
+
+        <div class="calendar-sync-state">
+          <span class="calendar-sync-state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 7v5h-5M4 17v-5h5"></path>
+              <path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"></path>
+            </svg>
+          </span>
+          <div>
+            {{#failedCount}}
+              <strong>Hay eventos por revisar</strong>
+              <p>{{failedCount}} eventos requieren atención. Puedes volver a intentarlo.</p>
+            {{/failedCount}}
+            {{^failedCount}}
+              {{#pendingCount}}
+                <strong>Sincronización en curso</strong>
+                <p>{{pendingCount}} cambios esperan enviarse a Google Calendar.</p>
+              {{/pendingCount}}
+              {{^pendingCount}}
+                <strong>Todo al día</strong>
+                <p>Los cambios hechos en FisioClara se envían automáticamente.</p>
+              {{/pendingCount}}
+            {{/failedCount}}
+          </div>
+        </div>
+
+        {{#lastError}}
+          <p class="calendar-error" role="status">{{lastError}}</p>
+        {{/lastError}}
+      </section>
+
+      <div class="calendar-actions" role="group" aria-label="Acciones de Google Calendar">
+        {{#configured}}
+          <button type="button" class="btn-primary calendar-primary-action" data-calendar-sync>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 7v5h-5M4 17v-5h5"></path>
+              <path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"></path>
+            </svg>
+            <span>Sincronizar ahora</span>
+          </button>
+        {{/configured}}
+        <button type="button" class="calendar-disconnect-action" data-calendar-disconnect>Desconectar</button>
+      </div>
+      <p class="calendar-footnote">Al desconectar, FisioClara deja de enviar cambios. Los eventos ya creados se conservan en Google Calendar.</p>
+
+      {{^configured}}
+        <div class="calendar-unavailable" role="status">
+          <strong>Sincronización pausada</strong>
+          <p>La integración no está configurada actualmente en el servidor.</p>
+        </div>
+      {{/configured}}
+    {{/connected}}
+
+    {{^connected}}
+      {{#configured}}
+        <div class="calendar-sync-explainer">
+          <span class="calendar-explainer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12M7 10l5 5 5-5"></path>
+              <path d="M5 17v3h14v-3"></path>
+            </svg>
+          </span>
+          <div>
+            <strong>Sincronización en una dirección</strong>
+            <p>Los cambios de FisioClara aparecen en Google Calendar. Editar o borrar un evento en Google no cambia la cita original.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-primary calendar-primary-action" data-calendar-connect>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+            <path d="M16 3v4M8 3v4M3 10h18"></path>
+          </svg>
+          <span>Conectar Google Calendar</span>
+        </button>
+      {{/configured}}
+      {{^configured}}
+        <div class="calendar-unavailable" role="status">
+          <strong>La integración aún no está configurada</strong>
+          <p>El servidor necesita las credenciales OAuth, la URI de retorno y la clave de cifrado para habilitar Google Calendar.</p>
+        </div>
+      {{/configured}}
+    {{/connected}}
+
+    {{#warning}}
+      <p class="calendar-warning" role="status">{{warning}}</p>
+    {{/warning}}
+  </div>
+</template>

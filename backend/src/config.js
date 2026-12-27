@@ -30,6 +30,14 @@ export function cargarConfiguracion(overrides = {}) {
     (process.env.FISIOCLARA_SECURE_COOKIES === "true" || isProduction || httpsEnabled);
   const sessionTtlSeconds = Number(overrides.sessionTtlSeconds ?? 12 * 60 * 60);
   const databaseUrl = overrides.databaseUrl ?? process.env.DATABASE_URL;
+  const googleRedirectUri = overrides.googleRedirectUri ?? process.env.GOOGLE_REDIRECT_URI ?? "";
+  const googleCalendarRedirectUri =
+    overrides.googleCalendarRedirectUri ??
+    process.env.GOOGLE_CALENDAR_REDIRECT_URI ??
+    googleRedirectUri.replace(
+      /\/api\/auth\/google\/callback$/,
+      "/api/calendar/google/callback"
+    );
   const migrationDatabaseUrl =
     overrides.migrationDatabaseUrl ||
     process.env.DATABASE_MIGRATIONS_URL ||
@@ -66,7 +74,12 @@ export function cargarConfiguracion(overrides = {}) {
     authRequired,
     googleClientId: overrides.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? "",
     googleClientSecret: overrides.googleClientSecret ?? process.env.GOOGLE_CLIENT_SECRET ?? "",
-    googleRedirectUri: overrides.googleRedirectUri ?? process.env.GOOGLE_REDIRECT_URI ?? "",
+    googleRedirectUri,
+    googleCalendarRedirectUri,
+    calendarTokenEncryptionKey:
+      overrides.calendarTokenEncryptionKey ??
+      process.env.FISIOCLARA_CALENDAR_TOKEN_KEY ??
+      "",
     allowedGoogleEmail,
     initialAdminEmail,
     secureCookies,

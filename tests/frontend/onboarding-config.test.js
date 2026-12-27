@@ -17,7 +17,8 @@ const toursOriginales = [
   "dinero-apartados",
   "dinero-resumen",
   "dinero-proyecciones",
-  "historial"
+  "historial",
+  "integrar-google-calendar"
 ];
 
 const toursNuevos = [
@@ -38,9 +39,15 @@ test("los nuevos recorridos preservan los IDs existentes y los primeros pasos", 
   const ids = new Set(tours.map(({ id }) => id));
   const checklistIds = CHECKLIST.map(({ tourId }) => tourId);
 
-  assert.equal(tours.length, 24);
+  assert.equal(tours.length, 25);
   assert.ok(toursOriginales.every((id) => ids.has(id)));
   assert.ok(toursNuevos.every((id) => ids.has(id)));
+  const agendaIds = tours.filter(({ group }) => group === "Agenda").map(({ id }) => id);
+  assert.ok(
+    agendaIds.indexOf("agenda-citas") < agendaIds.indexOf("integrar-google-calendar") &&
+      agendaIds.indexOf("integrar-google-calendar") < agendaIds.indexOf("agenda-personas"),
+    "Google Calendar debe aparecer después de la guía de citas, como función opcional"
+  );
   assert.deepEqual(checklistIds, [
     "periodo-personalizado",
     "agenda-servicios",

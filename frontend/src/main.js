@@ -8,7 +8,8 @@ import { vincularPestanaTecladoNavegacion, inicializarCarouselGlobalArrastrar } 
 import {
   cerrarSesion,
   establecerIdPestana,
-  establecerTokenCsrf
+  establecerTokenCsrf,
+  procesarColaGoogleCalendar
 } from "./core/api.js";
 import { formatearHoySubtitle } from "./core/formatters.js";
 import { crearRouter } from "./core/router.js";
@@ -18,6 +19,7 @@ import { cargarTemplates } from "./core/templates.js";
 import { inicializarTema, toggleTema } from "./core/theme.js";
 import { registrarSesionPestana } from "./core/session-tabs.js";
 import { mostrarToast } from "./ui/toast.js";
+import { abrirIntegracionGoogleCalendar } from "./controllers/google-calendar.js";
 
 let cerrarCanalSesionPestana = null;
 
@@ -153,6 +155,7 @@ export async function bootstrapAplicacion() {
     error: "No se pudo completar el inicio de sesión. Inténtalo de nuevo."
   };
   const authError = new URLSearchParams(window.location.search).get("auth");
+  const calendarResult = new URLSearchParams(window.location.search).get("calendar");
   if (authError && authErrors[authError] && loginMessage) {
     loginMessage.textContent = authErrors[authError];
     window.history.replaceState(null, "", window.location.pathname);
@@ -413,6 +416,7 @@ export async function bootstrapAplicacion() {
   });
 
   document.getElementById("btnHeaderTheme")?.addEventListener("click", () => toggleTema(mostrarToast));
+  document.getElementById("btnHeaderCalendar")?.addEventListener("click", abrirIntegracionGoogleCalendar);
   document.getElementById("btnHeaderBackup")?.addEventListener("click", () => modals.openBackupModal());
 
   window.addEventListener("online", () => {
@@ -427,6 +431,22 @@ export async function bootstrapAplicacion() {
 
   registrarServicioWorker();
   void almacen.initRemoteSync();
+
+  const calendarMessages = {
+    connected: "Google Calendar se conectó correctamente.",
+    cancelled: "Cancelaste la conexión con Google Calendar.",
+    error: "No se pudo conectar Google Calendar. Revisa la configuración e inténtalo de nuevo."
+  };
+  if (calendarResult && calendarMessages[calendarResult]) {
+    window.history.replaceState(null, "", window.location.pathname);
+    mostrarToast(calendarMessages[calendarResult]);
+    if (calendarResult === "connected") {
+      void procesarColaGoogleCalendar().catch((error) => {
+        console.warn("Las citas quedaron en la cola de sincronización de Google Calendar:", error);
+        mostrarToast("La conexión está activa, pero no se pudo completar la sincronización ahora.");
+      });
+    }
+  }
 
   if (window.__FISIOCLARA_DISABLE_AUTO_ONBOARDING__ !== true) {
     const onboardingIsSynced = Boolean(sesion.configured);

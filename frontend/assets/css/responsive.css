@@ -717,11 +717,22 @@
     grid-column: 2;
     grid-row: 1 / span 2;
     display: grid;
-    grid-template-columns: repeat(4, auto);
+    grid-template-columns: repeat(5, 44px);
     grid-template-rows: 44px auto;
     column-gap: 4px;
     row-gap: 2px;
     align-self: center;
+  }
+
+  .header-badges .sync-pill {
+    width: 40px;
+    min-width: 40px;
+  }
+
+  .header-badges .logout-button {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
   }
 
   .header-title-wrap > div:last-child {
@@ -1491,9 +1502,34 @@
   }
 }
 
+@media (max-width: 420px) {
+  .header-top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 6px;
+  }
+
+  .header-title-wrap {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .header-badges {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-rows: 44px;
+    justify-self: end;
+  }
+
+  .header-user-name {
+    display: none;
+  }
+}
+
 @media (max-width: 359px) {
   .header-badges {
     gap: 3px;
+    grid-template-columns: repeat(5, 40px);
   }
 
   .theme-toggle-btn {

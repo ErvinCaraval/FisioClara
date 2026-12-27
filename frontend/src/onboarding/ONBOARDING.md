@@ -43,7 +43,7 @@ Asigna `group` para que aparezca ordenado dentro del centro de ayuda. Para contr
 }
 ```
 
-Después agrega el `tour.id` al centro de ayuda. El panel lee automáticamente `obtenerTours(role)`.
+El centro de ayuda lee automáticamente `obtenerTours(role)`: `group` determina la sección y el orden del arreglo determina el orden de las guías dentro de ella. Reserva el checklist para los primeros pasos necesarios; las funciones opcionales, como conectar Google Calendar, pueden aparecer como una guía de su sección sin convertirse en requisito.
 
 Para volver a mostrar un tour a usuarios que ya lo vieron, incrementa `version`. El almacenamiento compara la versión guardada con la configuración actual.
 
