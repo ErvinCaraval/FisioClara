@@ -192,6 +192,7 @@ test("métricas financieras distinguen fecha de pago, ocurrencia, saldo pendient
     },
     {
       id: "pending",
+      periodoId,
       categoria: "Material clínico",
       fechaOcurrencia: "2026-01-13",
       valor: 50,
