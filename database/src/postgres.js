@@ -462,9 +462,9 @@ export async function crearBaseDatos(baseDatosUrl, {
     });
   }
 
-  async function encolarCitasGoogleCalendar(esquemaUsuarioActual = null, citas) {
+  async function encolarCitasGoogleCalendar(esquemaUsuarioActual = null, estado) {
     return conClienteTenant(esquemaUsuarioActual, (cliente) =>
-      encolarCambiosCitasCalendario(cliente, [], citas)
+      encolarCambiosCitasCalendario(cliente, { ...estado, citas: [] }, estado)
     );
   }
 
@@ -1090,8 +1090,8 @@ export async function crearBaseDatos(baseDatosUrl, {
       const calendarSyncQueued = sincronizarCitasCalendario
         ? await encolarCambiosCitasCalendario(
             cliente,
-            instantaneaAnterior.state.citas,
-            estado.citas
+            instantaneaAnterior.state,
+            estado
           )
         : 0;
       const instantanea = await leerEstadoInstantanea(cliente);
@@ -1892,9 +1892,9 @@ export async function crearBaseDatos(baseDatosUrl, {
         await asegurarEstadoUsuario(userId);
         return obtenerEstadoGoogleCalendar(schema);
       },
-      enqueueGoogleCalendarAppointments: async (appointments) => {
+      enqueueGoogleCalendarAppointments: async (state) => {
         await asegurarEstadoUsuario(userId);
-        return encolarCitasGoogleCalendar(schema, appointments);
+        return encolarCitasGoogleCalendar(schema, state);
       },
       retryGoogleCalendarJobs: async () => {
         await asegurarEstadoUsuario(userId);
@@ -1944,8 +1944,8 @@ export async function crearBaseDatos(baseDatosUrl, {
     saveGoogleCalendarConnection: (connection) => guardarConexionGoogleCalendar(null, connection),
     deleteGoogleCalendarConnection: () => eliminarConexionGoogleCalendar(),
     readGoogleCalendarStatus: () => obtenerEstadoGoogleCalendar(),
-    enqueueGoogleCalendarAppointments: (appointments) =>
-      encolarCitasGoogleCalendar(null, appointments),
+    enqueueGoogleCalendarAppointments: (state) =>
+      encolarCitasGoogleCalendar(null, state),
     retryGoogleCalendarJobs: () => reintentarTrabajosGoogleCalendar(),
     claimGoogleCalendarJobs: (limit) => reclamarTrabajosGoogleCalendar(null, limit),
     completeGoogleCalendarJob: (job) => completarTrabajoGoogleCalendar(null, job),

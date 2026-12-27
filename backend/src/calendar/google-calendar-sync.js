@@ -47,6 +47,14 @@ function obtenerHoraFin(fecha, horaInicio, horaFin) {
   };
 }
 
+function limpiarTextoCalendario(valor, maxLength = 120) {
+  return String(valor || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
 function crearEvento(payload) {
   if (!payload || typeof payload !== "object") {
     throw new Error("La cita pendiente no contiene datos de fecha y hora.");
@@ -55,9 +63,24 @@ function crearEvento(payload) {
   const fin = obtenerHoraFin(payload.date, payload.start, payload.end);
   validarFechaHora(fin.date, fin.time);
   const estado = STATUS_LABELS[payload.status] || "Programada";
+  const paciente = limpiarTextoCalendario(payload.patientName) || "Paciente";
+  const servicios = Array.isArray(payload.serviceNames)
+    ? payload.serviceNames.map((servicio) => limpiarTextoCalendario(servicio)).filter(Boolean)
+    : [];
+  const valor = Number.isSafeInteger(payload.value) && payload.value >= 0
+    ? new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(payload.value)
+    : null;
+  const lugar = limpiarTextoCalendario(payload.place);
   return {
-    summary: "Cita de fisioterapia",
-    description: `Estado en FisioClara: ${estado}.`,
+    summary: limpiarTextoCalendario(
+      [paciente, ...servicios].join(" · "),
+      250
+    ),
+    description: [
+      `Estado en FisioClara: ${estado}.`,
+      ...(valor ? [`Valor: $${valor} COP.`] : []),
+      ...(lugar ? [`Lugar: ${lugar}.`] : [])
+    ].join("\n"),
     start: {
       dateTime: `${payload.date}T${payload.start}:00`,
       timeZone: TIME_ZONE

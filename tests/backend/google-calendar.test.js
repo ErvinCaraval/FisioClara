@@ -153,7 +153,7 @@ function crearDbUsuario({
   return { dbUsuario, calls, oauthClientFactory, fetchImpl };
 }
 
-test("calendar sync creates a private generic event without patient information", async () => {
+test("calendar sync includes appointment details in a private event without clinical or contact data", async () => {
   const appointmentId = "appointment-1";
   const eventId = "0123456789abcdef0123456789abcdef";
   const { dbUsuario, calls, oauthClientFactory, fetchImpl } = crearDbUsuario({
@@ -161,7 +161,16 @@ test("calendar sync creates a private generic event without patient information"
       appointmentId,
       googleEventId: eventId,
       operation: "upsert",
-      payload: { date: "2027-01-20", start: "09:15", end: "10:00", status: "confirmada" },
+      payload: {
+        date: "2027-01-20",
+        start: "09:15",
+        end: "10:00",
+        status: "confirmada",
+        patientName: "Paciente de prueba",
+        serviceNames: ["Fisioterapia a domicilio"],
+        value: 50000,
+        place: "Domicilio"
+      },
       generation: 1,
       attemptCount: 1
     }],
@@ -185,12 +194,17 @@ test("calendar sync creates a private generic event without patient information"
   assert.equal(calls.requests[0].method, "PATCH");
   assert.equal(calls.requests[1].method, "POST");
   assert.equal(calls.request.body.id, eventId);
-  assert.equal(calls.request.body.summary, "Cita de fisioterapia");
+  assert.equal(calls.request.body.summary, "Paciente de prueba · Fisioterapia a domicilio");
+  assert.match(calls.request.body.description, /Estado en FisioClara: Confirmada/);
+  assert.match(calls.request.body.description, /Valor: \$50\.000 COP/);
+  assert.match(calls.request.body.description, /Lugar: Domicilio/);
   assert.equal(calls.request.body.visibility, "private");
   assert.equal(calls.request.body.start.timeZone, "America/Bogota");
   assert.equal(calls.request.body.start.dateTime, "2027-01-20T09:15:00");
   assert.equal(calls.request.body.end.dateTime, "2027-01-20T10:00:00");
-  assert.equal(JSON.stringify(calls.request.body).includes("patient"), false);
+  assert.equal(JSON.stringify(calls.request.body).includes("Paciente de prueba"), true);
+  assert.equal(JSON.stringify(calls.request.body).includes("nota clínica"), false);
+  assert.equal(JSON.stringify(calls.request.body).includes("3001234567"), false);
   assert.equal(JSON.stringify(calls.request.body).includes("patient-1"), false);
   assert.equal(calls.completed[0].appointmentId, appointmentId);
   assert.equal(calls.failed.length, 0);

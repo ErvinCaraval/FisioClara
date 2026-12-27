@@ -47,6 +47,7 @@ export function abrirIntegracionGoogleCalendar() {
         panel.querySelector("[data-calendar-connect]")?.addEventListener("click", async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
+          button.setAttribute("aria-busy", "true");
           try {
             const response = await iniciarConexionGoogleCalendar(window.location.pathname);
             const authorizationUrl = new URL(response.authorizationUrl);
@@ -64,6 +65,8 @@ export function abrirIntegracionGoogleCalendar() {
         panel.querySelector("[data-calendar-sync]")?.addEventListener("click", async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
+          button.classList.add("is-loading");
+          button.setAttribute("aria-busy", "true");
           try {
             const result = await reintentarGoogleCalendar();
             await consultarEstado();
