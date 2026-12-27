@@ -46,6 +46,14 @@
   line-height: 1.6;
 }
 
+.login-about {
+  margin-top: 20px;
+  color: var(--text-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.7;
+  text-align: left;
+}
+
 .login-google-button {
   display: flex;
   min-height: 52px;

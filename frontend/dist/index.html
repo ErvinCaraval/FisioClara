@@ -8,7 +8,7 @@
   <title>FisioClara · Gestión financiera y agenda</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/assets/app.fc5c2ea893.css" />
+  <link rel="stylesheet" href="/assets/app.8455ab1ebf.css" />
 </head>
 <body>
   <a class="skip-link" href="#appMain">Saltar al contenido principal</a>
@@ -18,6 +18,11 @@
       <p class="login-eyebrow">FISIOCLARA · ACCESO PERSONAL</p>
       <h1 id="loginTitle">Inicia sesión</h1>
       <p class="login-description">Entra con tu cuenta de Google. Cada cuenta tiene su propio espacio de trabajo privado.</p>
+      <p class="login-about">
+        FisioClara ayuda a profesionales de fisioterapia independientes a organizar citas, períodos,
+        ingresos y gastos. La conexión con Google Calendar es opcional; sincroniza eventos privados
+        con fecha, hora y estado, sin incluir nombres de pacientes ni notas clínicas.
+      </p>
       <a id="googleLoginButton" class="login-google-button" href="/api/auth/google">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -56,6 +61,12 @@
             </button>
             <button type="button" id="btnHeaderTheme" class="theme-toggle-btn" title="Tema claro / oscuro" aria-label="Cambiar tema claro u oscuro">
               <span class="theme-icon-slot"></span>
+            </button>
+            <button type="button" id="btnHeaderCalendar" class="theme-toggle-btn" title="Integrar Google Calendar" aria-label="Integrar Google Calendar">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                <path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"></path>
+              </svg>
             </button>
             <button type="button" id="btnHeaderBackup" class="theme-toggle-btn" title="Respaldar o limpiar datos" aria-label="Respaldar o limpiar datos">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -102,6 +113,6 @@
   </div>
   </div>
 
-  <script defer src="/assets/app.3fd2755802.js"></script>
+  <script defer src="/assets/app.79229ae9aa.js"></script>
 </body>
 </html>

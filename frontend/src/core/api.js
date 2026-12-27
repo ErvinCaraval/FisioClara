@@ -3,6 +3,7 @@ const SALUD_TIEMPOESPERA_MS = 8_000;
 const PATRON_ID_PESTANA = /^[A-Za-z0-9_-]{32,64}$/;
 let tokenCsrf = null;
 let idPestana = null;
+let calendarSyncPromise = null;
 
 /**
  * Configura el token CSRF enviado en mutaciones.
@@ -95,6 +96,67 @@ export function enviarRemotoEstado(estado, esperadoRevision) {
   return solicitudJson("./api/state", {
     method: "PUT",
     body: JSON.stringify({ state: estado, expectedRevision: esperadoRevision })
+  }).then((resultado) => {
+    programarGoogleCalendarSiPendiente(resultado);
+    return resultado;
+  });
+}
+
+function programarGoogleCalendarSiPendiente(resultado) {
+  if (Number(resultado?.calendarSyncQueued) > 0) {
+    void procesarColaGoogleCalendar().catch((error) => {
+      console.warn("Las citas quedaron guardadas; no se pudo iniciar su sincronización con Google Calendar:", error);
+    });
+  }
+}
+
+/**
+ * Procesa varios lotes pequeños de la cola durable de Google Calendar.
+ * @returns {Promise<object>} Resultado del último lote procesado.
+ */
+export function procesarColaGoogleCalendar() {
+  if (calendarSyncPromise) return calendarSyncPromise;
+  calendarSyncPromise = (async () => {
+    let resultado = { processed: 0, succeeded: 0, failed: 0, hasMore: false };
+    for (let intento = 0; intento < 10; intento += 1) {
+      resultado = await solicitudJson("./api/calendar/google/sync", {
+        method: "POST",
+        body: "{}"
+      }, 30_000);
+      if (!resultado.hasMore || resultado.processed === 0) break;
+    }
+    return resultado;
+  })().finally(() => {
+    calendarSyncPromise = null;
+  });
+  return calendarSyncPromise;
+}
+
+export async function reintentarGoogleCalendar() {
+  const { retried } = await solicitudJson("./api/calendar/google/retry", {
+    method: "POST",
+    body: "{}"
+  });
+  const resultado = await procesarColaGoogleCalendar();
+  return { ...resultado, retried };
+}
+
+export function obtenerEstadoGoogleCalendar() {
+  return solicitudJson("./api/calendar/google/status", { method: "GET" });
+}
+
+export function iniciarConexionGoogleCalendar(returnTo = "/resumen") {
+  const destino = new URLSearchParams({ returnTo });
+  return solicitudJson(`./api/calendar/google/connect?${destino}`, {
+    method: "POST",
+    body: "{}"
+  });
+}
+
+export function desconectarGoogleCalendar() {
+  return solicitudJson("./api/calendar/google/disconnect", {
+    method: "POST",
+    body: "{}"
   });
 }
 
@@ -120,6 +182,9 @@ export function restaurarRemotoRespaldo(estado) {
   return solicitudJson("./api/backup/restore", {
     method: "POST",
     body: JSON.stringify({ state: estado })
+  }).then((resultado) => {
+    programarGoogleCalendarSiPendiente(resultado);
+    return resultado;
   });
 }
 
@@ -128,7 +193,10 @@ export function restaurarRemotoRespaldo(estado) {
  * @returns {Promise<object>} Nuevo estado vacío y revisión inicializada.
  */
 export function restablecerRemotoEstado() {
-  return solicitudJson("./api/state/reset", { method: "POST", body: "{}" });
+  return solicitudJson("./api/state/reset", { method: "POST", body: "{}" }).then((resultado) => {
+    programarGoogleCalendarSiPendiente(resultado);
+    return resultado;
+  });
 }
 
 /**

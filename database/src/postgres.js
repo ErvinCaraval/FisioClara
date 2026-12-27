@@ -15,6 +15,7 @@ import {
   escribirEstadoInternal,
   escribirPersonalizacionPeriodoInternal
 } from "./state/write.js";
+import { encolarCambiosCitasCalendario } from "./state/calendar-sync.js";
 
 function normalizarValorInmutable(valor) {
   if (valor === null || valor === undefined) return undefined;
@@ -368,6 +369,207 @@ export async function crearBaseDatos(baseDatosUrl, {
       await cliente.query(`SET LOCAL search_path TO "${esquemaUsuarioActual}"`);
     }
   };
+  async function conClienteTenant(esquemaUsuarioActual, operacion) {
+    const cliente = await grupoConexiones.connect();
+    try {
+      await cliente.query("BEGIN");
+      await usarEsquema(cliente, esquemaUsuarioActual);
+      const resultado = await operacion(cliente);
+      await cliente.query("COMMIT");
+      return resultado;
+    } catch (error) {
+      await cliente.query("ROLLBACK");
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
+  async function leerConexionGoogleCalendar(esquemaUsuarioActual = null) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `SELECT google_email, encrypted_refresh_token, scope, connected_at
+         FROM google_calendar_connections
+         WHERE id = 1`
+      );
+      return resultado.rows[0] || null;
+    });
+  }
+
+  async function guardarConexionGoogleCalendar(esquemaUsuarioActual, conexion) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const existente = await cliente.query(
+        "SELECT google_email FROM google_calendar_connections WHERE id = 1 FOR UPDATE"
+      );
+      if (
+        existente.rowCount &&
+        existente.rows[0].google_email.toLowerCase() !== conexion.googleEmail.toLowerCase()
+      ) {
+        await cliente.query("DELETE FROM google_calendar_sync_queue");
+      }
+      await cliente.query(
+        `INSERT INTO google_calendar_connections
+           (id, google_email, encrypted_refresh_token, scope)
+         VALUES (1, $1, $2, $3)
+         ON CONFLICT (id) DO UPDATE SET
+           google_email = EXCLUDED.google_email,
+           encrypted_refresh_token = EXCLUDED.encrypted_refresh_token,
+           scope = EXCLUDED.scope,
+           connected_at = NOW(),
+           updated_at = NOW()`,
+        [conexion.googleEmail, conexion.encryptedRefreshToken, conexion.scope]
+      );
+      return true;
+    });
+  }
+
+  async function eliminarConexionGoogleCalendar(esquemaUsuarioActual = null) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `DELETE FROM google_calendar_connections
+         WHERE id = 1
+         RETURNING google_email, encrypted_refresh_token, scope, connected_at`
+      );
+      return resultado.rows[0] || null;
+    });
+  }
+
+  async function obtenerEstadoGoogleCalendar(esquemaUsuarioActual = null) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `SELECT conexion.google_email AS "googleEmail",
+                conexion.connected_at AS "connectedAt",
+                (SELECT COUNT(*) FROM google_calendar_sync_queue
+                 WHERE status IN ('pending', 'processing'))::integer AS "pendingCount",
+                (SELECT COUNT(*) FROM google_calendar_sync_queue
+                 WHERE status = 'failed')::integer AS "failedCount",
+                (SELECT last_error FROM google_calendar_sync_queue
+                 WHERE status = 'failed'
+                 ORDER BY updated_at DESC
+                 LIMIT 1) AS "lastError"
+         FROM (SELECT 1) AS una_fila
+         LEFT JOIN google_calendar_connections AS conexion ON conexion.id = 1`
+      );
+      const fila = resultado.rows[0];
+      return {
+        connected: Boolean(fila.googleEmail),
+        googleEmail: fila.googleEmail || null,
+        connectedAt: fila.connectedAt?.toISOString?.() || fila.connectedAt || null,
+        pendingCount: Number(fila.pendingCount) || 0,
+        failedCount: Number(fila.failedCount) || 0,
+        lastError: fila.lastError || null
+      };
+    });
+  }
+
+  async function encolarCitasGoogleCalendar(esquemaUsuarioActual = null, citas) {
+    return conClienteTenant(esquemaUsuarioActual, (cliente) =>
+      encolarCambiosCitasCalendario(cliente, [], citas)
+    );
+  }
+
+  async function reintentarTrabajosGoogleCalendar(esquemaUsuarioActual = null) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `UPDATE google_calendar_sync_queue
+         SET status = 'pending',
+             next_attempt_at = NOW(),
+             locked_until = NULL,
+             last_error = NULL,
+             updated_at = NOW()
+         WHERE status = 'failed'`
+      );
+      return resultado.rowCount;
+    });
+  }
+
+  async function reclamarTrabajosGoogleCalendar(esquemaUsuarioActual = null, limit = 10) {
+    const maximo = Number.isSafeInteger(limit) ? Math.min(50, Math.max(1, limit)) : 10;
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `WITH seleccionados AS (
+           SELECT appointment_id
+           FROM google_calendar_sync_queue
+           WHERE (
+             status IN ('pending', 'failed')
+             AND next_attempt_at <= NOW()
+           ) OR (
+             status = 'processing'
+             AND locked_until <= NOW()
+           )
+           ORDER BY updated_at, appointment_id
+           FOR UPDATE SKIP LOCKED
+           LIMIT $1
+         )
+         UPDATE google_calendar_sync_queue AS trabajo
+         SET status = 'processing',
+             attempt_count = attempt_count + 1,
+             locked_until = NOW() + INTERVAL '90 seconds',
+             updated_at = NOW()
+         FROM seleccionados
+         WHERE trabajo.appointment_id = seleccionados.appointment_id
+         RETURNING trabajo.appointment_id AS "appointmentId",
+                   trabajo.google_event_id AS "googleEventId",
+                   trabajo.operation,
+                   trabajo.payload,
+                   trabajo.generation,
+                   trabajo.attempt_count AS "attemptCount"`,
+        [maximo]
+      );
+      return resultado.rows;
+    });
+  }
+
+  async function completarTrabajoGoogleCalendar(
+    esquemaUsuarioActual = null,
+    { appointmentId, generation, operation, googleEventId = null }
+  ) {
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      if (operation === "delete") {
+        const resultado = await cliente.query(
+          `DELETE FROM google_calendar_sync_queue
+           WHERE appointment_id = $1 AND generation = $2 AND status = 'processing'`,
+          [appointmentId, generation]
+        );
+        return resultado.rowCount > 0;
+      }
+      const resultado = await cliente.query(
+        `UPDATE google_calendar_sync_queue
+         SET status = 'synced',
+             google_event_id = COALESCE($3, google_event_id),
+             attempt_count = 0,
+             locked_until = NULL,
+             last_error = NULL,
+             next_attempt_at = NOW(),
+             updated_at = NOW()
+         WHERE appointment_id = $1 AND generation = $2 AND status = 'processing'`,
+        [appointmentId, generation, googleEventId]
+      );
+      return resultado.rowCount > 0;
+    });
+  }
+
+  async function fallarTrabajoGoogleCalendar(
+    esquemaUsuarioActual = null,
+    { appointmentId, generation, message, retryDelaySeconds = 60 }
+  ) {
+    const delay = Number.isSafeInteger(retryDelaySeconds)
+      ? Math.min(21_600, Math.max(30, retryDelaySeconds))
+      : 60;
+    return conClienteTenant(esquemaUsuarioActual, async (cliente) => {
+      const resultado = await cliente.query(
+        `UPDATE google_calendar_sync_queue
+         SET status = 'failed',
+             locked_until = NULL,
+             last_error = $3,
+             next_attempt_at = NOW() + ($4 * INTERVAL '1 second'),
+             updated_at = NOW()
+         WHERE appointment_id = $1 AND generation = $2 AND status = 'processing'`,
+        [appointmentId, generation, String(message).slice(0, 500), delay]
+      );
+      return resultado.rowCount > 0;
+    });
+  }
 
   try {
     if (esquema !== "public") {
@@ -817,6 +1019,7 @@ export async function crearBaseDatos(baseDatosUrl, {
     expectedRevision: esperadoRevision = null,
     verifyState: verifyEstado = null,
     protectClosedPeriods: protegerPeriodosCerrados = false,
+    syncCalendarAppointments: sincronizarCitasCalendario = false,
     allowClosedPeriodDeletion: periodosEliminables = []
   } = {}, esquemaUsuarioActual = null) {
     const cliente = await grupoConexiones.connect();
@@ -842,8 +1045,10 @@ export async function crearBaseDatos(baseDatosUrl, {
         new Set(periodosEliminables)
       );
       let instantaneaAnterior = null;
-      if (protegerPeriodosCerrados) {
+      if (protegerPeriodosCerrados || sincronizarCitasCalendario) {
         instantaneaAnterior = await leerEstadoInstantanea(cliente);
+      }
+      if (protegerPeriodosCerrados) {
         verificarCierresPeriodosInmutables(
           instantaneaAnterior.state,
           estado,
@@ -882,10 +1087,22 @@ export async function crearBaseDatos(baseDatosUrl, {
         };
       }
       const actualizadoEn = await escribirEstadoInternal(cliente, estado, siguienteRevision);
+      const calendarSyncQueued = sincronizarCitasCalendario
+        ? await encolarCambiosCitasCalendario(
+            cliente,
+            instantaneaAnterior.state.citas,
+            estado.citas
+          )
+        : 0;
       const instantanea = await leerEstadoInstantanea(cliente);
       if (verifyEstado) verifyEstado(instantanea.state);
       await cliente.query("COMMIT");
-      return { revision: siguienteRevision, updatedAt: actualizadoEn.toISOString(), state: instantanea.state };
+      return {
+        revision: siguienteRevision,
+        updatedAt: actualizadoEn.toISOString(),
+        state: instantanea.state,
+        ...(calendarSyncQueued > 0 ? { calendarSyncQueued } : {})
+      };
     } catch (error) {
       await cliente.query("ROLLBACK");
       if (
@@ -1659,6 +1876,42 @@ export async function crearBaseDatos(baseDatosUrl, {
         escribirOnboardingProgreso(userId, role, progress, expectedRevision),
       deleteOnboardingProgress: async (role) =>
         eliminarOnboardingProgreso(userId, role),
+      readGoogleCalendarConnection: async () => {
+        await asegurarEstadoUsuario(userId);
+        return leerConexionGoogleCalendar(schema);
+      },
+      saveGoogleCalendarConnection: async (connection) => {
+        await asegurarEstadoUsuario(userId);
+        return guardarConexionGoogleCalendar(schema, connection);
+      },
+      deleteGoogleCalendarConnection: async () => {
+        await asegurarEstadoUsuario(userId);
+        return eliminarConexionGoogleCalendar(schema);
+      },
+      readGoogleCalendarStatus: async () => {
+        await asegurarEstadoUsuario(userId);
+        return obtenerEstadoGoogleCalendar(schema);
+      },
+      enqueueGoogleCalendarAppointments: async (appointments) => {
+        await asegurarEstadoUsuario(userId);
+        return encolarCitasGoogleCalendar(schema, appointments);
+      },
+      retryGoogleCalendarJobs: async () => {
+        await asegurarEstadoUsuario(userId);
+        return reintentarTrabajosGoogleCalendar(schema);
+      },
+      claimGoogleCalendarJobs: async (limit) => {
+        await asegurarEstadoUsuario(userId);
+        return reclamarTrabajosGoogleCalendar(schema, limit);
+      },
+      completeGoogleCalendarJob: async (job) => {
+        await asegurarEstadoUsuario(userId);
+        return completarTrabajoGoogleCalendar(schema, job);
+      },
+      failGoogleCalendarJob: async (job) => {
+        await asegurarEstadoUsuario(userId);
+        return fallarTrabajoGoogleCalendar(schema, job);
+      },
       health: salud
     };
   }
@@ -1687,6 +1940,16 @@ export async function crearBaseDatos(baseDatosUrl, {
     writeOnboardingProgress: (role, progress, expectedRevision) =>
       escribirOnboardingProgreso(1, role, progress, expectedRevision),
     deleteOnboardingProgress: (role) => eliminarOnboardingProgreso(1, role),
+    readGoogleCalendarConnection: () => leerConexionGoogleCalendar(),
+    saveGoogleCalendarConnection: (connection) => guardarConexionGoogleCalendar(null, connection),
+    deleteGoogleCalendarConnection: () => eliminarConexionGoogleCalendar(),
+    readGoogleCalendarStatus: () => obtenerEstadoGoogleCalendar(),
+    enqueueGoogleCalendarAppointments: (appointments) =>
+      encolarCitasGoogleCalendar(null, appointments),
+    retryGoogleCalendarJobs: () => reintentarTrabajosGoogleCalendar(),
+    claimGoogleCalendarJobs: (limit) => reclamarTrabajosGoogleCalendar(null, limit),
+    completeGoogleCalendarJob: (job) => completarTrabajoGoogleCalendar(null, job),
+    failGoogleCalendarJob: (job) => fallarTrabajoGoogleCalendar(null, job),
     forUser: paraUsuario,
     createAuthSession: crearSesionAutenticacion,
     getAuthSession: obtenerSesionAutenticacion,

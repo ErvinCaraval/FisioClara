@@ -45,7 +45,8 @@ export const migrationVersions = [
   "20270113_prevent_overlapping_closed_periods",
   "20270114_persist_period_customization_restore",
   "20270115_prevent_early_financial_period_closures",
-  "20270116_preserve_appointments_with_closed_periods"
+  "20270116_preserve_appointments_with_closed_periods",
+  "20270117_google_calendar_integration"
 ];
 const migrations = await Promise.all(migrationVersions.map(async (version) => [
   version,

@@ -1,0 +1,56 @@
+<template id="modal-google-calendar">
+  <div class="modal-head">
+    <div>
+      <p class="modal-eyebrow">Integraciones</p>
+      <h3>Google Calendar</h3>
+    </div>
+    <button type="button" class="modal-close" data-close-modal aria-label="Cerrar">×</button>
+  </div>
+  <div class="modal-stack">
+    <p class="text-muted">
+      Sincroniza las citas con el calendario principal de tu cuenta de Google. Los eventos son privados y no incluyen nombres de pacientes ni notas clínicas.
+    </p>
+    {{#loading}}
+      <p role="status">Consultando la conexión…</p>
+    {{/loading}}
+    {{#errorMessage}}
+      <p class="form-error" role="alert">{{errorMessage}}</p>
+    {{/errorMessage}}
+    {{#connected}}
+      <div class="info-card">
+        <strong>Conectado como {{googleEmail}}</strong>
+        {{#pendingCount}}<p>{{pendingCount}} cambios pendientes de sincronización.</p>{{/pendingCount}}
+        {{#failedCount}}<p>{{failedCount}} eventos requieren atención.</p>{{/failedCount}}
+      </div>
+      {{#lastError}}
+        <p class="form-error" role="status">{{lastError}}</p>
+      {{/lastError}}
+      <div class="modal-action-row modal-action-spaced">
+        {{#configured}}<button type="button" class="btn-primary" data-calendar-sync>Sincronizar / reintentar</button>{{/configured}}
+        <button type="button" class="btn-danger-soft" data-calendar-disconnect>Desconectar</button>
+      </div>
+      {{#warning}}
+        <p role="status">{{warning}}</p>
+      {{/warning}}
+      {{^configured}}
+        <div class="info-card" role="status">
+          <strong>La integración no está configurada actualmente.</strong>
+          <p>La sincronización está pausada hasta que se configure el servidor.</p>
+        </div>
+      {{/configured}}
+      <p class="text-muted">Al desconectar, los eventos ya creados en Google Calendar no se eliminan.</p>
+    {{/connected}}
+    {{^connected}}
+      {{#configured}}
+        <p>La sincronización es unidireccional: los cambios que hagas en FisioClara se reflejan en Google Calendar; editar el evento en Google no modifica la cita de FisioClara.</p>
+        <button type="button" class="btn-primary" data-calendar-connect>Conectar Google Calendar</button>
+      {{/configured}}
+      {{^configured}}
+        <div class="info-card" role="status">
+          <strong>La integración aún no está configurada en el servidor.</strong>
+          <p>Se requieren credenciales OAuth de Google, la URI de retorno de Calendar y una clave de cifrado para los tokens.</p>
+        </div>
+      {{/configured}}
+    {{/connected}}
+  </div>
+</template>
