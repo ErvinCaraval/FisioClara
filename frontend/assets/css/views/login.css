@@ -71,21 +71,6 @@
   letter-spacing: 0.04em;
 }
 
-.login-help {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #5d756e;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.login-help svg {
-  width: 19px;
-  height: 19px;
-}
-
-.login-help:hover,
 .login-footer a:hover {
   color: #10877c;
   text-decoration: underline;
@@ -249,7 +234,6 @@
 }
 
 .login-google-button:focus-visible,
-.login-help:focus-visible,
 .login-brand:focus-visible,
 .login-footer a:focus-visible {
   outline: 3px solid #b8725d;
@@ -416,11 +400,6 @@
     width: 39px;
     height: 39px;
     border-radius: 12px;
-  }
-
-  .login-help {
-    gap: 5px;
-    font-size: 11px;
   }
 
   .login-intro h1 {
