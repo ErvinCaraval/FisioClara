@@ -3,7 +3,7 @@
     <details class="mobile-disclosure mobile-navigation-disclosure" data-mobile-disclosure open>
       <summary>Sección: {{#tabs}}{{#active}}{{label}}{{/active}}{{/tabs}}</summary>
       <div class="mobile-disclosure-content">
-        <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero">
+        <div class="seg-tabs money-tabs" role="tablist" aria-label="Secciones de dinero" data-help-target="money-tabs">
           {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-din-tab="{{id}}">{{label}}</button>{{/tabs}}
         </div>
       </div>
@@ -614,7 +614,11 @@
     {{#hasNoClosedPeriods}}
     <div class="empty-state projection-empty-state">
       <span class="empty-state-icon" aria-hidden="true">⌁</span>
-      <div><h4>Aún no hay períodos cerrados para comparar</h4><p>Cierra un período terminado con las mismas fechas del período seleccionado para hacer una estimación.</p></div>
+      <div>
+        <h4>Aún no hay períodos cerrados para comparar</h4>
+        <p>Cierra un período terminado con las mismas fechas del período seleccionado para hacer una estimación.</p>
+        <a class="btn-sm btn-primary" href="/dinero">Ir a cerrar un período</a>
+      </div>
     </div>
     {{/hasNoClosedPeriods}}
     {{#isLoading}}

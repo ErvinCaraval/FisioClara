@@ -2,7 +2,7 @@
   <details class="mobile-disclosure mobile-navigation-disclosure agenda-navigation-disclosure" data-mobile-disclosure open>
     <summary>Sección: {{#tabs}}{{#active}}{{label}} ({{count}}){{/active}}{{/tabs}}</summary>
     <div class="mobile-disclosure-content">
-      <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda">
+      <div class="seg-tabs agenda-tabs" role="tablist" aria-label="Secciones de agenda" data-help-target="agenda-tabs">
         {{#tabs}}<button type="button" role="tab" aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}" class="seg-tab {{#active}}active{{/active}}" data-ag-tab="{{id}}"><span class="agenda-tab-label">{{label}}</span><span class="agenda-tab-count">{{count}}</span></button>{{/tabs}}
       </div>
     </div>

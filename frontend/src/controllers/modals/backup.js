@@ -24,6 +24,7 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
     let respaldoARestaurar = null;
     let respaldoLeerIdentificador = 0;
     const archivoEntrada = panel.querySelector("#backupFile");
+    const archivoEtiqueta = panel.querySelector("#backupFileLabel");
     const estadoVisual = panel.querySelector("#backupStatus");
     const restaurarBoton = panel.querySelector("#btnModalRestoreJson");
 
@@ -38,9 +39,11 @@ export function abrirRespaldoModal({ onRender: alRepresentar = () => {} } = {}) 
       restaurarBoton.disabled = true;
       const archivo = archivoEntrada.files?.[0];
       if (!archivo) {
+        archivoEtiqueta.textContent = "Seleccionar archivo JSON";
         actualizarEstadoVisual("Aún no has seleccionado un archivo.");
         return;
       }
+      archivoEtiqueta.textContent = archivo.name;
 
       const reader = new FileReader();
       reader.addEventListener("load", () => {

@@ -20,6 +20,12 @@
         </optgroup>
         {{/frequencyGroups}}
       </select>
+      {{^frequencyGroups}}
+      <div class="callout callout-warn category-dependency-callout" role="status">
+        <span>Necesitas una categoría antes de registrar este gasto.</span>
+        <button type="button" class="btn-sm btn-primary" id="btnCrearCategoriaDesdeGasto">Crear categoría</button>
+      </div>
+      {{/frequencyGroups}}
     </div>
   </section>
   <div id="registroGastoCampos">
@@ -161,7 +167,12 @@
       {{/categories}}
     </select>
     {{#isNew}}
-      {{^hasCategories}}<span class="field-help">Crea una categoría en Gastos → Categorías antes de registrar un gasto.</span>{{/hasCategories}}
+      {{^hasCategories}}
+      <div class="callout callout-warn category-dependency-callout" role="status">
+        <span>No hay categorías disponibles.</span>
+        <button type="button" class="btn-sm btn-primary" id="btnCrearCategoriaDesdeGasto">Crear categoría</button>
+      </div>
+      {{/hasCategories}}
     {{/isNew}}
   </div>
   <div class="form-grid-2">

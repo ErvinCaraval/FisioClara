@@ -1195,7 +1195,7 @@ const usuarioTours = [
         placement: "bottom"
       },
       {
-        selector: ".expense-management-actions",
+        selector: "#btnGestionarCategorias",
         routeLabel: "Dinero · Gastos · Registrar",
         title: "Antes de registrar",
         description: "Para habilitar el formulario se necesita al menos una categoría. Esta práctica no crea categorías ni gastos reales.",

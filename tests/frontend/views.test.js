@@ -1403,7 +1403,7 @@ test("summary period controls render before the backend metrics request complete
   assert.match(container.innerHTML, /data-period-customize/);
   assert.match(container.innerHTML, /Actualizando cifras del período/);
   assert.match(container.innerHTML, /10 dic 2026 al 10 ene 2027/);
-  assert.match(container.innerHTML, /hero-amount num">—/);
+  assert.match(container.innerHTML, /hero-amount num"[^>]*>—/);
 
   resolverMetricas({
     ingresos: 100000,

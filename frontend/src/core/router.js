@@ -48,7 +48,9 @@ export function crearRouter({ onNavigate: alNavegar, windowObject = globalThis.w
     actualPestana = NAV_TABS[pestana] ? pestana : "hoy";
     const ruta = RUTAS_PESTANAS[actualPestana];
     if (windowObject.location.pathname !== ruta) {
-      windowObject.history.pushState({ tab: actualPestana }, "", ruta);
+      windowObject.history.pushState({ tab: actualPestana, subtab: sub }, "", ruta);
+    } else if (sub) {
+      windowObject.history.replaceState({ tab: actualPestana, subtab: sub }, "", ruta);
     }
     notificarNavegacion(actualPestana, sub);
   }
@@ -63,7 +65,8 @@ export function crearRouter({ onNavigate: alNavegar, windowObject = globalThis.w
     if (windowObject.location.pathname !== RUTAS_PESTANAS[actualPestana]) {
       windowObject.history.replaceState({ tab: actualPestana }, "", RUTAS_PESTANAS[actualPestana]);
     }
-    notificarNavegacion(actualPestana);
+    const estado = windowObject.history.state || {};
+    notificarNavegacion(actualPestana, estado.subtab || estado.sub);
   }
 
   windowObject.addEventListener("popstate", restaurarDesdeHistorial);

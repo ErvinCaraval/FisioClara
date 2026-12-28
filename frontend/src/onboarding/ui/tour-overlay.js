@@ -98,6 +98,7 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
   let resizeObserver = null;
   let mutationObserver = null;
   let cerrado = false;
+  let mobilePlacementSet = false;
 
   const updatePosition = () => {
     if (!target || !target.isConnected) return;
@@ -110,10 +111,13 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
 
     if (window.matchMedia("(max-width: 767px)").matches) {
       tooltip.classList.add("is-mobile");
-      tooltip.classList.toggle(
-        "is-mobile-top",
-        rect.top + rect.height / 2 > window.innerHeight / 2
-      );
+      if (!mobilePlacementSet) {
+        tooltip.classList.toggle(
+          "is-mobile-top",
+          rect.top + rect.height / 2 > window.innerHeight / 2
+        );
+        mobilePlacementSet = true;
+      }
       tooltip.style.left = "";
       tooltip.style.top = "";
       return;
@@ -137,6 +141,7 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
   });
 
   function render({ targetElement, stepData, stepIndex, stepTotal, routeLabel, nextLabel }) {
+    mobilePlacementSet = false;
     target = targetElement;
     step = stepData;
     index = stepIndex;
@@ -168,7 +173,6 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     if (typeof ResizeObserver === "function") {
       resizeObserver = new ResizeObserver(actualizar);
       resizeObserver.observe(target);
-      resizeObserver.observe(tooltip);
     }
     if (typeof MutationObserver === "function") {
       mutationObserver = new MutationObserver(() => {
@@ -191,7 +195,7 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     target.scrollIntoView({
       block: "center",
       inline: "nearest",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+      behavior: "auto"
     });
     actualizar();
     focusManager.focus();

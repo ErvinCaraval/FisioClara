@@ -10,7 +10,10 @@
     <button type="button" class="btn-sm btn-primary btn-full" id="btnModalExportJson">Exportar respaldo JSON</button>
     <div class="field-group">
       <label class="field-label" for="backupFile">Restaurar desde un respaldo JSON</label>
-      <input type="file" id="backupFile" class="input-box" accept=".json,application/json" />
+      <label class="backup-file-picker" for="backupFile">
+        <span id="backupFileLabel">Seleccionar archivo JSON</span>
+        <input type="file" id="backupFile" accept=".json,application/json" aria-describedby="backupStatus" />
+      </label>
     </div>
     <p id="backupStatus" class="backup-status" role="status" aria-live="polite">Aún no has seleccionado un archivo.</p>
     <button type="button" class="btn-sm btn-primary btn-full" id="btnModalRestoreJson" disabled>Restaurar respaldo</button>

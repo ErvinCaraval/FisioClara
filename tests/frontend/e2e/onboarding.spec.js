@@ -537,6 +537,28 @@ prueba("onboarding navega a Agenda y muestra la ruta actual", async ({ page: pag
       root: document.getElementById("onboardingRoot"),
       role: "usuario",
       navigate: async (tab, subtab) => {
+        if (window.__FISIOCLARA_MONEY_CONTROLLER__ && tab === "dinero" && subtab) {
+          window.__FISIOCLARA_MONEY_CONTROLLER__.setSubTab(subtab);
+        }
+        if (window.__FISIOCLARA_ROUTER__?.navigate) {
+          window.__FISIOCLARA_ROUTER__.navigate(tab, subtab);
+          window.__FISIOCLARA_RENDER__?.();
+          await new Promise((resolve) => window.setTimeout(resolve, 300));
+          if (subtab) {
+            const selector = tab === "agenda"
+              ? `[data-ag-tab="${subtab}"]`
+              : `[data-din-tab="${subtab}"]`;
+            const tabButton = document.querySelector(selector);
+            const disclosure = tabButton?.closest("details[data-mobile-disclosure]");
+            if (disclosure) {
+              disclosure.open = true;
+              disclosure.setAttribute("open", "");
+            }
+            tabButton?.click();
+            await new Promise((resolve) => window.setTimeout(resolve, 300));
+          }
+          return;
+        }
         const path = tab === "hoy" ? "/resumen" : `/${tab}`;
         if (location.pathname !== path) {
           history.pushState({ tab }, "", path);
@@ -631,6 +653,22 @@ prueba("onboarding personas explica estado y eliminación sin depender de datos 
       root: document.getElementById("onboardingRoot"),
       role: "usuario",
       navigate: async (tab, subtab) => {
+        if (window.__FISIOCLARA_ROUTER__?.navigate) {
+          window.__FISIOCLARA_ROUTER__.navigate(tab, subtab);
+          window.__FISIOCLARA_RENDER__?.();
+          await new Promise((resolve) => window.setTimeout(resolve, 300));
+          if (tab === "dinero" && subtab) {
+            const dineroTab = document.querySelector(`[data-din-tab="${subtab}"]`);
+            const disclosure = dineroTab?.closest("details[data-mobile-disclosure]");
+            if (disclosure) {
+              disclosure.open = true;
+              disclosure.setAttribute("open", "");
+            }
+            dineroTab?.click();
+            await new Promise((resolve) => window.setTimeout(resolve, 300));
+          }
+          return;
+        }
         const path = tab === "hoy" ? "/resumen" : `/${tab}`;
         if (location.pathname !== path) {
           history.pushState({ tab }, "", path);
@@ -1003,6 +1041,9 @@ prueba("los primeros pasos abren la práctica sin guardar los datos", async ({ p
         if (location.pathname !== path) {
           history.pushState({ tab, subtab }, "", path);
           window.dispatchEvent(new PopStateEvent("popstate"));
+        } else if (subtab) {
+          history.replaceState({ tab, subtab }, "", path);
+          window.dispatchEvent(new PopStateEvent("popstate"));
         }
         await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
@@ -1068,17 +1109,54 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
       root: document.getElementById("onboardingRoot"),
       role: "usuario",
       navigate: async (tab, subtab) => {
+        if (window.__FISIOCLARA_MONEY_CONTROLLER__ && tab === "dinero" && subtab) {
+          window.__FISIOCLARA_MONEY_CONTROLLER__.setSubTab(subtab);
+        }
+        if (window.__FISIOCLARA_ROUTER__?.navigate) {
+          window.__FISIOCLARA_ROUTER__.navigate(tab, subtab);
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+          window.__FISIOCLARA_MONEY_CONTROLLER__?.setSubTab?.(subtab);
+          window.__FISIOCLARA_RENDER__?.();
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+          if (subtab) {
+            const selector = tab === "agenda"
+              ? `[data-ag-tab="${subtab}"]`
+              : `[data-din-tab="${subtab}"]`;
+            const tabButton = document.querySelector(selector);
+            const disclosure = tabButton?.closest("details[data-mobile-disclosure]");
+            if (disclosure) {
+              disclosure.open = true;
+              disclosure.setAttribute("open", "");
+            }
+            tabButton?.click();
+            await new Promise((resolve) => window.setTimeout(resolve, 300));
+          }
+          return;
+        }
         const path = tab === "hoy" ? "/resumen" : `/${tab}`;
         if (location.pathname !== path) {
           history.pushState({ tab, subtab }, "", path);
           window.dispatchEvent(new PopStateEvent("popstate"));
+        } else if (subtab) {
+          history.replaceState({ tab, subtab }, "", path);
+          window.dispatchEvent(new PopStateEvent("popstate"));
         }
         await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
+          if (window.__FISIOCLARA_MONEY_CONTROLLER__ && tab === "dinero") {
+            window.__FISIOCLARA_MONEY_CONTROLLER__.setSubTab(subtab);
+            window.__FISIOCLARA_RENDER__?.();
+          }
           const selector = tab === "agenda"
             ? `[data-ag-tab="${subtab}"]`
             : `[data-din-tab="${subtab}"]`;
-          document.querySelector(selector)?.click();
+          const tabButton = document.querySelector(selector);
+          const disclosure = tabButton?.closest("details[data-mobile-disclosure]");
+          if (disclosure) {
+            disclosure.open = true;
+            disclosure.setAttribute("open", "");
+          }
+          tabButton?.click();
           await new Promise((resolve) => window.setTimeout(resolve, 150));
         }
       },
@@ -1647,7 +1725,11 @@ prueba("cerrar el primer período inicia el flujo guiado completo", async ({ pag
             : tab === "dinero"
               ? `[data-din-tab="${subtab}"]`
               : null;
-          if (selector) document.querySelector(selector)?.click();
+          if (selector) {
+            const tabButton = document.querySelector(selector);
+            tabButton?.closest("details[data-mobile-disclosure]")?.setAttribute("open", "");
+            tabButton?.click();
+          }
           await new Promise((resolve) => window.setTimeout(resolve, 150));
         }
       },

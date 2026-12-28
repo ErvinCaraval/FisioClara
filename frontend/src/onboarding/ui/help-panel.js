@@ -1,6 +1,7 @@
 import { crearFocusManager } from "../core/focus-manager.js";
 import { CHECKLIST } from "../config/checklist.js";
 import { obtenerTour, obtenerTours } from "../config/tours.js";
+import { obtenerAyudaContextual } from "../config/view-help.js";
 
 function crearElemento(tag, clase, texto = "") {
   const elemento = document.createElement(tag);
@@ -63,6 +64,23 @@ export function crearHelpPanel({
   header.append(headingWrap, close);
 
   const content = crearElemento("div", "onboarding-help-content");
+  const viewHelp = obtenerAyudaContextual(window.location.pathname, document);
+  const contextualSection = crearElemento("section", "onboarding-contextual-help");
+  contextualSection.append(
+    crearElemento("span", "onboarding-eyebrow", `AYUDA CONTEXTUAL · ${viewHelp.name.toUpperCase()}`),
+    crearElemento("h3", "", viewHelp.description),
+    ...viewHelp.instructions.map((instruction) => {
+      const item = crearElemento("p", "onboarding-contextual-instruction", instruction);
+      return item;
+    })
+  );
+
+  const searchWrap = crearElemento("div", "onboarding-help-search");
+  const search = crearElemento("input", "input-box");
+  search.type = "search";
+  search.placeholder = "Buscar una instrucción";
+  search.setAttribute("aria-label", "Buscar ayuda");
+  searchWrap.append(search);
   const viewSelector = crearElemento("div", "onboarding-help-tabs");
   viewSelector.setAttribute("role", "group");
   viewSelector.setAttribute("aria-label", "Contenido del centro de ayuda");
@@ -354,8 +372,27 @@ export function crearHelpPanel({
 
   guidesView.append(checklistSection, toursSection);
   faqView.append(faqSection);
+  content.prepend(searchWrap, contextualSection);
   content.append(viewSelector, guidesView, faqView);
 
+  search.addEventListener("input", () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    contextualSection.hidden = Boolean(query) &&
+      !contextualSection.textContent.toLocaleLowerCase().includes(query);
+    const searchable = panel.querySelectorAll(
+      ".onboarding-checklist-item, .onboarding-tour-card, .onboarding-faq"
+    );
+    for (const item of searchable) {
+      item.hidden = Boolean(query) && !item.textContent.toLocaleLowerCase().includes(query);
+    }
+    if (query) {
+      panel.querySelectorAll(".onboarding-faq-group, .onboarding-tour-group").forEach((group) => {
+        group.open = true;
+      });
+    } else {
+      contextualSection.hidden = false;
+    }
+  });
   let cerrado = false;
   const cerrar = () => {
     if (cerrado) return;

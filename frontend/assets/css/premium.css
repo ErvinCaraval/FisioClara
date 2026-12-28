@@ -810,7 +810,7 @@ select.input-box[aria-invalid="true"] {
   }
 
   .onboarding-floating-help-button {
-    bottom: calc(88px + env(safe-area-inset-bottom));
+    bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
 

@@ -21,12 +21,21 @@ import {
   frecuenciaGastoPermitida,
   generarFechasGastoEnRango
 } from "../../../../shared/expense-scheduling.js";
+import { crearCategoriaModals } from "./categories.js";
 
 function generarFechasRegistroGasto({ inicio, fin, frecuencia }) {
   if (frecuencia === "Ocasional") {
     return esValidoISOFecha(inicio) && inicio === fin ? [inicio] : null;
   }
   return generarFechasGastoEnRango({ inicio, fin, frecuencia });
+}
+
+function abrirCreadorCategoriaConContexto() {
+  const modals = crearCategoriaModals({
+    sheetOpener: (html, alMount, opciones = {}) =>
+      abrirPanel(html, alMount, { ...opciones, stack: true }),
+  });
+  modals.openCategoriaGastoEditor(null);
 }
 
 function agruparCategoriasGasto(categorias) {
@@ -85,6 +94,10 @@ export function abrirRegistrarGastoModal({
       const categoriaEl = panel.querySelector("#registroGastoCategoria");
       const camposEl = panel.querySelector("#registroGastoCampos");
       let limpiarEditorFormula = () => {};
+
+      panel.querySelector("#btnCrearCategoriaDesdeGasto")?.addEventListener("click", () => {
+        abrirCreadorCategoriaConContexto();
+      });
 
       const representarCampos = (categoria) => {
         limpiarEditorFormula();
@@ -421,6 +434,10 @@ export async function abrirOtroGastoModal(gastoIdentificador, {
         almacen,
         inputMonto: panel.querySelector("#otroGastoValor"),
         formulaInicial: existente?.calculoFormula || null
+      });
+
+      panel.querySelector("#btnCrearCategoriaDesdeGasto")?.addEventListener("click", () => {
+        abrirCreadorCategoriaConContexto();
       });
 
       const actualizarPagoFields = () => {

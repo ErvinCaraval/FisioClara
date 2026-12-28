@@ -7,7 +7,7 @@
   <div class="summary-period-navigation">
     {{{periodNavigation}}}
   </div>
-  <div class="summary-toolbar period-controls-panel">
+  <div class="summary-toolbar period-controls-panel" data-help-target="summary-period">
     <details class="mobile-disclosure mobile-options-disclosure" data-mobile-disclosure open>
       <summary>Período: {{selectedOptionLabel}}</summary>
       <div class="mobile-disclosure-content">
@@ -37,7 +37,7 @@
   <section class="hero-card" aria-label="{{heroTitle}} del período">
     <div class="hero-overview">
       <span class="hero-label">{{heroTitle}} {{contextLabel}} <span class="hero-period">· {{selectedOptionLabel}}</span></span>
-      <div class="hero-amount num">{{saldoDisponible}}</div>
+      <div class="hero-amount num" data-help-target="summary-result">{{saldoDisponible}}</div>
       <p class="hero-sub" aria-live="polite">{{heroDescription}}</p>
     </div>
     <details class="hero-breakdown" aria-label="Cómo se calcula la ganancia">
@@ -70,7 +70,7 @@
     {{/summaryStats}}
   </section>
 
-  <section class="summary-today-section" aria-label="Agenda de hoy">
+  <section class="summary-today-section" aria-label="Agenda de hoy" data-help-target="summary-today">
     <div class="section-head">
       <h3>Hoy en tu agenda ({{todayAppointmentsCount}})</h3>
       <button type="button" class="link-btn" id="btnHoyVerAgenda">Ver agenda completa →</button>

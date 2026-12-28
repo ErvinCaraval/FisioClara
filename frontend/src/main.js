@@ -354,6 +354,9 @@ export async function bootstrapAplicacion() {
       representar();
     }
   });
+  if (import.meta.env.MODE === "test") {
+    window.__FISIOCLARA_ROUTER__ = router;
+  }
 
   const moneyControlador = crearMoneyControlador({ store: almacen, modals, onRender: representar });
   const agendaControlador = crearAgendaControlador({ store: almacen, modals, onRender: representar });
@@ -371,6 +374,10 @@ export async function bootstrapAplicacion() {
     money: moneyControlador,
     history: historialControlador
   };
+  if (import.meta.env.MODE === "test") {
+    window.__FISIOCLARA_MONEY_CONTROLLER__ = controllers.money;
+    window.__FISIOCLARA_RENDER__ = representar;
+  }
 
   almacen.subscribe(() => representar());
   almacen.subscribeSync(actualizarSincronizacionInsignia);
