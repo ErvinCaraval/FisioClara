@@ -3,6 +3,15 @@
     {{#metricsUnavailable}}
     <div class="callout callout-warn" role="status">No se pudieron cargar las cifras del período. Los valores que aparecen como $0 son temporales y no representan resultados reales.</div>
     {{/metricsUnavailable}}
+    {{#resultContext}}
+    <div class="summary-result-banner {{resultVariant}}" role="status">
+      <span class="summary-result-banner-icon" aria-hidden="true">{{#resultNoActivity}}0{{/resultNoActivity}}{{^resultNoActivity}}={{/resultNoActivity}}</span>
+      <div>
+        <strong>{{resultTitle}}</strong>
+        <p>{{resultContext}}</p>
+      </div>
+    </div>
+    {{/resultContext}}
   </div>
   <div class="summary-period-navigation">
     {{{periodNavigation}}}
@@ -38,7 +47,6 @@
     <div class="hero-overview">
       <span class="hero-label">{{heroTitle}} {{contextLabel}} <span class="hero-period">· {{selectedOptionLabel}}</span></span>
       <div class="hero-amount num">{{saldoDisponible}}</div>
-      {{#resultContext}}<p class="summary-result-context" role="status">{{resultContext}}</p>{{/resultContext}}
       <p class="hero-sub" aria-live="polite">{{heroDescription}}</p>
     </div>
     <details class="hero-breakdown" aria-label="Cómo se calcula la ganancia">

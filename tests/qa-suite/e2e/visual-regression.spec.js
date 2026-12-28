@@ -41,6 +41,7 @@ test("summary, money period scope, and contextual help fit narrow mobile widths"
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await expect(page.locator(".summary-page")).toBeVisible();
+    await expect(page.locator(".summary-result-banner")).toContainText("Sin movimientos en este período");
     await expect(page.locator("#btnHeaderHelp")).toBeEnabled();
     await page.locator("#btnHeaderHelp").click();
 

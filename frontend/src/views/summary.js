@@ -40,13 +40,14 @@ export function representarResumenVista({
     Number(metricas.ingresos) > 0 ||
     Number(metricas.totalGastos) > 0;
   const hayResultadoCero = !metricasLoading && Number(saldoEstimado) === 0;
-  const contextoResultado = metricasLoading
+  const contextoResultado = metricasLoading || metricasUnavailable
     ? ""
     : !hayMovimientosFinancieros
       ? "No hay ingresos ni gastos registrados en este período; el $0 no representa un resultado calculado con movimientos."
       : hayResultadoCero
         ? "Hay movimientos registrados en este período; el resultado total es $0."
         : "";
+  const resultadoSinMovimientos = Boolean(contextoResultado && !hayMovimientosFinancieros);
   const provisionalIntervalo = metricas.diezmoProvisionalInicio && metricas.diezmoProvisionalFin
     ? `${formatearFechaCorto(metricas.diezmoProvisionalInicio)}–${formatearFechaCorto(metricas.diezmoProvisionalFin)}`
     : "";
@@ -82,6 +83,13 @@ export function representarResumenVista({
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,
     resultContext: contextoResultado,
+    resultTitle: resultadoSinMovimientos
+      ? "Sin movimientos en este período"
+      : contextoResultado
+        ? "El resultado de este período es $0"
+        : "",
+    resultVariant: resultadoSinMovimientos ? "is-empty" : "is-zero",
+    resultNoActivity: resultadoSinMovimientos,
     heroTitle: tieneProvisionalDiezmo ? "Ganancia estimada del período" : "Ganancia del período",
     saldoDisponible: metricasLoading ? "—" : formatearCOP(saldoEstimado),
     heroDescription: metricasLoading

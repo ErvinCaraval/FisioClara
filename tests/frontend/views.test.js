@@ -1376,6 +1376,9 @@ test("summary distingue un cero sin movimientos de un resultado cero con movimie
   });
   const conResultadoCero = representarResumenVista(modeloConMovimientos);
 
+  assert.match(sinMovimientos, /summary-result-banner is-empty/);
+  assert.match(sinMovimientos, /Sin movimientos en este período/);
+  assert.match(conResultadoCero, /summary-result-banner is-zero/);
   assert.match(sinMovimientos, /No hay ingresos ni gastos registrados en este período/);
   assert.match(conResultadoCero, /Hay movimientos registrados en este período; el resultado total es \$0/);
 });
