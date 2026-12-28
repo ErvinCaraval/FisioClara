@@ -399,8 +399,6 @@ export function crearOnboardingService({
     helpButton.setAttribute("aria-controls", "onboardingHelpPanel");
     helpButton.setAttribute("aria-expanded", "false");
     helpButton.setAttribute("title", "Guías paso a paso y preguntas frecuentes");
-    await progressStore.load();
-    if (destroyed) return;
     if (helpButton) {
       helpButton.classList.add("is-ready");
       helpButton.disabled = false;
@@ -426,6 +424,8 @@ export function crearOnboardingService({
         target.click();
       }
     });
+    await progressStore.load();
+    if (destroyed) return;
     mostrarBienvenida();
   }
 
