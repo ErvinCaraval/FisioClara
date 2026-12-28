@@ -1396,7 +1396,7 @@ test("Google login uses one-time state, PKCE, and only identity scopes", async (
       `${aplicacion.url}/api/auth/google/callback?state=${encodeURIComponent(estadoNoConfiable)}&error=access_denied`,
       { headers: { Cookie: cookieNoConfiable }, redirect: "manual" }
     );
-    assert.equal(callbackNoConfiable.headers.get("location"), "/?auth=cancelled");
+    assert.equal(callbackNoConfiable.headers.get("location"), "/resumen?auth=cancelled");
   } finally {
     await aplicacion.close();
   }
