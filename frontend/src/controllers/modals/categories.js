@@ -16,7 +16,7 @@ export function crearCategoriaModals({
   toast = mostrarToast,
   onRender: alRepresentar = () => {}
 } = {}) {
-  function abrirCategoriaGastoEditor(existente) {
+  function abrirCategoriaGastoEditor(existente, { afterSave } = {}) {
     const estado = almacen.getState();
 
     panelOpener(
@@ -83,7 +83,8 @@ export function crearCategoriaModals({
           cerrar();
           alRepresentar();
           toast(existente ? "Categoría actualizada" : "Categoría creada");
-          abrirCategoriasGastosModal();
+          if (afterSave) afterSave(nombre);
+          else abrirCategoriasGastosModal();
         });
       }
     );
@@ -205,6 +206,10 @@ export function abrirCategoriasGastosModal({ onRender: alRepresentar = () => {} 
  * @param {object} [opciones] Opciones del modal (`onRender`).
  * @returns {void}
  */
-export function abrirCategoriaGastoEditor(existente, { onRender: alRepresentar = () => {} } = {}) {
-  return crearCategoriaModals({ onRender: alRepresentar }).openCategoriaGastoEditor(existente);
+export function abrirCategoriaGastoEditor(existente, {
+  onRender: alRepresentar = () => {},
+  afterSave
+} = {}) {
+  return crearCategoriaModals({ onRender: alRepresentar })
+    .openCategoriaGastoEditor(existente, { afterSave });
 }

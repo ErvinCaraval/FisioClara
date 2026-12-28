@@ -38,6 +38,7 @@
     <div class="hero-overview">
       <span class="hero-label">{{heroTitle}} {{contextLabel}} <span class="hero-period">· {{selectedOptionLabel}}</span></span>
       <div class="hero-amount num">{{saldoDisponible}}</div>
+      {{#resultContext}}<p class="summary-result-context" role="status">{{resultContext}}</p>{{/resultContext}}
       <p class="hero-sub" aria-live="polite">{{heroDescription}}</p>
     </div>
     <details class="hero-breakdown" aria-label="Cómo se calcula la ganancia">

@@ -1,6 +1,9 @@
 import { abrirCitaModal } from "./appointments.js";
 import { abrirRespaldoModal as abrirRespaldoPanel } from "./backup.js";
-import { abrirCategoriasGastosModal as abrirCategoriaManagerModal } from "./categories.js";
+import {
+  abrirCategoriaGastoEditor,
+  abrirCategoriasGastosModal as abrirCategoriaManagerModal
+} from "./categories.js";
 import {
   abrirGastoRecurrenteModal,
   abrirOtroGastoModal,
@@ -52,13 +55,15 @@ export function crearModalActions({ onRender: alRepresentar }) {
       abrirIngresoManualModal(cobroIdentificador, { onRender: alRepresentar, periodContext }),
     openIncomeSourcesModal: () => abrirFuentesIngresosModal({ onRender: alRepresentar }),
     openDevolucionModal: (cobroIdentificador) => abrirDevolucionModal(cobroIdentificador, { onRender: alRepresentar }),
-    openRegistrarGastoModal: (periodContext = null) =>
-      abrirRegistrarGastoModal({ onRender: alRepresentar, periodContext }),
+    openRegistrarGastoModal: (periodContext = null, initialCategory = "") =>
+      abrirRegistrarGastoModal({ onRender: alRepresentar, periodContext, initialCategory }),
     openOtroGastoModal: (identificador, periodContext = null, options = {}) =>
       abrirOtroGastoModal(identificador, { onRender: alRepresentar, periodContext, ...options }),
     openGastoRecurrenteModal: (identificador, periodContext = null) =>
       abrirGastoRecurrenteModal(identificador, { onRender: alRepresentar, periodContext }),
     openCategoriasGastosModal: () => abrirCategoriaManagerModal({ onRender: alRepresentar }),
+    openExpenseCategoryModal: (afterSave) =>
+      abrirCategoriaGastoEditor(null, { onRender: alRepresentar, afterSave }),
     openApartadoModal: (identificador, opciones = {}) =>
       abrirAhorrosReglaModal(identificador, { ...opciones, onRender: alRepresentar }),
     openAporteApartadoModal: (identificador) => abrirAhorrosReglaContributionModal(identificador, { onRender: alRepresentar }),

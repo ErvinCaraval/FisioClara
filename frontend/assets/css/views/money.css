@@ -75,6 +75,44 @@
   padding: clamp(12px, 1.8vw, 16px);
 }
 
+.apartments-purpose-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.apartments-purpose-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-md);
+  background: var(--primary-tint);
+}
+
+.apartments-purpose-card h4 {
+  margin-top: 5px;
+  color: var(--text-main);
+  font-size: 15px;
+}
+
+.apartments-purpose-card p,
+.apartments-purpose-note {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.apartments-purpose-tithe {
+  border-color: var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.apartments-purpose-note {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
 .money-view-heading {
   display: flex;
   align-items: flex-end;
@@ -518,10 +556,23 @@
 }
 
 .expense-action-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: -8px 0 0;
-  color: var(--text-muted);
+  padding: 11px 13px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
   font-size: 12px;
   line-height: 1.45;
+}
+
+.expense-action-notice .btn-sm {
+  flex: 0 0 auto;
 }
 
 .expense-actions .btn-sm {

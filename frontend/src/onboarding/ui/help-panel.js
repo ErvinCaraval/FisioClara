@@ -35,6 +35,7 @@ function crearGrupoFaq(titulo, preguntas, abierto = false) {
 export function crearHelpPanel({
   root,
   role,
+  context,
   checklistEnabled = role !== "admin",
   getState,
   progressStore,
@@ -42,6 +43,8 @@ export function crearHelpPanel({
   onNavigate,
   onClose
 }) {
+  const estado = getState?.() || {};
+  const availableTours = obtenerTours(checklistEnabled ? "usuario" : role);
   const backdrop = crearElemento("div", "onboarding-help-backdrop");
   const panel = crearElemento("aside", "onboarding-help-panel");
   panel.id = "onboardingHelpPanel";
@@ -63,6 +66,63 @@ export function crearHelpPanel({
   header.append(headingWrap, close);
 
   const content = crearElemento("div", "onboarding-help-content");
+  const search = crearElemento("input", "onboarding-help-search");
+  search.type = "search";
+  search.setAttribute("aria-label", "Buscar en la ayuda");
+  search.placeholder = "Buscar una sección, tarea o pregunta";
+  const currentContext = crearElemento("section", "onboarding-help-context");
+  currentContext.setAttribute("aria-labelledby", "onboardingCurrentContextTitle");
+  const contextEyebrow = crearElemento(
+    "span",
+    "onboarding-eyebrow",
+    context?.modalId ? `${context.section} · Ventana abierta` : context?.section || "Ubicación actual"
+  );
+  const contextTitle = crearElemento("h3", "", context?.title || "Ayuda contextual");
+  contextTitle.id = "onboardingCurrentContextTitle";
+  const contextDescription = crearElemento(
+    "p",
+    "onboarding-context-description",
+    context?.description || "Selecciona una guía o busca una pregunta."
+  );
+  const contextInstructions = crearElemento("ul", "onboarding-context-instructions");
+  for (const instruction of context?.instructions || []) {
+    contextInstructions.append(crearElemento("li", "", instruction));
+  }
+  const contextState = crearElemento("p", "onboarding-context-state");
+  contextState.setAttribute("role", "status");
+  contextState.hidden = !context?.stateMessage;
+  contextState.textContent = context?.stateMessage || "";
+  const contextElements = crearElemento("ul", "onboarding-context-elements");
+  for (const element of context?.elements || []) {
+    contextElements.append(crearElemento("li", "", element.label));
+  }
+  contextElements.hidden = !(context?.elements || []).length;
+  const contextTour = (context?.tours || []).find((tourId) =>
+    availableTours.some((tour) => tour.id === tourId)
+  );
+  let contextTourButton = null;
+  if (contextTour && !context?.modalId) {
+    contextTourButton = crearElemento("button", "btn-sm btn-soft onboarding-context-tour");
+    contextTourButton.type = "button";
+    contextTourButton.textContent = "Iniciar recorrido de esta sección";
+    contextTourButton.addEventListener("click", () => onRestartTour?.(contextTour));
+  }
+  const contextTourNote = crearElemento(
+    "p",
+    "onboarding-context-tour-note",
+    "El formulario permanece abierto. Cierra la ayuda para continuar editándolo."
+  );
+  contextTourNote.hidden = !context?.modalId;
+  currentContext.append(
+    contextEyebrow,
+    contextTitle,
+    contextDescription,
+    contextInstructions,
+    contextState,
+    contextElements
+  );
+  if (contextTourButton) currentContext.append(contextTourButton);
+  if (context?.modalId) currentContext.append(contextTourNote);
   const viewSelector = crearElemento("div", "onboarding-help-tabs");
   viewSelector.setAttribute("role", "group");
   viewSelector.setAttribute("aria-label", "Contenido del centro de ayuda");
@@ -241,8 +301,6 @@ export function crearHelpPanel({
   backdrop.append(panel);
   root.append(backdrop);
 
-  const estado = getState?.() || {};
-  const availableTours = obtenerTours(checklistEnabled ? "usuario" : role);
   const checklistItems = checklistEnabled ? CHECKLIST.map((item) => {
     const configured = item.completed(estado);
     const tour =
@@ -273,6 +331,7 @@ export function crearHelpPanel({
   checklistItems.forEach((item, index) => {
     const button = crearElemento("button", "onboarding-checklist-item");
     button.type = "button";
+    button.dataset.helpSearch = `${item.label} ${item.description}`.toLocaleLowerCase("es");
     button.classList.toggle("is-complete", item.completed);
     button.setAttribute(
       "aria-label",
@@ -337,6 +396,9 @@ export function crearHelpPanel({
       const status = progressStore.getTour(tour.id, tour.version).status;
       const button = crearElemento("button", "onboarding-tour-card");
       button.type = "button";
+      button.dataset.helpSearch = `${tour.title} ${tour.group} ${tour.steps
+        .map((step) => `${step.title} ${step.description}`)
+        .join(" ")}`.toLocaleLowerCase("es");
       const name = crearElemento("strong", "", tour.title);
       const state = crearElemento("span", "", status === "completed"
         ? "Guía completada"
@@ -354,7 +416,31 @@ export function crearHelpPanel({
 
   guidesView.append(checklistSection, toursSection);
   faqView.append(faqSection);
-  content.append(viewSelector, guidesView, faqView);
+  content.append(search, currentContext, viewSelector, guidesView, faqView);
+
+  search.addEventListener("input", () => {
+    const term = search.value.trim().toLocaleLowerCase("es");
+    const matches = (element) =>
+      !term || (element.dataset.helpSearch || element.textContent).toLocaleLowerCase("es").includes(term);
+    currentContext.hidden = Boolean(term) && !matches(currentContext);
+    checklistList.querySelectorAll(".onboarding-checklist-item").forEach((item) => {
+      item.hidden = !matches(item);
+    });
+    toursSection.querySelectorAll(".onboarding-tour-group").forEach((group) => {
+      const cards = [...group.querySelectorAll(".onboarding-tour-card")];
+      cards.forEach((card) => {
+        card.hidden = !matches(card);
+      });
+      group.hidden = cards.length > 0 && cards.every((card) => card.hidden);
+    });
+    faqSection.querySelectorAll(".onboarding-faq-group").forEach((group) => {
+      const questions = [...group.querySelectorAll(".onboarding-faq")];
+      questions.forEach((question) => {
+        question.hidden = !matches(question);
+      });
+      group.hidden = questions.length > 0 && questions.every((question) => question.hidden);
+    });
+  });
 
   let cerrado = false;
   const cerrar = () => {

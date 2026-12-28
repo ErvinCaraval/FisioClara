@@ -6,11 +6,13 @@ El módulo se carga de forma diferida desde `main.js` y `admin.js`. Solo se inic
 
 - `index.js`: punto de entrada y composición de dependencias.
 - `config/tours.js`: recorridos declarativos, versionados por rol.
+- `config/help-catalog.js`: vistas, subsecciones, modales, selectores, contenido contextual y recorridos asociados.
+- `core/help-context.js`: resuelve el contexto visible y el selector apropiado para escritorio o móvil.
 - `config/contextual-guides.js`: ayudas puntuales y llamadas a acción en empty states.
 - `config/checklist.js`: primeros pasos calculados desde configuración real o recorridos practicados.
 - `core/progress-store.js`: fuente remota por usuario y rol con caché local offline.
 - `core/onboarding-service.js`: único servicio central para iniciar, pausar, omitir, reiniciar y consultar tours.
-- `core/target-resolver.js`: espera objetivos reales, navega a rutas y evita bloquear si faltan.
+- `core/target-resolver.js`: espera objetivos visibles, navega a rutas, abre disclosures requeridos y permite cancelar esperas obsoletas.
 - `core/focus-manager.js`: foco inicial, trampa de teclado y devolución del foco.
 - `ui/*`: bienvenida, spotlight, panel de ayuda, guías contextuales y checklist.
 - `onboarding.css`: estilos que reutilizan los tokens existentes.
@@ -80,6 +82,8 @@ Para reiniciar progreso remoto y local, usa `service.resetProgress()` desde el s
 - Los componentes están escritos con DOM nativo para respetar el stack actual.
 - El módulo se carga con `import()` diferido y el bundler propio fue adaptado para resolver imports dinámicos.
 - El spotlight escucha scroll, resize y cambios de tamaño del target.
+- Mientras busca un objetivo, el recorrido conserva controles para volver o salir. Si el objetivo desaparece o no está disponible, oculta el spotlight y permite avanzar, volver o salir; no completa pasos omitidos de forma automática. Los errores al navegar o resolver objetivos se registran y se presentan sin bloquear el recorrido.
+- Los cambios de selector, identificadores de vistas y referencias a recorridos del catálogo se verifican en `tests/frontend/onboarding-config.test.js`. Al agregar una vista o un tour, actualiza el catálogo y su prueba en el mismo cambio; la interfaz no actualiza la ayuda por sí sola.
 - En móvil el tooltip es compacto, se ancla arriba o abajo según la posición del objetivo y respeta las safe areas; escritorio conserva el posicionamiento actual.
 - Los recorridos son de solo lectura: el overlay bloquea los controles de la aplicación y muestra ejemplos sin guardar datos.
 - El checklist distingue entre pasos «Practicados» y pasos ya «Configurados» en los datos reales.

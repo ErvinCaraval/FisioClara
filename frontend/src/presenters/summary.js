@@ -53,6 +53,7 @@ export function crearResumenModelo(estado, servidorMetricas = null) {
     pendienteCobro: 0,
     citasPendientesCobro: [],
     cobrosCount: 0,
+    gastosCount: 0,
     citasCount: 0,
     citasRealizadasCount: 0
   };

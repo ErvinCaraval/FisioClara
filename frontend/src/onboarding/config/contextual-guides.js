@@ -160,7 +160,17 @@ export const EMPTY_STATE_GUIDES = Object.freeze([
     roles: ["usuario"],
     action: {
       route: "dinero",
-      subtab: "proyecciones"
+      subtab: "resumen"
+    }
+  },
+  {
+    id: "empty-money-proyeccion",
+    selector: ".money-projections .projection-empty-state",
+    label: "Ir a Análisis",
+    roles: ["usuario"],
+    action: {
+      route: "dinero",
+      subtab: "resumen"
     }
   }
 ]);

@@ -267,6 +267,11 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     container.querySelector("#btnGestionarCategorias")?.addEventListener("click", () => {
       modals.openCategoriasGastosModal();
     });
+    container.querySelector("[data-create-expense-category]")?.addEventListener("click", () => {
+      modals.openExpenseCategoryModal((categoria) => {
+        modals.openRegistrarGastoModal(modelo.periodContext, categoria);
+      });
+    });
     container.querySelectorAll("[data-edit-gasto-programado]").forEach((boton) => {
       boton.addEventListener("click", () => {
         modals.openGastoRecurrenteModal(
@@ -385,6 +390,10 @@ export function crearMoneyControlador({ store: almacen = obtenerAlmacen(), modal
     });
     container.querySelector("#moneyProjectionHorizon")?.addEventListener("change", (event) => {
       horizonteProyeccion = Number(event.currentTarget.value);
+      alRepresentar();
+    });
+    container.querySelector("[data-projection-go-analysis]")?.addEventListener("click", () => {
+      establecerSubPestana("resumen");
       alRepresentar();
     });
     if (cantidadDisponible === 0) cantidadPeriodosProyeccion = 0;

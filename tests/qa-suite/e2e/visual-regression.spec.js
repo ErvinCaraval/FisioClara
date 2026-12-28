@@ -35,3 +35,29 @@ test("visual money baseline", async ({ page }) => {
   await expect(page.locator(".money-page")).toBeVisible();
   await expect(page.locator(".bottom-nav")).toBeVisible();
 });
+
+test("summary, money period scope, and contextual help fit narrow mobile widths", async ({ page }) => {
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".summary-page")).toBeVisible();
+    await expect(page.locator("#btnHeaderHelp")).toBeEnabled();
+    await page.locator("#btnHeaderHelp").click();
+
+    const helpPanel = page.locator("#onboardingHelpPanel");
+    await expect(helpPanel).toBeVisible();
+    const helpBounds = await helpPanel.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return { left, right };
+    });
+    expect(helpBounds.left).toBeGreaterThanOrEqual(0);
+    expect(helpBounds.right).toBeLessThanOrEqual(width);
+    await page.locator("#onboardingHelpPanel [aria-label='Cerrar ayuda']").click();
+
+    await page.locator(".nav-item[data-tab='dinero']").click();
+    await expect(page.locator(".money-page")).toBeVisible();
+    await expect(page.locator(".period-scope-note")).toContainText("Resumen");
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(documentWidth).toBeLessThanOrEqual(width);
+  }
+});

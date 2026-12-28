@@ -363,7 +363,7 @@ export async function bootstrapAplicacion() {
     navigate: router.navigate,
     onRender: representar
   });
-  const historialControlador = crearHistorialControlador();
+  const historialControlador = crearHistorialControlador({ navigate: router.navigate });
 
   controllers = {
     summary: resumenControlador,

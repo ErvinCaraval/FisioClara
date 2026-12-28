@@ -1280,7 +1280,7 @@ test("summary view escapes dynamic labels and renders period navigation", () => 
   assert.doesNotMatch(html, /data-period-jump-date|Ir a fecha/);
   assert.match(html, /Ingresos recibidos/);
   assert.match(html, /Gastos pagados del período/);
-  assert.match(html, /Período mensual/);
+  assert.match(html, /Período: Mensual/);
   assert.match(html, /Ganancia antes del diezmo/);
   assert.match(html, /Gastos pagados/);
   assert.match(html, /Citas realizadas/);
@@ -1342,9 +1342,42 @@ test("summary fallback renders zero counters instead of undefined values", () =>
   });
   const html = representarResumenVista(modelo);
 
-  assert.match(html, /0 cobros en el período/);
+  assert.match(html, /Sin cobros registrados/);
   assert.match(html, /0 \/ 0/);
   assert.doesNotMatch(html, /undefined/);
+});
+
+test("summary distingue un cero sin movimientos de un resultado cero con movimientos", () => {
+  const estado = {
+    meta: { hoyISO: "2026-12-05" },
+    config: { selectorGlobal: { opcion: "1m", fechaReferencia: "2026-12-05" } },
+    citas: [],
+    cobros: [],
+    pacientes: [],
+    servicios: []
+  };
+  const sinMovimientos = representarResumenVista(crearResumenModelo(estado));
+  const modeloConMovimientos = crearResumenModelo(estado, {
+    ingresos: 100000,
+    totalGastos: 100000,
+    gananciaAntesDiezmo: 0,
+    diezmoReglaConfigurada: false,
+    diezmoTipo: null,
+    diezmoPorcentaje: 0,
+    diezmoBaseMonto: 0,
+    diezmoMonto: 0,
+    saldoDisponible: 0,
+    pendienteCobro: 0,
+    citasPendientesCobro: [],
+    cobrosCount: 1,
+    gastosCount: 1,
+    citasCount: 0,
+    citasRealizadasCount: 0
+  });
+  const conResultadoCero = representarResumenVista(modeloConMovimientos);
+
+  assert.match(sinMovimientos, /No hay ingresos ni gastos registrados en este período/);
+  assert.match(conResultadoCero, /Hay movimientos registrados en este período; el resultado total es \$0/);
 });
 
 test("summary places the current-period action inside the period navigator", () => {

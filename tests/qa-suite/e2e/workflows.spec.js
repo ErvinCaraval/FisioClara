@@ -312,6 +312,28 @@ test("calculadora de formulas crea un gasto desde monto calculado", async ({ pag
   }).toBeTruthy();
 });
 
+test("crear categoría conserva el formulario abierto durante la ayuda y continúa al gasto", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/dinero");
+  await abrirDisclosure(page, ".money-navigation-row details");
+  await page.locator("[data-din-tab='gastos']").click();
+  await page.locator("[data-create-expense-category]").click();
+  await expect(page.locator("#modalSheet")).toBeVisible();
+  await page.locator("#nombreCategoriaGasto").fill("Categoría móvil QA");
+
+  await page.locator("#btnHeaderHelp").click();
+  const helpPanel = page.locator("#onboardingHelpPanel");
+  await expect(helpPanel).toBeVisible();
+  await expect(helpPanel).toContainText("Ventana abierta");
+  await expect(page.locator("#nombreCategoriaGasto")).toHaveValue("Categoría móvil QA");
+  await helpPanel.locator("[aria-label='Cerrar ayuda']").click();
+
+  await page.locator("#tipoCategoriaGasto").selectOption("Trabajo");
+  await page.locator("#btnGuardarCategoriaGasto").click();
+  await expect(page.locator("#modalSheet")).toContainText("Registrar gasto");
+  await expect(page.locator("#registroGastoCategoria")).toHaveValue(/.+/);
+});
+
 test("accesibilidad usa 200 por ciento de zoom y movimiento reducido", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 640, height: 720 });

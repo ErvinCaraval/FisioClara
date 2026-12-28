@@ -15,6 +15,22 @@
   font-weight: 750;
 }
 
+.header-badges .onboarding-help-button,
+.admin-header-actions .onboarding-help-button {
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-pill);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+
+.modal-head .onboarding-modal-help-button {
+  min-width: 44px;
+  flex: 0 0 auto;
+  align-self: center;
+}
+
 .onboarding-help-button span {
   display: inline;
 }
@@ -155,6 +171,17 @@
   box-shadow: var(--shadow-overlay);
   pointer-events: auto;
   animation: onboarding-enter var(--motion-standard) var(--ease-enter);
+}
+
+.onboarding-tooltip.is-target-unavailable:not(.is-mobile),
+.onboarding-tooltip.is-target-resolving:not(.is-mobile) {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.onboarding-tooltip.is-target-unavailable .onboarding-tour-description {
+  color: var(--text-main);
 }
 
 .onboarding-tooltip-content {
@@ -322,6 +349,60 @@
   padding: 18px 22px 28px;
 }
 
+.onboarding-help-search {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.onboarding-help-context {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--primary-tint);
+}
+
+.onboarding-help-context h3 {
+  color: var(--text-main);
+  font-size: 17px;
+}
+
+.onboarding-context-description,
+.onboarding-context-instructions,
+.onboarding-context-elements,
+.onboarding-context-tour-note {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.onboarding-context-instructions,
+.onboarding-context-elements {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.onboarding-context-state {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.onboarding-context-tour {
+  justify-self: start;
+}
+
 .onboarding-help-tabs {
   position: sticky;
   top: 88px;
@@ -417,6 +498,15 @@
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.55;
+}
+
+.onboarding-faq[hidden],
+.onboarding-faq-group[hidden],
+.onboarding-tour-group[hidden],
+.onboarding-tour-card[hidden],
+.onboarding-checklist-item[hidden],
+.onboarding-help-context[hidden] {
+  display: none;
 }
 
 .onboarding-progress-label {

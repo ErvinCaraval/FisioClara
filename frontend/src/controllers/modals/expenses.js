@@ -58,7 +58,8 @@ function obtenerFrecuenciasPermitidas(contextoPeriodo, incluirOcasional = true) 
  */
 export function abrirRegistrarGastoModal({
   onRender: alRepresentar = () => {},
-  periodContext: contextoPeriodoPropio = null
+  periodContext: contextoPeriodoPropio = null,
+  initialCategory: categoriaInicial = ""
 } = {}) {
   const almacen = obtenerAlmacen();
   const estado = almacen.getState();
@@ -301,6 +302,10 @@ export function abrirRegistrarGastoModal({
       };
 
       categoriaEl.addEventListener("change", () => representarCampos(categoriaEl.value));
+      if (estado.categoriasGastos.some((categoria) => categoria.nombre === categoriaInicial)) {
+        categoriaEl.value = categoriaInicial;
+        representarCampos(categoriaEl.value);
+      }
     }
   );
 }

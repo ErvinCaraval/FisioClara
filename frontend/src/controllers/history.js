@@ -17,14 +17,15 @@ function obtenerFechaEfectivaGasto(gasto) {
 
 /**
  * Crea el controlador de Historial de períodos cerrados (normal o de solo lectura para admin).
- * @param {{store?: Object, confirm?: Function, notify?: Function, readOnly?: boolean}} [opciones]
+ * @param {{store?: Object, confirm?: Function, notify?: Function, readOnly?: boolean, navigate?: Function}} [opciones]
  * @returns {{render: Function}}
  */
 export function crearHistorialControlador({
   store = obtenerAlmacen(),
   confirm = confirmarDialog,
   notify = mostrarToast,
-  readOnly = false
+  readOnly = false,
+  navigate
 } = {}) {
   function representar(container, estado) {
     const diezmo = (estado.apartados || []).find(
@@ -313,6 +314,7 @@ export function crearHistorialControlador({
 
     container.innerHTML = representarPlantilla("history", {
       hasPeriods: periodos.length > 0,
+      canNavigateToAnalysis: !readOnly && typeof navigate === "function",
       periods: periodos,
       closedPeriodCount: periodos.length,
       movementCount: resumen.movimientos,
@@ -328,6 +330,10 @@ export function crearHistorialControlador({
       ruleContributionTotal: formatearCOP(resumen.aportesReglas),
       tithePendingTotal: formatearCOP(resumen.diezmoPendiente),
       adminReadOnly: readOnly
+    });
+
+    container.querySelector?.("[data-history-go-analysis]")?.addEventListener("click", () => {
+      navigate("dinero", "resumen");
     });
 
     if (readOnly) return;

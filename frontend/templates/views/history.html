@@ -201,7 +201,10 @@
       <p>Este espacio todavía no tiene períodos financieros cerrados.</p>
       {{/adminReadOnly}}
       {{^adminReadOnly}}
-      <p>Ve a Dinero → Análisis, selecciona el período y pulsa «Cerrar y guardar período», junto a las fechas.</p>
+      <p>Para guardar un período, abre Análisis, selecciónalo y pulsa «Guardar y cerrar período», junto a las fechas.</p>
+      {{#canNavigateToAnalysis}}
+      <button type="button" class="btn-sm btn-soft" data-history-go-analysis>Ir a Análisis</button>
+      {{/canNavigateToAnalysis}}
       {{/adminReadOnly}}
     </div>
   </div>

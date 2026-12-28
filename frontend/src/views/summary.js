@@ -32,6 +32,21 @@ export function representarResumenVista({
   const provisionalDiezmo = metricasLoading ? 0 : Number(metricas.diezmoProvisional) || 0;
   const tieneProvisionalDiezmo = provisionalDiezmo > 0;
   const saldoEstimado = metricasLoading ? "—" : metricas.saldoEstimado ?? metricas.saldoDisponible;
+  const totalCobros = Number(metricas.cobrosCount) || 0;
+  const totalGastosRegistrados = Number(metricas.gastosCount) || 0;
+  const hayMovimientosFinancieros =
+    totalCobros > 0 ||
+    totalGastosRegistrados > 0 ||
+    Number(metricas.ingresos) > 0 ||
+    Number(metricas.totalGastos) > 0;
+  const hayResultadoCero = !metricasLoading && Number(saldoEstimado) === 0;
+  const contextoResultado = metricasLoading
+    ? ""
+    : !hayMovimientosFinancieros
+      ? "No hay ingresos ni gastos registrados en este período; el $0 no representa un resultado calculado con movimientos."
+      : hayResultadoCero
+        ? "Hay movimientos registrados en este período; el resultado total es $0."
+        : "";
   const provisionalIntervalo = metricas.diezmoProvisionalInicio && metricas.diezmoProvisionalFin
     ? `${formatearFechaCorto(metricas.diezmoProvisionalInicio)}–${formatearFechaCorto(metricas.diezmoProvisionalFin)}`
     : "";
@@ -66,6 +81,7 @@ export function representarResumenVista({
     }),
     contextLabel: contextoEtiqueta,
     selectedOptionLabel: seleccionadoOpcion.label,
+    resultContext: contextoResultado,
     heroTitle: tieneProvisionalDiezmo ? "Ganancia estimada del período" : "Ganancia del período",
     saldoDisponible: metricasLoading ? "—" : formatearCOP(saldoEstimado),
     heroDescription: metricasLoading
@@ -96,14 +112,22 @@ export function representarResumenVista({
         tone: "summary-stat-income",
         label: "Ingresos recibidos",
         value: metricasLoading ? "—" : formatearCOP(metricas.ingresos),
-        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.cobrosCount} ${metricas.cobrosCount === 1 ? "cobro" : "cobros"} en el período`
+        detail: metricasLoading
+          ? "Actualizando cifras…"
+          : totalCobros
+            ? `${totalCobros} ${totalCobros === 1 ? "cobro" : "cobros"} en el período`
+            : "Sin cobros registrados"
       },
       {
         icon: "−",
         tone: "summary-stat-expense",
         label: "Gastos pagados",
         value: metricasLoading ? "—" : formatearCOP(metricas.totalGastos),
-        detail: metricasLoading ? "Actualizando cifras…" : `Período ${seleccionadoOpcion.label.toLowerCase()}`
+        detail: metricasLoading
+          ? "Actualizando cifras…"
+          : totalGastosRegistrados
+            ? `${totalGastosRegistrados} ${totalGastosRegistrados === 1 ? "gasto pagado" : "gastos pagados"}`
+            : "Sin gastos pagados"
       },
       {
         icon: "✓",
@@ -117,7 +141,11 @@ export function representarResumenVista({
         tone: "summary-stat-pending",
         label: "Por recibir",
         value: metricasLoading ? "—" : formatearCOP(metricas.pendienteCobro),
-        detail: metricasLoading ? "Actualizando cifras…" : `${metricas.citasPendientesCobro.length} citas todavía tienen saldo por cobrar`
+        detail: metricasLoading
+          ? "Actualizando cifras…"
+          : metricas.citasPendientesCobro.length
+            ? `${metricas.citasPendientesCobro.length} ${metricas.citasPendientesCobro.length === 1 ? "cita tiene" : "citas tienen"} saldo por cobrar`
+            : "No hay citas pendientes de cobro"
       }
     ],
     hasTodayAppointments: hoyCitas.length > 0,

@@ -98,9 +98,41 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
   let resizeObserver = null;
   let mutationObserver = null;
   let cerrado = false;
+  let resolvingTarget = false;
+  let resolutionError = "";
+  let stepDescription = "";
+  let stepAction = "";
+
+  const actualizarDisponibilidad = (available, resolving = false) => {
+    spotlight.hidden = !available;
+    tooltip.classList.toggle("is-target-unavailable", !available && !resolving);
+    tooltip.classList.toggle("is-target-resolving", resolving);
+    description.textContent = available
+      ? stepDescription
+      : resolving
+        ? "Buscando el control en la vista actual. Puedes salir del recorrido en cualquier momento."
+        : resolutionError ||
+          "Este elemento no está disponible en esta vista o con los datos actuales. Puedes continuar, volver al paso anterior o salir del recorrido.";
+    action.textContent = available
+      ? stepAction
+      : resolving
+        ? "Sugerencia: espera a que cargue la vista o sal del recorrido si ya no quieres continuar."
+        : resolutionError
+          ? "Sugerencia: vuelve al paso anterior o sal del recorrido; puedes reintentar cuando la sección esté disponible."
+          : "Sugerencia: revisa los pasos disponibles y retoma el recorrido cuando este control esté visible.";
+    if (resolving) live.textContent = `Buscando el control para el paso ${index + 1} de ${total}: ${step.title}`;
+    else if (resolutionError) live.textContent = `${resolutionError} Paso ${index + 1} de ${total}: ${step.title}`;
+  };
 
   const updatePosition = () => {
-    if (!target || !target.isConnected) return;
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    tooltip.classList.toggle("is-mobile", mobile);
+    if (!target || !target.isConnected) {
+      tooltip.style.left = "";
+      tooltip.style.top = "";
+      tooltip.classList.remove("is-mobile-top");
+      return;
+    }
     const rect = target.getBoundingClientRect();
     spotlight.style.left = `${rect.left - 6}px`;
     spotlight.style.top = `${rect.top - 6}px`;
@@ -108,8 +140,7 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     spotlight.style.height = `${rect.height + 12}px`;
     spotlight.style.borderRadius = `${Math.min(18, parseFloat(getComputedStyle(target).borderRadius) || 12)}px`;
 
-    if (window.matchMedia("(max-width: 767px)").matches) {
-      tooltip.classList.add("is-mobile");
+    if (mobile) {
       tooltip.classList.toggle(
         "is-mobile-top",
         rect.top + rect.height / 2 > window.innerHeight / 2
@@ -136,11 +167,25 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     onArrowRight: () => onNext?.()
   });
 
-  function render({ targetElement, stepData, stepIndex, stepTotal, routeLabel, nextLabel }) {
+  function render({
+    targetElement,
+    stepData,
+    stepIndex,
+    stepTotal,
+    routeLabel,
+    nextLabel,
+    unavailable = false,
+    resolving = false,
+    resolutionError: errorMessage = ""
+  }) {
     target = targetElement;
     step = stepData;
     index = stepIndex;
     total = stepTotal;
+    stepDescription = step.description;
+    stepAction = `Sugerencia: ${step.action}`;
+    resolvingTarget = resolving;
+    resolutionError = errorMessage;
     progress.textContent = `${index + 1} de ${total}`;
     route.textContent = routeLabel || "";
     route.hidden = !routeLabel;
@@ -158,41 +203,72 @@ export function crearTourOverlay({ root, onPrev, onNext, onSkip }) {
     } else {
       example.hidden = true;
     }
-    action.textContent = `Sugerencia: ${step.action}`;
+    action.textContent = stepAction;
     live.textContent = `${routeLabel ? `${routeLabel}. ` : ""}Paso ${index + 1} de ${total}: ${step.title}`;
     previous.disabled = index === 0;
     next.textContent = nextLabel || (index === total - 1 ? "Finalizar" : "Siguiente");
+    next.disabled = resolving;
 
+    actualizarDisponibilidad(Boolean(target) && !unavailable, resolving);
     resizeObserver?.disconnect();
     mutationObserver?.disconnect();
-    if (typeof ResizeObserver === "function") {
+    if (typeof ResizeObserver === "function" && target) {
       resizeObserver = new ResizeObserver(actualizar);
       resizeObserver.observe(target);
+      resizeObserver.observe(tooltip);
+    } else if (typeof ResizeObserver === "function") {
+      resizeObserver = new ResizeObserver(actualizar);
       resizeObserver.observe(tooltip);
     }
     if (typeof MutationObserver === "function") {
       mutationObserver = new MutationObserver(() => {
-        if (target?.isConnected) return;
-        const replacement = encontrarElementoVisible(step?.selectors || step?.selector);
-        if (!replacement) {
-          spotlight.hidden = true;
-          return;
+        if (resolutionError) return;
+        const replacement = encontrarElementoVisible(
+          step?.selectors || step?.selector,
+          document,
+          Boolean(step?.requiresEnabled)
+        );
+        if (replacement !== target) {
+          target = replacement;
+          if (target) {
+            resolvingTarget = false;
+            resolutionError = "";
+          }
+          if (target && typeof ResizeObserver === "function") resizeObserver?.observe(target);
         }
-        target = replacement;
-        spotlight.hidden = false;
-        resizeObserver?.observe(target);
+        actualizarDisponibilidad(Boolean(target), resolvingTarget);
         actualizar();
       });
-      mutationObserver.observe(document.body, { childList: true, subtree: true });
+      mutationObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [
+          "aria-hidden",
+          "aria-disabled",
+          "aria-selected",
+          "class",
+          "data-ag-tab",
+          "data-din-tab",
+          "data-tab",
+          "disabled",
+          "hidden",
+          "id",
+          "inert",
+          "style"
+        ]
+      });
     }
 
-      const dialog = target.closest("dialog");
-      (dialog || root).append(overlay);
-    target.scrollIntoView({
-      block: "center",
-      inline: "nearest",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-    });
+    const dialog = target?.closest("dialog");
+    (dialog || root).append(overlay);
+    if (target) {
+      target.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+      });
+    }
     actualizar();
     focusManager.focus();
   }

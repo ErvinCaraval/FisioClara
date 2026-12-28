@@ -154,6 +154,7 @@ function representarGastos(modelo) {
   categoriaTotals.forEach(([etiqueta, monto]) => breakdownRows.push({ label: etiqueta, amount: formatearCOP(monto) }));
   const canCreateExpense = !periodoCerrado && tieneCategoriasGasto;
   const hasExpenseActionNotice = periodoCerrado || !tieneCategoriasGasto;
+  const needsExpenseCategory = !periodoCerrado && !tieneCategoriasGasto;
 
   return {
     scopeCarousel: representarPlantilla("expenseScopeCarousel", {
@@ -162,6 +163,7 @@ function representarGastos(modelo) {
     periodNavigation: periodoNavegacion(rango, configuracion, mostrarHoyBoton),
     canCreateExpense,
     hasExpenseActionNotice,
+    needsExpenseCategory,
     expenseActionNotice: periodoCerrado
       ? "El período está cerrado. Selecciona un período abierto para registrar o programar gastos."
       : "Primero crea una categoría en «Categorías» para poder registrar o programar gastos.",

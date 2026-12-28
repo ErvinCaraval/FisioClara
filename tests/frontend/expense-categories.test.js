@@ -136,6 +136,54 @@ test("creates a custom expense category through the category manager", () => {
   assert.match(activoPanel.html, /Mensual/);
 });
 
+test("runs the category save callback only after the new category is stored and rendered", () => {
+  const estado = { categoriasGastos: [], otrosGastos: [] };
+  const eventos = [];
+  let activoPanel;
+  const mockAlmacen = {
+    getState: () => estado,
+    genId: () => "category-after-save",
+    addAudit() {},
+    saveState: () => eventos.push("saved")
+  };
+  const mockAbrirPanel = (html, vincular) => {
+    const elements = new Map();
+    activoPanel = {
+      html,
+      querySelector(selector) {
+        if (!elements.has(selector)) {
+          elements.set(selector, {
+            value: selector === "#frecuenciaCategoriaGasto" ? "Mensual" : "",
+            handlers: {},
+            addEventListener(evento, manejador) {
+              this.handlers[evento] = manejador;
+            }
+          });
+        }
+        return elements.get(selector);
+      },
+      querySelectorAll: () => []
+    };
+    vincular(activoPanel, () => {});
+  };
+
+  const categoriaModals = crearCategoriaModals({
+    store: mockAlmacen,
+    sheetOpener: mockAbrirPanel,
+    templateRenderer: representarPlantilla,
+    toast() {},
+    onRender: () => eventos.push("rendered")
+  });
+  categoriaModals.openCategoriaGastoEditor(null, {
+    afterSave: () => eventos.push(`continued:${estado.categoriasGastos[0]?.nombre}`)
+  });
+  activoPanel.querySelector("#nombreCategoriaGasto").value = "Materiales";
+  activoPanel.querySelector("#tipoCategoriaGasto").value = "Trabajo";
+  activoPanel.querySelector("#btnGuardarCategoriaGasto").handlers.click();
+
+  assert.deepEqual(eventos, ["saved", "rendered", "continued:Materiales"]);
+});
+
 test("category edits preserve real expenses while updating their category", () => {
   const categoria = { id: "cat-rent", nombre: "Renta", frecuencia: "Mensual", tipo: "Trabajo" };
   const estado = {

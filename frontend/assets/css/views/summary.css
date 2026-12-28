@@ -139,6 +139,22 @@
   line-height: 1.08;
 }
 
+.summary-result-context {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 46rem;
+  margin-top: 9px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: var(--radius-xs);
+  background: rgba(7, 45, 37, 0.24);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
 .hero-sub {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.8);

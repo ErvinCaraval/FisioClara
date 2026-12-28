@@ -169,7 +169,12 @@
         </details>
       </div>
     </div>
-    {{#hasExpenseActionNotice}}<p class="expense-action-notice" role="status">{{expenseActionNotice}}</p>{{/hasExpenseActionNotice}}
+    {{#hasExpenseActionNotice}}
+    <div class="expense-action-notice" role="status">
+      <span>{{expenseActionNotice}}</span>
+      {{#needsExpenseCategory}}<button type="button" class="btn-sm btn-soft" data-create-expense-category>Crear categoría y continuar</button>{{/needsExpenseCategory}}
+    </div>
+    {{/hasExpenseActionNotice}}
     <div class="money-period-controls period-controls-panel">
       {{{scopeCarousel}}}{{{periodNavigation}}}
     </div>
@@ -290,6 +295,19 @@
     </div>
     <div class="money-period-controls period-controls-panel">
       {{{periodCarousel}}}{{{periodNavigation}}}
+    </div>
+    <div class="apartments-purpose-grid" aria-label="Diferencia entre reglas de ahorro y diezmo">
+      <article class="apartments-purpose-card">
+        <span class="view-eyebrow">META DE AHORRO</span>
+        <h4>Reglas de ahorro</h4>
+        <p>Recomiendan cuánto separar. Solo un aporte registrado representa dinero que efectivamente guardaste o entregaste; no es un gasto.</p>
+      </article>
+      <article class="apartments-purpose-card apartments-purpose-tithe">
+        <span class="view-eyebrow">CÁLCULO FINANCIERO</span>
+        <h4>Diezmo</h4>
+        <p>Usa la regla configurada para calcular la porción sobre la ganancia. El valor del período abierto es estimado y se confirma al cerrarlo.</p>
+      </article>
+      <p class="apartments-purpose-note">Se muestran juntas porque ambas ayudan a planear dinero separado, pero cumplen funciones distintas.</p>
     </div>
     <div class="apartments-overview">
       <p class="apartments-calculation-note">{{apartmentCallout}}</p>
@@ -614,7 +632,11 @@
     {{#hasNoClosedPeriods}}
     <div class="empty-state projection-empty-state">
       <span class="empty-state-icon" aria-hidden="true">⌁</span>
-      <div><h4>Aún no hay períodos cerrados para comparar</h4><p>Cierra un período terminado con las mismas fechas del período seleccionado para hacer una estimación.</p></div>
+      <div>
+        <h4>Aún no hay períodos cerrados para comparar</h4>
+        <p>Cierra un período terminado con las mismas fechas del período seleccionado para hacer una estimación.</p>
+        <button type="button" class="btn-sm btn-soft" data-projection-go-analysis>Ir a Análisis</button>
+      </div>
     </div>
     {{/hasNoClosedPeriods}}
     {{#isLoading}}
