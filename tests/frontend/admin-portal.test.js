@@ -70,6 +70,9 @@ test("the authenticated user name remains visible on narrow screens", () => {
 
   assert.match(narrowRule, /\.header-user-name\s*{[\s\S]*?grid-column:/);
   assert.doesNotMatch(narrowRule, /\.header-user-name\s*{[\s\S]*?display:\s*none/);
+  assert.match(narrowRule, /\.header-badges\s*{[\s\S]*?grid-template-rows:\s*44px\s+auto/);
+  assert.match(narrowRule, /#btnHeaderSync\s*{[\s\S]*?grid-row:\s*1/);
+  assert.match(narrowRule, /#btnLogout\s*{[\s\S]*?grid-row:\s*1/);
 });
 
 test("admin user list escapes account data while rendering access actions", () => {

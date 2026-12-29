@@ -145,13 +145,17 @@ pruebaSinBootstrap("tabs only replace the session when the active account matche
   const otraCuenta = await page.context().newPage();
   await abrirSesion(otraCuenta, 2, "b".repeat(32));
   await expect(page.locator("#applicationRoot")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect(nombreCuenta).toBeVisible();
-  const [nombreBox, iconosBox] = await Promise.all([
+  const [nombreBox, iconosBox, syncBox, logoutBox] = await Promise.all([
     nombreCuenta.boundingBox(),
-    page.locator(".header-badges").boundingBox()
+    page.locator(".header-badges").boundingBox(),
+    page.locator("#btnHeaderSync").boundingBox(),
+    page.locator("#btnLogout").boundingBox()
   ]);
   expect(nombreBox.x + nombreBox.width).toBeCloseTo(iconosBox.x + iconosBox.width, 0);
+  expect(Math.abs(syncBox.y - logoutBox.y)).toBeLessThan(1);
+  expect(nombreBox.y).toBeGreaterThan(syncBox.y + syncBox.height - 1);
 
   const mismaCuenta = await page.context().newPage();
   await abrirSesion(mismaCuenta, 1, "c".repeat(32));
