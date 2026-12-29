@@ -46,6 +46,7 @@ export function esperarElemento(selector, {
     };
 
     const comprobar = () => {
+      abrirDisclosuresObjetivo(selector, root);
       const elemento = encontrarElementoVisible(selector, root, enabled);
       if (elemento) finalizar(elemento);
     };
@@ -58,7 +59,7 @@ export function esperarElemento(selector, {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["class", "hidden", "aria-hidden", "style"]
+        attributeFilter: ["class", "hidden", "aria-hidden", "style", "open"]
       });
     }
     comprobar();
@@ -76,8 +77,29 @@ export async function resolverObjetivo(step, {
     await navigate(step.route, step.subtab);
     await new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver)));
   }
+  if (step.subtab) {
+    const subtabSelector =
+      step.route === "agenda"
+        ? `[data-ag-tab="${step.subtab}"]`
+        : step.route === "dinero"
+          ? `[data-din-tab="${step.subtab}"]`
+          : null;
+    if (subtabSelector) {
+      abrirDisclosuresObjetivo(subtabSelector, root);
+      await new Promise((resolver) => requestAnimationFrame(resolver));
+      const subtab = await esperarElemento(subtabSelector, { root, timeout, enabled: true });
+      if (
+        subtab &&
+        subtab.getAttribute("aria-selected") !== "true"
+      ) {
+        subtab.click();
+        await new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver)));
+      }
+    }
+  }
   if (step.openSelector) {
     abrirDisclosuresObjetivo(step.openSelector, root);
+    await new Promise((resolver) => requestAnimationFrame(resolver));
     const opener = await esperarElemento(step.openSelector, {
       root,
       timeout,
@@ -88,5 +110,7 @@ export async function resolverObjetivo(step, {
     await new Promise((resolver) => requestAnimationFrame(resolver));
   }
   abrirDisclosuresObjetivo(targetSelector, root);
-  return esperarElemento(targetSelector, { root, timeout });
+  await new Promise((resolver) => requestAnimationFrame(resolver));
+  const target = await esperarElemento(targetSelector, { root, timeout });
+  return target;
 }

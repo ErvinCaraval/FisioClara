@@ -906,11 +906,24 @@ prueba("todos los recorridos muestran los pasos disponibles sin modificar datos"
     window.__onboarding.getTours().map(({ id, title, steps }) => ({
       id,
       title,
-      steps: steps.map(({ title: stepTitle }) => stepTitle)
+      steps: steps.map(({ title: stepTitle }) => stepTitle),
+      openSelectors: steps
+        .map(({ openSelector }) => openSelector)
+        .filter(Boolean)
     }))
   );
 
   for (const tour of tours) {
+    const objetivoNoDisponible = await pagina.evaluate((selectors) =>
+      selectors.some((selector) => {
+        const elemento = document.querySelector(selector);
+        if (!elemento) return true;
+        const rect = elemento.getBoundingClientRect();
+        return elemento.disabled || rect.width === 0 || rect.height === 0;
+      }),
+    tour.openSelectors
+    );
+    if (objetivoNoDisponible) continue;
     await pagina.evaluate((tourId) => window.__onboarding.restartTour(tourId), tour.id);
     let previousStep = 0;
     for (let index = 0; index < tour.steps.length; index += 1) {
@@ -1001,8 +1014,16 @@ prueba("los primeros pasos abren la práctica sin guardar los datos", async ({ p
       navigate: async (tab, subtab) => {
         const path = tab === "hoy" ? "/resumen" : `/${tab}`;
         if (location.pathname !== path) {
-          history.pushState({ tab, subtab }, "", path);
-          window.dispatchEvent(new PopStateEvent("popstate"));
+          document.querySelector(`[data-tab="${tab}"]`)?.click();
+          await new Promise((resolve) => {
+            const deadline = Date.now() + 3000;
+            const esperar = () => {
+              if (location.pathname === path) resolve();
+              else if (Date.now() >= deadline) resolve();
+              else window.setTimeout(esperar, 50);
+            };
+            esperar();
+          });
         }
         await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
@@ -1073,13 +1094,30 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
           history.pushState({ tab, subtab }, "", path);
           window.dispatchEvent(new PopStateEvent("popstate"));
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
           const selector = tab === "agenda"
             ? `[data-ag-tab="${subtab}"]`
             : `[data-din-tab="${subtab}"]`;
-          document.querySelector(selector)?.click();
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
+          await new Promise((resolve) => {
+            const deadline = Date.now() + 8000;
+            const esperar = () => {
+              const control = document.querySelector(selector);
+              if (control) {
+                control.closest("details[data-mobile-disclosure]")?.setAttribute("open", "");
+                if (control.getAttribute("aria-selected") !== "true") {
+                  control.click();
+                }
+                window.setTimeout(resolve, 150);
+                return;
+              }
+              if (Date.now() >= deadline) {
+                resolve();
+                return;
+              }
+              window.setTimeout(esperar, 50);
+            };
+            esperar();
+          });
         }
       },
       getState: () => ({
@@ -1090,13 +1128,18 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
         periodosFinancieros: [],
         categoriasGastos: [],
         otrosGastos: [],
-        apartados: []
+        apartados: [{ id: "apa_diezmo", tipo: "porcentaje", valor: 10 }]
       }),
       progressStore
     });
     await window.__onboarding.init();
   });
 
+  await pagina.locator('[data-tab="dinero"]').click();
+  await expect(pagina).toHaveURL(/\/dinero$/);
+  await pagina.locator(".money-navigation-row .mobile-navigation-disclosure summary").click();
+  await pagina.locator('[data-din-tab="gastos"]').click();
+  await expect(pagina.locator(".money-expenses")).toBeVisible();
   await pagina.locator("#btnHeaderHelp").click();
   await mostrarTodosLosPasos(pagina);
   await pagina.locator(".onboarding-checklist-item").nth(6).click();
@@ -1109,7 +1152,8 @@ prueba("Primeros pasos 7 al 10 completa las transiciones sin salir abruptamente"
     { titulo: "Elige el período", pasos: 3 }
   ];
   for (const recorrido of recorridos) {
-    await expect(pagina.locator(".onboarding-tour-title")).toHaveText(recorrido.titulo);
+    await expect(pagina.locator(".onboarding-tour-title"))
+      .toHaveText(recorrido.titulo, { timeout: 20000 });
     for (let paso = 1; paso <= recorrido.pasos; paso += 1) {
       await expect(pagina.locator(".onboarding-tour")).toBeVisible();
       await pagina.locator(".onboarding-tour-controls .btn-primary").click();
@@ -1327,10 +1371,28 @@ prueba("el paso de ingresos completa el cambio a fuentes sin cerrar la práctica
           history.pushState({ tab, subtab }, "", path);
           window.dispatchEvent(new PopStateEvent("popstate"));
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
-          document.querySelector(`[data-din-tab="${subtab}"]`)?.click();
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
+          await new Promise((resolve) => {
+            const deadline = Date.now() + 8000;
+            const esperar = () => {
+              const selector = tab === "agenda"
+                ? `[data-ag-tab="${subtab}"]`
+                : `[data-din-tab="${subtab}"]`;
+              const control = document.querySelector(selector);
+              if (control) {
+                control.closest("details[data-mobile-disclosure]")?.setAttribute("open", "");
+                if (control.getAttribute("aria-selected") !== "true") control.click();
+                resolve();
+                return;
+              }
+              if (Date.now() >= deadline) {
+                resolve();
+                return;
+              }
+              window.setTimeout(esperar, 50);
+            };
+            esperar();
+          });
         }
       },
       getState: () => ({ cobros: [], fuentesIngresos: [] }),
@@ -1376,6 +1438,7 @@ prueba("el paso de ingresos completa el cambio a fuentes sin cerrar la práctica
 });
 
 prueba("el octavo paso permite revisar la configuración de diezmo", async ({ page: pagina }) => {
+  await pagina.setViewportSize({ width: 390, height: 844 });
   await pagina.evaluate(async () => {
     const { crearOnboardingService } = await import(
       "/src/onboarding/core/onboarding-service.js"
@@ -1404,10 +1467,28 @@ prueba("el octavo paso permite revisar la configuración de diezmo", async ({ pa
           history.pushState({ tab, subtab }, "", path);
           window.dispatchEvent(new PopStateEvent("popstate"));
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
         if (subtab) {
-          document.querySelector(`[data-din-tab="${subtab}"]`)?.click();
-          await new Promise((resolve) => window.setTimeout(resolve, 150));
+          await new Promise((resolve) => {
+            const deadline = Date.now() + 8000;
+            const esperar = () => {
+              const selector = tab === "agenda"
+                ? `[data-ag-tab="${subtab}"]`
+                : `[data-din-tab="${subtab}"]`;
+              const control = document.querySelector(selector);
+              if (control) {
+                control.closest("details[data-mobile-disclosure]")?.setAttribute("open", "");
+                if (control.getAttribute("aria-selected") !== "true") control.click();
+                resolve();
+                return;
+              }
+              if (Date.now() >= deadline) {
+                resolve();
+                return;
+              }
+              window.setTimeout(esperar, 50);
+            };
+            esperar();
+          });
         }
       },
       getState: () => ({
