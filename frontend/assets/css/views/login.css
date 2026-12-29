@@ -1,3 +1,38 @@
+.auth-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 14px;
+  background: #eef5f0;
+  color: #183a34;
+  font-size: 14px;
+}
+
+.auth-loading-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #08776c;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 850;
+  box-shadow: 0 10px 24px rgba(8, 119, 108, 0.22);
+  animation: auth-loading-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes auth-loading-pulse {
+  50% {
+    transform: scale(0.94);
+    opacity: 0.72;
+  }
+}
+
 .login-page {
   position: relative;
   display: grid;
