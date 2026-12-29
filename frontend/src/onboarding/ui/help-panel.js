@@ -94,23 +94,34 @@ export function crearHelpPanel({
     (!guide.route || guide.route === context.route) &&
     (!guide.subtab || guide.subtab === context.subtab)
   ).slice(0, 3);
+  const relevantTours = obtenerTours(role)
+    .filter((tour) => {
+      if (tour.route !== context.route) return false;
+      if (!context.subtab) return true;
+      return tour.steps.some((step) => step.subtab === context.subtab);
+    })
+    .slice(0, 3);
   const contextualSection = crearElemento("section", "onboarding-help-section onboarding-contextual-help");
-  const contextualTitle = crearElemento("h3", "", "Ayuda para esta pantalla");
+  const contextualTitle = crearElemento("h3", "", "Ayuda según lo que estás viendo");
   const contextualSubtitle = crearElemento(
     "p",
     "onboarding-contextual-current",
-    context.modalTitle
-      ? `${contextTitle} · ${context.modalTitle}`
-      : contextTitle
+    `Estás en: ${context.modalTitle ? `${contextTitle} · ${context.modalTitle}` : contextTitle}`
   );
   contextualSection.append(contextualTitle, contextualSubtitle);
   if (context.modalTitle) {
     contextualSection.append(crearElemento(
       "p",
       "onboarding-contextual-tip",
-      "Hay un formulario abierto. Puedes consultar esta ayuda sin cerrar el formulario ni perder los datos escritos."
+      "Hay un formulario abierto. Puedes consultar esta ayuda sin cerrar el formulario, ejecutar acciones ni perder los datos escritos."
     ));
   }
+  const contextualTipsTitle = crearElemento(
+    "strong",
+    "onboarding-contextual-tip-title",
+    contextualGuides.length ? "Lo que puedes revisar aquí" : "Qué puedes hacer aquí"
+  );
+  contextualSection.append(contextualTipsTitle);
   contextualGuides.forEach((guide) => {
     const tip = crearElemento("article", "onboarding-contextual-tip");
     tip.append(
@@ -125,6 +136,20 @@ export function crearHelpPanel({
       "onboarding-contextual-tip",
       "Usa las guías paso a paso para explorar esta sección sin modificar tus datos."
     ));
+  }
+  if (relevantTours.length) {
+    const tourActions = crearElemento("div", "onboarding-contextual-tour-actions");
+    relevantTours.forEach((tour) => {
+      const button = crearElemento("button", "btn-sm btn-soft");
+      button.type = "button";
+      button.textContent = tour.title;
+      button.addEventListener("click", () => onRestartTour?.(tour.id));
+      tourActions.append(button);
+    });
+    contextualSection.append(
+      crearElemento("strong", "onboarding-contextual-tip-title", "Recorridos para esta pantalla"),
+      tourActions
+    );
   }
   const viewSelector = crearElemento("div", "onboarding-help-tabs");
   viewSelector.setAttribute("role", "group");

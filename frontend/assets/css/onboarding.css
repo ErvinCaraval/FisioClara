@@ -348,6 +348,12 @@
   line-height: 1.45;
 }
 
+.onboarding-contextual-tip-title {
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
 .onboarding-contextual-tip strong {
   color: var(--text-main);
   font-size: 13px;
@@ -355,6 +361,20 @@
 
 .onboarding-contextual-tip p {
   margin: 0;
+}
+
+.onboarding-contextual-tour-actions {
+  display: grid;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.onboarding-contextual-tour-actions .btn-sm {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
 }
 
 .onboarding-help-tabs {
