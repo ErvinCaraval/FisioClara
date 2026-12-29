@@ -1,0 +1,43 @@
+name: Deploy Render development database migration
+
+on:
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: development-vercel
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_POSTGRES_ID: dpg-dcm2ufmc6qcc73cmise0-a
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Render CLI
+        run: curl -fsSL https://raw.githubusercontent.com/render-oss/cli/refs/heads/main/bin/install.sh | sh
+
+      - name: Check Render credentials
+        run: |
+          test -n "$RENDER_API_KEY" || {
+            echo "::error::Set RENDER_API_KEY in the development-vercel GitHub environment."
+            exit 1
+          }
+
+      - name: Apply Super Admin database migration
+        run: |
+          migration="$(cat database/migrations/20270118_add_super_admin_role.sql)"
+          "$HOME/.local/bin/render" psql "$RENDER_POSTGRES_ID" \
+            --command "$migration" \
+            --output text
+
+      - name: Verify Super Admin database schema
+        run: |
+          "$HOME/.local/bin/render" psql "$RENDER_POSTGRES_ID" \
+            --command "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='usuarios_rol_check' AND conrelid='usuarios'::regclass;" \
+            --output text
