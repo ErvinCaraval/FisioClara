@@ -562,6 +562,15 @@ test("admin users endpoints enforce the administrator role and CSRF before chang
   assert.equal(promoted.statusCode, 200);
   assert.deepEqual(JSON.parse(promoted.body).user, { id: 8, role: "admin", status: "activo" });
   assert.deepEqual(cambiosRol, [[8, "admin", 7]]);
+
+  const superPromoted = await invoke({
+    method: "PATCH",
+    path: "/api/admin/users/8/role",
+    body: JSON.stringify({ role: "super_admin" }),
+    session: { userId: 7, role: "super_admin" }
+  });
+  assert.equal(superPromoted.statusCode, 200);
+  assert.deepEqual(cambiosRol.at(-1), [8, "super_admin", 7]);
 });
 
 test("admin financial history reads only movement data from the selected tenant", async () => {

@@ -597,7 +597,7 @@ CREATE TABLE onboarding_progress (
     revision integer DEFAULT 1 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT onboarding_progress_revision_check CHECK ((revision > 0)),
-    CONSTRAINT onboarding_progress_role_check CHECK ((role = ANY (ARRAY['usuario'::text, 'admin'::text])))
+    CONSTRAINT onboarding_progress_role_check CHECK ((role = ANY (ARRAY['usuario'::text, 'admin'::text, 'super_admin'::text])))
 );
 
 
@@ -840,7 +840,7 @@ CREATE TABLE usuarios (
     CONSTRAINT usuarios_correo_google_check CHECK ((correo_google ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'::text)),
     CONSTRAINT usuarios_estado_acceso_check CHECK ((estado_acceso = ANY (ARRAY['pendiente'::text, 'activo'::text, 'bloqueado'::text]))),
     CONSTRAINT usuarios_nombre_check CHECK ((btrim(nombre) <> ''::text)),
-    CONSTRAINT usuarios_rol_check CHECK ((rol = ANY (ARRAY['admin'::text, 'usuario'::text])))
+    CONSTRAINT usuarios_rol_check CHECK ((rol = ANY (ARRAY['usuario'::text, 'admin'::text, 'super_admin'::text])))
 );
 
 
@@ -1948,7 +1948,8 @@ VALUES
   ('20270114_persist_period_customization_restore'),
   ('20270115_prevent_early_financial_period_closures'),
   ('20270116_preserve_appointments_with_closed_periods'),
-  ('20270117_google_calendar_integration')
+  ('20270117_google_calendar_integration'),
+  ('20270118_add_super_admin_role')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

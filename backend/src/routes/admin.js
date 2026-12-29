@@ -7,6 +7,10 @@ function crearErrorSolicitud(mensaje, statusCode = 400) {
   return error;
 }
 
+function esRolAdministrativo(role) {
+  return role === "admin" || role === "super_admin";
+}
+
 /**
  * Enruta y ejecuta las operaciones administrativas bajo `/api/admin/*`.
  * @param {{req: Object, res: Object, pathname: string, db: Object, configuracion: Object, sesion: Object|null}} contexto
@@ -20,7 +24,7 @@ export async function manejarAdminRutas({ req, res, pathname, db, configuracion,
     enviarJson(res, 401, { error: "Inicia sesión con una cuenta de administrador." });
     return true;
   }
-  if (sesion.role !== "admin") {
+  if (!esRolAdministrativo(sesion.role)) {
     enviarJson(res, 403, { error: "No tienes permisos para administrar usuarios." });
     return true;
   }
@@ -53,7 +57,7 @@ export async function manejarAdminRutas({ req, res, pathname, db, configuracion,
       typeof cuerpo !== "object" ||
       Array.isArray(cuerpo) ||
       Object.keys(cuerpo).length !== 1 ||
-      !["admin", "usuario"].includes(cuerpo.role)
+      !["admin", "super_admin", "usuario"].includes(cuerpo.role)
     ) {
       throw crearErrorSolicitud("El rol solicitado no es válido.");
     }

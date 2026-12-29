@@ -536,7 +536,7 @@ test("Google sign-ups remain pending until an administrator activates them, and 
 
     assert.deepEqual(
       { role: admin.role, status: admin.status },
-      { role: "admin", status: "activo" }
+      { role: "super_admin", status: "activo" }
     );
     assert.deepEqual(
       { role: pending.role, status: pending.status },
@@ -631,7 +631,7 @@ test("configured initial admin email activates only its account before any admin
 
     assert.deepEqual(
       { id: admin.id, role: admin.role, status: admin.status },
-      { id: pending.id, role: "admin", status: "activo" }
+      { id: pending.id, role: "super_admin", status: "activo" }
     );
     assert.equal(await database.validateInitialAdminSetupLink(setupLinkHash), false);
 

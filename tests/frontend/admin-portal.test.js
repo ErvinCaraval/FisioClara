@@ -15,7 +15,8 @@ test("admin access controls are visible and distinguish permission from suspensi
   const activeActions = etiquetasAccion("activo", false, 8, "usuario");
   const suspendedActions = etiquetasAccion("bloqueado", false, 8, "usuario");
   const ownActions = etiquetasAccion("activo", true, 7, "admin");
-  const administratorActions = etiquetasAccion("activo", false, 9, "admin");
+  const administratorActions = etiquetasAccion("activo", false, 9, "admin", "super_admin");
+  const regularAdministratorActions = etiquetasAccion("activo", false, 9, "admin", "admin");
 
   assert.match(pendingActions, /Permitir acceso/);
   assert.match(pendingActions, /Suspender/);
@@ -29,12 +30,31 @@ test("admin access controls are visible and distinguish permission from suspensi
   assert.doesNotMatch(ownActions, /data-admin-role/);
   assert.match(administratorActions, /Quitar administrador/);
   assert.doesNotMatch(administratorActions, /data-admin-delete/);
+  assert.doesNotMatch(regularAdministratorActions, /Quitar administrador/);
+});
+
+test("super admin actions distinguish super administrators and standard accounts", () => {
+  const superAdminActions = etiquetasAccion("activo", false, 12, "super_admin", "super_admin");
+  const standardActions = etiquetasAccion("activo", false, 13, "usuario", "super_admin");
+
+  assert.match(superAdminActions, /Quitar super administrador/);
+  assert.doesNotMatch(superAdminActions, /data-admin-delete/);
+  assert.match(standardActions, /Hacer super administrador/);
+  assert.match(standardActions, /data-admin-delete/);
 });
 
 test("admin destructive confirmations use the shared dialog system", () => {
   const source = readFileSync(new URL("../../frontend/src/admin.js", import.meta.url), "utf8");
   assert.match(source, /confirmarDialog/);
   assert.doesNotMatch(source, /window\.confirm/);
+});
+
+test("the authenticated user name remains visible on narrow screens", () => {
+  const css = readFileSync(new URL("../../frontend/assets/css/responsive.css", import.meta.url), "utf8");
+  const narrowRule = css.match(/@media \(max-width: 420px\)[\s\S]*?@media \(max-width: 359px\)/)?.[0] || "";
+
+  assert.match(narrowRule, /\.header-user-name\s*{[\s\S]*?grid-column:/);
+  assert.doesNotMatch(narrowRule, /\.header-user-name\s*{[\s\S]*?display:\s*none/);
 });
 
 test("admin user list escapes account data while rendering access actions", () => {

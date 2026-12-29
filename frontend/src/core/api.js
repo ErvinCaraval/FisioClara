@@ -325,7 +325,7 @@ export function actualizarEstadoUsuarioAdmin(userId, status) {
 /**
  * Cambia el rol administrativo o estándar de un usuario existente.
  * @param {number|string} userId Identificador del usuario.
- * @param {string} role Nuevo rol (`admin` o `usuario`).
+ * @param {string} role Nuevo rol (`usuario`, `admin` o `super_admin`).
  * @returns {Promise<object>} Usuario actualizado.
  */
 export function actualizarRolUsuarioAdmin(userId, role) {

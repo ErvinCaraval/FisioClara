@@ -150,7 +150,8 @@ VALUES
   ('20270114_persist_period_customization_restore'),
   ('20270115_prevent_early_financial_period_closures'),
   ('20270116_preserve_appointments_with_closed_periods'),
-  ('20270117_google_calendar_integration')
+  ('20270117_google_calendar_integration'),
+  ('20270118_add_super_admin_role')
 ON CONFLICT (version) DO NOTHING;
 
 INSERT INTO opciones_periodo (codigo, etiqueta, orden)

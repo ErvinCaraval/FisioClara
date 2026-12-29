@@ -656,7 +656,7 @@ export async function crearBaseDatos(baseDatosUrl, {
   }
 
   function verificarRolOnboarding(role) {
-    if (!["usuario", "admin"].includes(role)) {
+    if (!["usuario", "admin", "super_admin"].includes(role)) {
       throw new Error("El rol de onboarding no es válido.");
     }
   }
@@ -974,7 +974,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         ["fisioclara_admin_user_access"]
       );
       const admin = await cliente.query(
-        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        "SELECT 1 FROM usuarios WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' FOR UPDATE",
         [adminId]
       );
       if (!admin.rowCount) {
@@ -1213,7 +1213,7 @@ export async function crearBaseDatos(baseDatosUrl, {
       await cliente.query("BEGIN");
       await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_admin_setup"]);
       const administradorActivo = await cliente.query(
-        "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+        "SELECT 1 FROM usuarios WHERE rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' LIMIT 1"
       );
       if (administradorActivo.rowCount) {
         const error = new Error("Ya existe un administrador activo; no se necesita un enlace inicial.");
@@ -1323,14 +1323,14 @@ export async function crearBaseDatos(baseDatosUrl, {
         );
         if (!enlace.rowCount) throw errorEnlaceAdminInicial();
         const administradorActivo = await cliente.query(
-          "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+          "SELECT 1 FROM usuarios WHERE rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' LIMIT 1"
         );
         if (administradorActivo.rowCount) throw errorEnlaceAdminInicial();
         activarAdminInicial = true;
       } else if (correoAdminInicial && correo === correoAdminInicial) {
         await cliente.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["fisioclara_admin_setup"]);
         const administradorActivo = await cliente.query(
-          "SELECT 1 FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' LIMIT 1"
+          "SELECT 1 FROM usuarios WHERE rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' LIMIT 1"
         );
         activarAdminInicial = !administradorActivo.rowCount;
       }
@@ -1346,7 +1346,7 @@ export async function crearBaseDatos(baseDatosUrl, {
           `UPDATE usuarios
            SET correo_google = $2,
                nombre = $3,
-               rol = CASE WHEN $4 THEN 'admin' ELSE rol END,
+               rol = CASE WHEN $4 THEN 'super_admin' ELSE rol END,
                estado_acceso = CASE WHEN $4 THEN 'activo' ELSE estado_acceso END,
                actualizado_en = NOW()
            WHERE id = $1
@@ -1380,7 +1380,7 @@ export async function crearBaseDatos(baseDatosUrl, {
            SET google_sub = $2,
                correo_google = $3,
                nombre = $4,
-               rol = CASE WHEN $5 THEN 'admin' ELSE rol END,
+               rol = CASE WHEN $5 THEN 'super_admin' ELSE rol END,
                estado_acceso = CASE WHEN $5 THEN 'activo' ELSE estado_acceso END,
                actualizado_en = NOW()
            WHERE id = $1
@@ -1400,7 +1400,7 @@ export async function crearBaseDatos(baseDatosUrl, {
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, correo_google AS email, nombre AS name, google_sub AS "googleSub",
                    rol AS role, estado_acceso AS status`,
-        [correo, nombre, googleSub, activarAdminInicial ? "admin" : "usuario", activarAdminInicial ? "activo" : "pendiente"]
+        [correo, nombre, googleSub, activarAdminInicial ? "super_admin" : "usuario", activarAdminInicial ? "activo" : "pendiente"]
       );
       if (activarAdminInicial) {
         await finalizarConfiguracionAdminInicial(cliente, adminSetupTokenHash, usuario.rows[0].id);
@@ -1471,7 +1471,7 @@ export async function crearBaseDatos(baseDatosUrl, {
        SELECT $1, $2, $3
        WHERE EXISTS (
          SELECT 1 FROM usuarios
-         WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo'
+         WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo'
        )
        RETURNING id`,
       [adminId, userId, action]
@@ -1516,7 +1516,7 @@ export async function crearBaseDatos(baseDatosUrl, {
     }
 
     const actor = await grupoConexiones.query(
-      "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo'",
+      "SELECT id, rol AS role FROM usuarios WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo'",
       [actorId]
     );
     if (!actor.rowCount) {
@@ -1539,7 +1539,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         ["fisioclara_admin_user_access"]
       );
       const actorActual = await cliente.query(
-        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        "SELECT id, rol AS role FROM usuarios WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' FOR UPDATE",
         [actorId]
       );
       if (!actorActual.rowCount) {
@@ -1555,9 +1555,40 @@ export async function crearBaseDatos(baseDatosUrl, {
         await cliente.query("COMMIT");
         return null;
       }
+      if (
+        usuarioActual.rows[0].role === "super_admin" &&
+        (actor.rowCount ? actor.rows[0].role : "admin") !== "super_admin"
+      ) {
+        const error = new Error("Solo un super administrador puede suspender a otro super administrador.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (
+        usuarioActual.rows[0].role === "admin" &&
+        (actor.rowCount ? actor.rows[0].role : "admin") !== "super_admin"
+      ) {
+        const error = new Error("Solo un super administrador puede suspender a otro administrador.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (usuarioActual.rows[0].role === "super_admin" && status === "bloqueado") {
+        const superAdministradoresActivos = await cliente.query(
+          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'super_admin' AND estado_acceso = 'activo' AND id <> $1",
+          [userId]
+        );
+        if (superAdministradoresActivos.rows[0].cantidad < 1) {
+          const error = new Error("No se puede bloquear al último super administrador activo.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
       if (usuarioActual.rows[0].role === "admin" && status === "bloqueado") {
         const administradoresActivos = await cliente.query(
-          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' AND id <> $1",
+          `SELECT COUNT(*)::INTEGER AS cantidad
+           FROM usuarios
+           WHERE rol IN ('admin', 'super_admin')
+             AND estado_acceso = 'activo'
+             AND id <> $1`,
           [userId]
         );
         if (administradoresActivos.rows[0].cantidad < 1) {
@@ -1605,7 +1636,7 @@ export async function crearBaseDatos(baseDatosUrl, {
       error.statusCode = 400;
       throw error;
     }
-    if (!["admin", "usuario"].includes(role)) {
+    if (!["admin", "super_admin", "usuario"].includes(role)) {
       const error = new Error("El rol solicitado no es válido.");
       error.statusCode = 400;
       throw error;
@@ -1624,7 +1655,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         ["fisioclara_admin_user_access"]
       );
       const actor = await cliente.query(
-        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        "SELECT id, rol AS role FROM usuarios WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' FOR UPDATE",
         [actorId]
       );
       if (!actor.rowCount) {
@@ -1644,6 +1675,21 @@ export async function crearBaseDatos(baseDatosUrl, {
         return null;
       }
       const actual = usuario.rows[0];
+      if (actual.role === "super_admin" && actor.rows[0].role !== "super_admin") {
+        const error = new Error("Solo un super administrador puede modificar otro super administrador.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (actual.role === "admin" && actor.rows[0].role !== "super_admin") {
+        const error = new Error("Solo un super administrador puede modificar el rol de otro administrador.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (role === "super_admin" && actor.rows[0].role !== "super_admin") {
+        const error = new Error("Solo un super administrador puede otorgar el rol de super administrador.");
+        error.statusCode = 403;
+        throw error;
+      }
       if (actual.role === role) {
         await cliente.query("COMMIT");
         return actual;
@@ -1653,9 +1699,24 @@ export async function crearBaseDatos(baseDatosUrl, {
         error.statusCode = 409;
         throw error;
       }
+      if (actual.role === "super_admin" && role !== "super_admin" && actual.status === "activo") {
+        const superAdministradoresActivos = await cliente.query(
+          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'super_admin' AND estado_acceso = 'activo' AND id <> $1",
+          [userId]
+        );
+        if (superAdministradoresActivos.rows[0].cantidad < 1) {
+          const error = new Error("No se puede quitar el rol al último super administrador activo.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
       if (actual.role === "admin" && role === "usuario" && actual.status === "activo") {
         const administradoresActivos = await cliente.query(
-          "SELECT COUNT(*)::INTEGER AS cantidad FROM usuarios WHERE rol = 'admin' AND estado_acceso = 'activo' AND id <> $1",
+          `SELECT COUNT(*)::INTEGER AS cantidad
+           FROM usuarios
+           WHERE rol IN ('admin', 'super_admin')
+             AND estado_acceso = 'activo'
+             AND id <> $1`,
           [userId]
         );
         if (administradoresActivos.rows[0].cantidad < 1) {
@@ -1707,7 +1768,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         ["fisioclara_admin_user_access"]
       );
       const actorActual = await cliente.query(
-        "SELECT 1 FROM usuarios WHERE id = $1 AND rol = 'admin' AND estado_acceso = 'activo' FOR UPDATE",
+        "SELECT id, rol AS role FROM usuarios WHERE id = $1 AND rol IN ('admin', 'super_admin') AND estado_acceso = 'activo' FOR UPDATE",
         [actorId]
       );
       if (!actorActual.rowCount) {
@@ -1724,7 +1785,7 @@ export async function crearBaseDatos(baseDatosUrl, {
         await cliente.query("COMMIT");
         return null;
       }
-      if (usuarioActual.rows[0].rol === "admin") {
+      if (["admin", "super_admin"].includes(usuarioActual.rows[0].rol)) {
         const error = new Error("Las cuentas administradoras no se pueden eliminar desde este panel.");
         error.statusCode = 409;
         throw error;

@@ -15,7 +15,7 @@ export function crearWelcomeDialog({
   onSnooze,
   onDismiss
 }) {
-  const esAdmin = role === "admin";
+  const esAdmin = ["admin", "super_admin"].includes(role);
   const backdrop = document.createElement("div");
   backdrop.className = "onboarding-welcome-backdrop";
 

@@ -386,9 +386,13 @@
 
   .admin-header {
     align-items: flex-start;
+    flex-wrap: wrap;
   }
 
   .admin-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
     gap: 5px;
   }
 
@@ -402,5 +406,36 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .admin-dashboard-grid {
+    gap: 14px;
+  }
+
+  .admin-panel-heading {
+    align-items: flex-start;
+  }
+
+  .admin-user-card-footer,
+  .admin-user-actions {
+    align-items: stretch;
+  }
+
+  .admin-user-actions .btn-sm {
+    flex-basis: calc(50% - 6px);
+  }
+
+  .admin-detail-panel {
+    min-height: 340px;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-header-actions .btn-sm {
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .admin-user-actions .btn-sm {
+    flex-basis: 100%;
   }
 }

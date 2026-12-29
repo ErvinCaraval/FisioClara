@@ -17,7 +17,7 @@ import { confirmarDialog } from "./ui/modal.js";
 const ID_PESTANA_CLAVE = "fisioclara-tab-id";
 const ID_PESTANA_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 const ETIQUETAS_ESTADO = { pendiente: "Pendiente", activo: "Activo", bloqueado: "Suspendido" };
-const ETIQUETAS_ROL = { admin: "Administrador", usuario: "Usuario" };
+const ETIQUETAS_ROL = { super_admin: "Super administrador", admin: "Administrador", usuario: "Usuario" };
 
 let usuarios = [];
 let userIdSeleccionado = null;
@@ -62,10 +62,12 @@ function mostrarToast(mensaje) {
  * @param {string} status Estado actual del usuario (`pendiente`, `activo`, `bloqueado`).
  * @param {boolean} isSelf Indica si la fila corresponde al administrador autenticado.
  * @param {number|string} userId Identificador del usuario.
- * @param {string} role Rol actual del usuario (`admin` o `usuario`).
+ * @param {string} role Rol actual del usuario (`usuario`, `admin` o `super_admin`).
+ * @param {string} actorRole Rol del administrador autenticado.
  * @returns {string} HTML de acciones renderizadas.
  */
-export function etiquetasAccion(status, isSelf, userId, role) {
+export function etiquetasAccion(status, isSelf, userId, role, actorRole = "admin") {
+  const puedeGestionarAdministradores = actorRole === "super_admin";
   return representarPlantilla("adminUserActions", {
     userId,
     isSelf,
@@ -73,12 +75,14 @@ export function etiquetasAccion(status, isSelf, userId, role) {
     isActive: status === "activo",
     isBlocked: status === "bloqueado",
     canPromoteAdmin: !isSelf && status === "activo" && role === "usuario",
-    canRemoveAdmin: !isSelf && role === "admin",
+    canPromoteSuperAdmin: puedeGestionarAdministradores && !isSelf && status === "activo" && role === "usuario",
+    canRemoveAdmin: puedeGestionarAdministradores && !isSelf && role === "admin",
+    canRemoveSuperAdmin: puedeGestionarAdministradores && !isSelf && role === "super_admin",
     canDelete: !isSelf && role === "usuario"
   });
 }
 
-function representarListaUsuarios(lista, usuarioActualId) {
+function representarListaUsuarios(lista, usuarioActualId, usuarioActualRol) {
   const filtro = document.getElementById("adminUserSearch")?.value.trim().toLocaleLowerCase("es-CO") || "";
   const filtrados = lista.filter((usuario) =>
     `${usuario.name} ${usuario.email}`.toLocaleLowerCase("es-CO").includes(filtro)
@@ -102,7 +106,7 @@ function representarListaUsuarios(lista, usuarioActualId) {
       statusClass: `admin-status-${usuario.status}`,
       statusLabel: ETIQUETAS_ESTADO[usuario.status] || "Desconocido",
       roleLabel: ETIQUETAS_ROL[usuario.role] || "Usuario",
-      actions: etiquetasAccion(usuario.status, isSelf, usuario.id, usuario.role)
+      actions: etiquetasAccion(usuario.status, isSelf, usuario.id, usuario.role, usuarioActualRol)
     };
   });
   contenedor.innerHTML = representarPlantilla("adminUserList", {
@@ -112,10 +116,10 @@ function representarListaUsuarios(lista, usuarioActualId) {
   });
 }
 
-async function seleccionarUsuario(userId, usuarioActualId) {
+async function seleccionarUsuario(userId, usuarioActualId, usuarioActualRol) {
   userIdSeleccionado = userId;
   const solicitudActual = ++solicitudSeleccion;
-  representarListaUsuarios(usuarios, usuarioActualId);
+  representarListaUsuarios(usuarios, usuarioActualId, usuarioActualRol);
   const detalle = document.getElementById("adminUserDetail");
   if (!detalle) return;
   detalle.innerHTML = representarPlantilla("adminUserDetail", { isLoading: true });
@@ -139,7 +143,7 @@ async function seleccionarUsuario(userId, usuarioActualId) {
   }
 }
 
-async function cargarUsuarios(usuarioActualId) {
+async function cargarUsuarios(usuarioActualId, usuarioActualRol) {
   const contenedor = document.getElementById("adminUserList");
   if (contenedor) {
     contenedor.innerHTML = representarPlantilla("adminUserList", { isLoading: true });
@@ -147,7 +151,7 @@ async function cargarUsuarios(usuarioActualId) {
   try {
     const respuesta = await obtenerUsuariosAdmin();
     usuarios = respuesta.users || [];
-    representarListaUsuarios(usuarios, usuarioActualId);
+    representarListaUsuarios(usuarios, usuarioActualId, usuarioActualRol);
   } catch (error) {
     if (contenedor) {
       contenedor.innerHTML = representarPlantilla("adminUserList", {
@@ -158,12 +162,12 @@ async function cargarUsuarios(usuarioActualId) {
   }
 }
 
-function enlazarPanel(usuarioActualId) {
+function enlazarPanel(usuarioActualId, usuarioActualRol) {
   const userList = document.getElementById("adminUserList");
   userList?.addEventListener("click", async (evento) => {
     const seleccionar = evento.target.closest("[data-admin-select]");
     if (seleccionar) {
-      await seleccionarUsuario(Number(seleccionar.dataset.adminSelect), usuarioActualId);
+      await seleccionarUsuario(Number(seleccionar.dataset.adminSelect), usuarioActualId, usuarioActualRol);
       return;
     }
     const eliminar = evento.target.closest("[data-admin-delete]");
@@ -189,7 +193,7 @@ function enlazarPanel(usuarioActualId) {
             detalle.innerHTML = representarPlantilla("adminUserDetail", { isEmpty: true });
           }
         }
-        await cargarUsuarios(usuarioActualId);
+        await cargarUsuarios(usuarioActualId, usuarioActualRol);
         mostrarToast("La cuenta y todos sus datos fueron eliminados.");
       } catch (error) {
         eliminar.disabled = false;
@@ -202,23 +206,31 @@ function enlazarPanel(usuarioActualId) {
       const userId = Number(roleAction.dataset.adminUserId);
       const user = usuarios.find((elemento) => elemento.id === userId);
       const role = roleAction.dataset.adminRole;
-      if (!Number.isSafeInteger(userId) || !user || !["admin", "usuario"].includes(role)) return;
-      const mensaje = role === "admin"
-        ? `Dar permisos de administrador a ${user.name}? Podrá gestionar todas las cuentas de la clínica y consultar sus historiales financieros.`
-        : `Quitar permisos de administrador a ${user.name}? Su cuenta seguirá activa como usuario.`;
+      if (!Number.isSafeInteger(userId) || !user || !["admin", "super_admin", "usuario"].includes(role)) return;
+      const mensaje = role === "super_admin"
+        ? `Dar permisos de super administrador a ${user.name}? Podrá gestionar administradores y todas las cuentas de la clínica.`
+        : role === "admin"
+          ? `Dar permisos de administrador a ${user.name}? Podrá gestionar cuentas estándar y consultar sus historiales financieros.`
+          : `Quitar permisos administrativos a ${user.name}? Su cuenta seguirá activa como usuario.`;
       const confirmar = await confirmarDialog({
-        title: role === "admin" ? "Otorgar administración" : "Quitar administración",
+        title: role === "usuario" ? "Quitar administración" : "Otorgar administración",
         message: mensaje,
-        confirmLabel: role === "admin" ? "Otorgar permisos" : "Quitar permisos",
+        confirmLabel: role === "usuario" ? "Quitar permisos" : "Otorgar permisos",
         cancelLabel: "Cancelar",
-        danger: role !== "admin"
+        danger: role === "usuario"
       });
       if (!confirmar) return;
       roleAction.disabled = true;
       try {
         await actualizarRolUsuarioAdmin(userId, role);
-        await cargarUsuarios(usuarioActualId);
-        mostrarToast(role === "admin" ? "La cuenta ahora es administradora." : "Se quitaron los permisos de administrador.");
+        await cargarUsuarios(usuarioActualId, usuarioActualRol);
+        mostrarToast(
+          role === "super_admin"
+            ? "La cuenta ahora es super administradora."
+            : role === "admin"
+              ? "La cuenta ahora es administradora."
+              : "Se quitaron los permisos administrativos."
+        );
       } catch (error) {
         roleAction.disabled = false;
         mostrarToast(error.message || "No se pudo actualizar el rol.");
@@ -243,17 +255,19 @@ function enlazarPanel(usuarioActualId) {
     action.disabled = true;
     try {
       await actualizarEstadoUsuarioAdmin(userId, status);
-      await cargarUsuarios(usuarioActualId);
-      if (userIdSeleccionado === userId) await seleccionarUsuario(userId, usuarioActualId);
+      await cargarUsuarios(usuarioActualId, usuarioActualRol);
+      if (userIdSeleccionado === userId) await seleccionarUsuario(userId, usuarioActualId, usuarioActualRol);
       mostrarToast(status === "activo" ? "Acceso permitido." : "Acceso suspendido y sesiones revocadas.");
     } catch (error) {
       action.disabled = false;
       mostrarToast(error.message || "No se pudo actualizar el acceso.");
     }
   });
-  document.getElementById("adminRefreshUsers")?.addEventListener("click", () => void cargarUsuarios(usuarioActualId));
+  document.getElementById("adminRefreshUsers")?.addEventListener("click", () =>
+    void cargarUsuarios(usuarioActualId, usuarioActualRol)
+  );
   document.getElementById("adminUserSearch")?.addEventListener("input", () =>
-    representarListaUsuarios(usuarios, usuarioActualId)
+    representarListaUsuarios(usuarios, usuarioActualId, usuarioActualRol)
   );
   document.getElementById("adminLogout")?.addEventListener("click", async (evento) => {
     const button = evento.currentTarget;
@@ -266,7 +280,7 @@ function enlazarPanel(usuarioActualId) {
       mostrarToast(error.message || "No se pudo cerrar la sesión.");
     }
   });
-  void cargarUsuarios(usuarioActualId);
+  void cargarUsuarios(usuarioActualId, usuarioActualRol);
 }
 
 async function iniciarPortalAdmin() {
@@ -376,14 +390,14 @@ async function iniciarPortalAdmin() {
         }
       }
     });
-    if (session.role !== "admin") {
+    if (!["admin", "super_admin"].includes(session.role)) {
       denied?.classList.remove("hidden");
       return;
     }
     await cargarTemplates();
     dashboard?.classList.remove("hidden");
-    enlazarPanel(session.userId);
-    if (session.role === "admin") {
+    enlazarPanel(session.userId, session.role);
+    if (["admin", "super_admin"].includes(session.role)) {
       void import("./onboarding/index.js")
         .then(({ iniciarOnboarding }) =>
           iniciarOnboarding({

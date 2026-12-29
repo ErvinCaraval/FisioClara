@@ -36,7 +36,7 @@ function crearGrupoFaq(titulo, preguntas, abierto = false) {
 export function crearHelpPanel({
   root,
   role,
-  checklistEnabled = role !== "admin",
+  checklistEnabled = !["admin", "super_admin"].includes(role),
   getState,
   getContext,
   progressStore,
