@@ -16,9 +16,15 @@
 {{#canPromoteAdmin}}
 <button type="button" class="btn-sm btn-primary btn-compact" data-admin-role="admin" data-admin-user-id="{{userId}}">Hacer administrador</button>
 {{/canPromoteAdmin}}
+{{#canPromoteSuperAdmin}}
+<button type="button" class="btn-sm btn-primary btn-compact" data-admin-role="super_admin" data-admin-user-id="{{userId}}">Hacer super administrador</button>
+{{/canPromoteSuperAdmin}}
 {{#canRemoveAdmin}}
 <button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-role="usuario" data-admin-user-id="{{userId}}">Quitar administrador</button>
 {{/canRemoveAdmin}}
+{{#canRemoveSuperAdmin}}
+<button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-role="usuario" data-admin-user-id="{{userId}}">Quitar super administrador</button>
+{{/canRemoveSuperAdmin}}
 {{#canDelete}}
 <button type="button" class="btn-sm btn-danger-soft btn-compact" data-admin-delete data-admin-user-id="{{userId}}">Eliminar cuenta</button>
 {{/canDelete}}

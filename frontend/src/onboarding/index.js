@@ -10,7 +10,7 @@ export async function iniciarOnboarding({
   role,
   welcomeEnabled = true,
   remoteSyncEnabled = true,
-  checklistEnabled = role !== "admin",
+  checklistEnabled = !["admin", "super_admin"].includes(role),
   navigate,
   getState,
   getContext

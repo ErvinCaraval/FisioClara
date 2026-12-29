@@ -10,7 +10,7 @@ export function crearOnboardingService({
   helpButton: helpButtonProp,
   role,
   welcomeEnabled = true,
-  checklistEnabled = role !== "admin",
+  checklistEnabled = !["admin", "super_admin"].includes(role),
   navigate,
   getState,
   getContext,
@@ -57,7 +57,7 @@ export function crearOnboardingService({
   }
 
   function obtenerTourInicial() {
-    return role === "admin" && !checklistEnabled
+    return ["admin", "super_admin"].includes(role) && !checklistEnabled
       ? "administracion"
       : "periodo-personalizado";
   }
@@ -343,7 +343,7 @@ export function crearOnboardingService({
 
   async function init() {
     if (destroyed || !root) return;
-    const helpButtonId = role === "admin" ? "adminHelpButton" : "btnHeaderHelp";
+    const helpButtonId = ["admin", "super_admin"].includes(role) ? "adminHelpButton" : "btnHeaderHelp";
     if (!helpButton?.isConnected) {
       helpButton = document.getElementById(helpButtonId);
       if (!helpButton) {

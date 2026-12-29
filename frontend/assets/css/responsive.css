@@ -1522,7 +1522,19 @@
   }
 
   .header-user-name {
-    display: none;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: min(220px, calc(100vw - 28px));
+    justify-self: start;
+  }
+
+  .header-badges .sync-pill {
+    grid-column: 1;
+  }
+
+  .header-badges .theme-toggle-btn,
+  .header-badges .logout-button {
+    grid-row: 1;
   }
 }
 
