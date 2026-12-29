@@ -1291,6 +1291,16 @@ test("summary view escapes dynamic labels and renders period navigation", () => 
   assert.doesNotMatch(html, /<script>periodo<\/script>/);
 });
 
+test("unavailable period metrics use a compact status note in summary and money views", () => {
+  for (const templateName of ["summary", "money"]) {
+    const html = representarPlantilla(templateName, { metricsUnavailable: true });
+
+    assert.match(html, /class="metrics-unavailable-note" role="status"/);
+    assert.match(html, /Resumen temporal: algunas cifras no están disponibles/);
+    assert.doesNotMatch(html, /No se pudieron cargar las cifras del período/);
+  }
+});
+
 test("summary view subtracts provisional tithe from the estimated net balance", () => {
   const html = representarResumenVista({
     periodOptions: [{ id: "1m", label: "Mensual" }],

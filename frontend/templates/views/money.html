@@ -10,7 +10,10 @@
     </details>
   </div>
   {{#metricsUnavailable}}
-  <div class="callout callout-warn" role="status">No se pudieron cargar las cifras del período. Los valores que aparecen como $0 son temporales y no representan resultados reales.</div>
+  <div class="metrics-unavailable-note" role="status">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    <span>Resumen temporal: algunas cifras no están disponibles; los $0 mostrados no son resultados reales.</span>
+  </div>
   {{/metricsUnavailable}}
 
   {{#showIncome}}
