@@ -141,7 +141,7 @@ Para habilitar la conexión por usuario, activa Google Calendar API en el proyec
 - `https://<dominio>/api/auth/google/callback` para iniciar sesión.
 - `https://<dominio>/api/calendar/google/callback` para Google Calendar.
 
-El despliegue de producción sincroniza `GOOGLE_CALENDAR_REDIRECT_URI` desde el secreto del entorno GitHub Actions `production-vercel` hacia el entorno Production de Vercel antes de compilar. Configúralo con el URI HTTPS de Calendar del dominio productivo. Configura también en Vercel:
+El despliegue de producción sincroniza `GOOGLE_CALENDAR_REDIRECT_URI` desde GitHub Actions hacia el entorno Production de Vercel antes de compilar. Si el secreto no está disponible para el workflow, deriva el URI desde el dominio estable del despliegue y emite una advertencia. Configura el secreto con el URI HTTPS de Calendar si necesitas sobrescribir ese valor. Configura también en Vercel:
 
 - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` del cliente OAuth web existente.
 - `GOOGLE_REDIRECT_URI` con el URI HTTPS de inicio de sesión.
