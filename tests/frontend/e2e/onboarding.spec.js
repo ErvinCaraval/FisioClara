@@ -151,6 +151,60 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
     .toHaveAttribute("aria-expanded", "false");
 });
 
+prueba("la ayuda contextual identifica la sección, pestaña y modal activos", async ({ page: pagina }) => {
+  await pagina.evaluate(async () => {
+    const { iniciarOnboarding } = await import("/src/onboarding/index.js");
+    await iniciarOnboarding({
+      root: document.getElementById("onboardingRoot"),
+      userId: 1,
+      role: "usuario",
+      welcomeEnabled: false,
+      remoteSyncEnabled: false,
+      navigate: () => {},
+      getState: () => ({})
+    });
+  });
+  await expect(pagina.locator("#btnHeaderHelp")).toBeVisible();
+  await pagina.locator('[data-tab="agenda"]').click();
+  await pagina.locator('[data-ag-tab="servicios"]').click();
+  await pagina.locator("#btnAddServicio").click();
+  await expect(pagina.locator("#modalBackdrop")).not.toHaveClass(/hidden/);
+  await pagina.locator("#btnHeaderHelp").click();
+  await expect(pagina.locator(".onboarding-contextual-current"))
+    .toContainText("Estás en: Agenda · Servicios");
+  await expect(pagina.locator(".onboarding-contextual-current"))
+    .toContainText("Nuevo servicio");
+  await expect(pagina.locator(".onboarding-contextual-help"))
+    .toContainText("Hay un formulario abierto");
+  await expect(pagina.locator(".onboarding-contextual-tour-actions"))
+    .toBeVisible();
+});
+
+prueba("la ayuda contextual identifica las pestañas de Dinero", async ({ page: pagina }) => {
+  await pagina.evaluate(async () => {
+    const { iniciarOnboarding } = await import("/src/onboarding/index.js");
+    await iniciarOnboarding({
+      root: document.getElementById("onboardingRoot"),
+      userId: 1,
+      role: "usuario",
+      welcomeEnabled: false,
+      remoteSyncEnabled: false,
+      navigate: () => {},
+      getState: () => ({})
+    });
+  });
+  await pagina.locator('[data-tab="dinero"]').click();
+  await pagina.locator('[data-din-tab="gastos"]').click();
+  await expect(pagina.locator('[data-din-tab="gastos"]'))
+    .toHaveAttribute("aria-selected", "true");
+  await expect(pagina.locator(".money-expenses")).toBeVisible();
+  await pagina.locator("#btnHeaderHelp").click();
+  await expect(pagina.locator(".onboarding-contextual-current"))
+    .toContainText("Estás en: Dinero · Gastos");
+  await expect(pagina.locator(".onboarding-contextual-tour-actions"))
+    .toBeVisible();
+});
+
 prueba("la guía de Google Calendar aparece tras la guía de citas y no ejecuta la conexión", async ({ page: pagina }) => {
   await pagina.evaluate(async () => {
     const { iniciarOnboarding } = await import("/src/onboarding/index.js");

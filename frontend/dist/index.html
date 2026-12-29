@@ -8,11 +8,15 @@
   <title>FisioClara · Gestión financiera y agenda</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/assets/app.c187193b68.css" />
+  <link rel="stylesheet" href="/assets/app.34d0099872.css" />
 </head>
 <body>
   <a class="skip-link" href="#loginTitle">Saltar al contenido principal</a>
-  <main id="authGate" class="login-page" aria-labelledby="loginTitle">
+  <div id="authLoading" class="auth-loading" role="status" aria-live="polite">
+    <span class="auth-loading-mark" aria-hidden="true">F</span>
+    <strong>Comprobando tu sesión...</strong>
+  </div>
+  <main id="authGate" class="login-page hidden" aria-labelledby="loginTitle">
     <header class="login-header">
       <a class="login-brand" href="/" aria-label="FisioClara, inicio">
         <span class="login-brand-mark" aria-hidden="true">
@@ -136,6 +140,6 @@
   </div>
   </div>
 
-  <script defer src="/assets/app.bf9af83c81.js"></script>
+  <script defer src="/assets/app.2c71fda7d4.js"></script>
 </body>
 </html>
