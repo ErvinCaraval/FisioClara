@@ -1,6 +1,7 @@
 import { crearFocusManager } from "../core/focus-manager.js";
 import { CHECKLIST } from "../config/checklist.js";
 import { obtenerTour, obtenerTours } from "../config/tours.js";
+import { CONTEXTUAL_GUIDES } from "../config/contextual-guides.js";
 
 function crearElemento(tag, clase, texto = "") {
   const elemento = document.createElement(tag);
@@ -37,6 +38,7 @@ export function crearHelpPanel({
   role,
   checklistEnabled = role !== "admin",
   getState,
+  getContext,
   progressStore,
   onRestartTour,
   onNavigate,
@@ -63,6 +65,67 @@ export function crearHelpPanel({
   header.append(headingWrap, close);
 
   const content = crearElemento("div", "onboarding-help-content");
+  const context = typeof getContext === "function"
+    ? getContext()
+    : {};
+  const routeLabels = {
+    hoy: "Resumen",
+    agenda: "Agenda",
+    dinero: "Dinero",
+    historial: "Historial",
+    admin: "Administración"
+  };
+  const subtabLabels = {
+    citas: "Citas",
+    personas: "Pacientes",
+    servicios: "Servicios",
+    ingresos: "Ingresos",
+    gastos: "Gastos",
+    apartados: "Apartados",
+    resumen: "Análisis",
+    proyecciones: "Proyecciones"
+  };
+  const contextTitle = [
+    routeLabels[context.route] || "Esta pantalla",
+    subtabLabels[context.subtab]
+  ].filter(Boolean).join(" · ");
+  const contextualGuides = CONTEXTUAL_GUIDES.filter((guide) =>
+    (!guide.roles || guide.roles.includes(role)) &&
+    (!guide.route || guide.route === context.route) &&
+    (!guide.subtab || guide.subtab === context.subtab)
+  ).slice(0, 3);
+  const contextualSection = crearElemento("section", "onboarding-help-section onboarding-contextual-help");
+  const contextualTitle = crearElemento("h3", "", "Ayuda para esta pantalla");
+  const contextualSubtitle = crearElemento(
+    "p",
+    "onboarding-contextual-current",
+    context.modalTitle
+      ? `${contextTitle} · ${context.modalTitle}`
+      : contextTitle
+  );
+  contextualSection.append(contextualTitle, contextualSubtitle);
+  if (context.modalTitle) {
+    contextualSection.append(crearElemento(
+      "p",
+      "onboarding-contextual-tip",
+      "Hay un formulario abierto. Puedes consultar esta ayuda sin cerrar el formulario ni perder los datos escritos."
+    ));
+  }
+  contextualGuides.forEach((guide) => {
+    const tip = crearElemento("article", "onboarding-contextual-tip");
+    tip.append(
+      crearElemento("strong", "", guide.title),
+      crearElemento("p", "", guide.description)
+    );
+    contextualSection.append(tip);
+  });
+  if (!contextualGuides.length) {
+    contextualSection.append(crearElemento(
+      "p",
+      "onboarding-contextual-tip",
+      "Usa las guías paso a paso para explorar esta sección sin modificar tus datos."
+    ));
+  }
   const viewSelector = crearElemento("div", "onboarding-help-tabs");
   viewSelector.setAttribute("role", "group");
   viewSelector.setAttribute("aria-label", "Contenido del centro de ayuda");
@@ -352,7 +415,7 @@ export function crearHelpPanel({
     toursSection.append(groupDetails);
   });
 
-  guidesView.append(checklistSection, toursSection);
+  guidesView.append(contextualSection, checklistSection, toursSection);
   faqView.append(faqSection);
   content.append(viewSelector, guidesView, faqView);
 

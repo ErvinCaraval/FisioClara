@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { CHECKLIST } from "../../frontend/src/onboarding/config/checklist.js";
 import { obtenerTours } from "../../frontend/src/onboarding/config/tours.js";
+import { CONTEXTUAL_GUIDES } from "../../frontend/src/onboarding/config/contextual-guides.js";
 
 const toursOriginales = [
   "configurar-diezmo",
@@ -131,4 +132,14 @@ test("los recorridos principales usan objetivos estables de encabezado y ayuda",
       ({ openSelector }) => openSelector === '[data-tour-target="backup"]'
     )
   );
+});
+
+test("las ayudas contextuales identifican la vista y sección real", () => {
+  assert.ok(CONTEXTUAL_GUIDES.some(
+    (guide) => guide.route === "dinero" && guide.subtab === "gastos"
+  ));
+  assert.ok(CONTEXTUAL_GUIDES.some(
+    (guide) => guide.route === "agenda" && guide.subtab === "citas"
+  ));
+  assert.ok(CONTEXTUAL_GUIDES.every((guide) => guide.selector));
 });

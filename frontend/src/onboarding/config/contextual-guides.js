@@ -1,6 +1,7 @@
 export const CONTEXTUAL_GUIDES = Object.freeze([
   {
     id: "periodo-global",
+    route: "hoy",
     selector: ".summary-toolbar",
     roles: ["usuario"],
     title: "Período global",
@@ -9,6 +10,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "crear-servicio",
+    route: "agenda",
+    subtab: "servicios",
     selector: "#btnAddServicio",
     roles: ["usuario"],
     title: "¿Qué es un servicio?",
@@ -17,6 +20,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "agregar-paciente",
+    route: "agenda",
+    subtab: "personas",
     selector: "#btnNewPersona",
     roles: ["usuario"],
     title: "¿Qué guardas aquí?",
@@ -25,6 +30,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "nueva-cita",
+    route: "agenda",
+    subtab: "citas",
     selector: "#btnNewCitaAgenda",
     roles: ["usuario"],
     title: "¿Cómo se agenda?",
@@ -33,6 +40,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "fuentes-ingreso",
+    route: "dinero",
+    subtab: "ingresos",
     selector: "#btnManageIncomeSources",
     roles: ["usuario"],
     title: "¿Qué son las fuentes?",
@@ -41,6 +50,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "categorias-gasto",
+    route: "dinero",
+    subtab: "gastos",
     selector: "#btnGestionarCategorias",
     roles: ["usuario"],
     title: "¿Por qué crear categorías?",
@@ -49,6 +60,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "gasto-pendiente",
+    route: "dinero",
+    subtab: "gastos",
     selector: ".expense-forecast-summary",
     roles: ["usuario"],
     title: "Gasto pendiente",
@@ -57,6 +70,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "reglas-apartados",
+    route: "dinero",
+    subtab: "apartados",
     selector: "#btnNewApartado",
     roles: ["usuario"],
     title: "¿Qué es una regla?",
@@ -65,6 +80,8 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "cerrar-periodo",
+    route: "dinero",
+    subtab: "resumen",
     selector: "[data-close-financial-period]",
     roles: ["usuario"],
     title: "Cerrar período",
@@ -73,6 +90,7 @@ export const CONTEXTUAL_GUIDES = Object.freeze([
   },
   {
     id: "sincronizacion",
+    route: "hoy",
     selector: "#btnHeaderSync",
     roles: ["usuario"],
     title: "Estado de sincronización",
