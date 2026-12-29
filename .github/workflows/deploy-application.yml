@@ -80,6 +80,35 @@ jobs:
         run: npm --prefix database run schema:check
       - name: Pull Vercel project settings
         run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Sync Google Calendar OAuth redirect URI to Vercel
+        if: inputs.environment_name == 'production-vercel'
+        env:
+          GOOGLE_CALENDAR_REDIRECT_URI: ${{ secrets.GOOGLE_CALENDAR_REDIRECT_URI }}
+          DEPLOYMENT_URL: ${{ inputs.deployment_url }}
+        run: |
+          test -n "$GOOGLE_CALENDAR_REDIRECT_URI" || {
+            echo "::error::Set GOOGLE_CALENDAR_REDIRECT_URI in the production-vercel GitHub environment."
+            exit 1
+          }
+          node --input-type=module -e '
+            const callback = new URL(process.env.GOOGLE_CALENDAR_REDIRECT_URI);
+            const deployment = new URL(process.env.DEPLOYMENT_URL);
+            if (
+              callback.protocol !== "https:" ||
+              callback.host !== deployment.host ||
+              callback.pathname !== "/api/calendar/google/callback" ||
+              callback.search ||
+              callback.hash
+            ) {
+              console.error("GOOGLE_CALENDAR_REDIRECT_URI must be the HTTPS Calendar callback for the production deployment URL.");
+              process.exit(1);
+            }
+          '
+          printf 'GOOGLE_CALENDAR_REDIRECT_URI=%s\n' "$GOOGLE_CALENDAR_REDIRECT_URI" |
+            npx --yes vercel@latest env set --file - --environment production --force --token="$VERCEL_TOKEN"
+      - name: Refresh Vercel production environment
+        if: inputs.environment_name == 'production-vercel'
+        run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build Vercel deployment
         run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
       - name: Apply pending database migrations
