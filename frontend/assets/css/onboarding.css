@@ -322,6 +322,41 @@
   padding: 18px 22px 28px;
 }
 
+.onboarding-contextual-help {
+  gap: 8px;
+  padding: 14px;
+  border-color: var(--primary-border);
+  background: var(--primary-tint);
+}
+
+.onboarding-contextual-help h3 {
+  color: var(--primary-dark);
+}
+
+.onboarding-contextual-current {
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.onboarding-contextual-tip {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.onboarding-contextual-tip strong {
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.onboarding-contextual-tip p {
+  margin: 0;
+}
+
 .onboarding-help-tabs {
   position: sticky;
   top: 88px;

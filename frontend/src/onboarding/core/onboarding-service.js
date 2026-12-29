@@ -13,6 +13,7 @@ export function crearOnboardingService({
   checklistEnabled = role !== "admin",
   navigate,
   getState,
+  getContext,
   progressStore
 }) {
   let helpButton = helpButtonProp;
@@ -31,6 +32,29 @@ export function crearOnboardingService({
   let activeStepModal = false;
   let completingTour = false;
   let destroyed = false;
+
+  function obtenerContextoActual() {
+    if (typeof getContext === "function") return getContext() || {};
+    const route = window.location.pathname.includes("/admin")
+      ? "admin"
+      : window.location.pathname.includes("/agenda")
+      ? "agenda"
+      : window.location.pathname.includes("/dinero")
+        ? "dinero"
+        : window.location.pathname.includes("/historial")
+          ? "historial"
+          : "hoy";
+    const subtab =
+      document.querySelector('[role="tab"][aria-selected="true"][data-ag-tab]')?.dataset.agTab ||
+      document.querySelector('[role="tab"][aria-selected="true"][data-din-tab]')?.dataset.dinTab ||
+      null;
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalOpen = modalBackdrop && !modalBackdrop.classList.contains("hidden");
+    const modalTitle = modalOpen
+      ? document.querySelector("#modalSheet h2, #modalSheet h3")?.textContent?.trim()
+      : "";
+    return { route, subtab, modalOpen: Boolean(modalOpen), modalTitle };
+  }
 
   function obtenerTourInicial() {
     return role === "admin" && !checklistEnabled
@@ -241,6 +265,7 @@ export function crearOnboardingService({
       role,
       checklistEnabled,
       getState,
+      getContext: obtenerContextoActual,
       progressStore,
       onRestartTour: (tourId) => {
         helpPanel?.close();
