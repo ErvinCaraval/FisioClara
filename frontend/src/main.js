@@ -125,6 +125,7 @@ export async function bootstrapAplicacion() {
   setupGlobalErrorLimite();
 
   const authGate = document.getElementById("authGate");
+  const authLoading = document.getElementById("authLoading");
   const loginMessage = document.getElementById("loginMessage");
   const loginSetupMessage = document.getElementById("loginSetupMessage");
   const googleLoginButton = document.getElementById("googleLoginButton");
@@ -134,6 +135,7 @@ export async function bootstrapAplicacion() {
     idPestana = obtenerIdPestana();
     establecerIdPestana(idPestana);
   } catch (error) {
+    authLoading?.classList.add("hidden");
     if (loginMessage) {
       loginMessage.textContent = error.message || "No se pudo identificar esta pestaña de forma segura.";
     }
@@ -173,6 +175,7 @@ export async function bootstrapAplicacion() {
     sesion = await respuesta.json();
     if (!respuesta.ok) throw new Error(sesion.error || "No se pudo verificar la sesión.");
     if (!sesion.authenticated) {
+      authLoading?.classList.add("hidden");
       authGate?.classList.remove("hidden");
       if (!sesion.configured) {
         googleLoginButton?.classList.add("hidden");
@@ -197,6 +200,7 @@ export async function bootstrapAplicacion() {
       headerUserName.classList.remove("hidden");
     }
     authGate?.classList.add("hidden");
+    authLoading?.classList.add("hidden");
     applicationRoot?.classList.remove("hidden");
     anunciarPestanaActiva(idPestana, sesion.userId, {
       authGate,
@@ -217,6 +221,7 @@ export async function bootstrapAplicacion() {
       }
     });
   } catch (error) {
+    authLoading?.classList.add("hidden");
     if (loginMessage) loginMessage.textContent = error.message || "No se pudo verificar tu sesión.";
     authGate?.classList.remove("hidden");
     return;

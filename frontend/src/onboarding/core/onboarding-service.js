@@ -315,7 +315,6 @@ export function crearOnboardingService({
         helpButtonHome = null;
         return;
       }
-      if (helpButton.classList.contains("onboarding-floating-help-button")) return;
       if (abierto && !helpButtonHome && helpButton.parentNode) {
         helpButtonHome = {
           parent: helpButton.parentNode,

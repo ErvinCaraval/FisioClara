@@ -9,6 +9,35 @@ import { agregarDiasISO, resolverPeriodoRango } from "../../../frontend/src/core
 
 const periods = ["1d", "7d", "15d", "1m", "3m", "6m", "1y"];
 
+pruebaSinBootstrap("does not flash the login page while the session is being verified", async ({ page }) => {
+  let resolverSesion;
+  const sesionPendiente = new Promise((resolve) => {
+    resolverSesion = resolve;
+  });
+  await page.route("**/api/auth/session", async (route) => {
+    await sesionPendiente;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        authenticated: true,
+        configured: true,
+        email: "usuario@example.com",
+        name: "Usuario",
+        userId: 1,
+        role: "usuario",
+        csrfToken: "csrf-test"
+      })
+    });
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#authLoading")).toBeVisible();
+  await expect(page.locator("#authGate")).toBeHidden();
+  resolverSesion();
+  await expect(page.locator("#authLoading")).toBeHidden();
+  await expect(page.locator("#applicationRoot")).toBeVisible();
+});
+
 async function asegurarDisclosureAbierto(pagina, disclosure, contenido) {
   const viewport = pagina.viewportSize();
   if (viewport && viewport.width <= 767) {
