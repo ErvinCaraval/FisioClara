@@ -1,7 +1,9 @@
 name: Deploy Render development database migration
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Deploy development"]
+    types: [completed]
     branches: [development]
 
 permissions:
@@ -9,6 +11,7 @@ permissions:
 
 jobs:
   migrate:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -18,6 +21,8 @@ jobs:
       RENDER_POSTGRES_ID: dpg-dcm2ufmc6qcc73cmise0-a
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Install Render CLI
         run: curl -fsSL https://raw.githubusercontent.com/render-oss/cli/refs/heads/main/bin/install.sh | sh
