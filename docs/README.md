@@ -136,10 +136,15 @@ Los documentos señalan como riesgos altos o medios una URL mal configurada, cre
 
 #### Sincronización opcional con Google Calendar
 
-Para habilitar la conexión por usuario, activa Google Calendar API en el proyecto de Google Cloud y configura OAuth con el URI exacto `https://<dominio>/api/calendar/google/callback` en **Authorized redirect URIs**. Configura en Vercel:
+Para habilitar la conexión por usuario, activa Google Calendar API en el proyecto de Google Cloud y agrega a **Authorized redirect URIs** ambos URI exactos del cliente OAuth web:
+
+- `https://<dominio>/api/auth/google/callback` para iniciar sesión.
+- `https://<dominio>/api/calendar/google/callback` para Google Calendar.
+
+El despliegue de producción sincroniza `GOOGLE_CALENDAR_REDIRECT_URI` desde el secreto del entorno GitHub Actions `production-vercel` hacia el entorno Production de Vercel antes de compilar. Configúralo con el URI HTTPS de Calendar del dominio productivo. Configura también en Vercel:
 
 - `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` del cliente OAuth web existente.
-- `GOOGLE_CALENDAR_REDIRECT_URI` con el URI HTTPS anterior. Si se omite, el backend lo deriva de `GOOGLE_REDIRECT_URI`.
+- `GOOGLE_REDIRECT_URI` con el URI HTTPS de inicio de sesión.
 - `FISIOCLARA_CALENDAR_TOKEN_KEY` como una clave aleatoria de 32 bytes en Base64, por ejemplo generada con `openssl rand -base64 32`. Mantén la misma clave al rotar despliegues; cambiarla sin volver a conectar las cuentas impide descifrar los tokens existentes.
 
 La aplicación solicita `calendar.events`, sincroniza solo hacia el calendario principal y almacena los tokens de renovación cifrados en cada esquema de usuario. Los eventos privados incluyen nombre del paciente, servicios, valor, lugar, fecha, hora y estado; no se envían notas clínicas ni teléfonos. La interfaz informa qué datos se comparten antes de conectar. La cola se procesa después de guardar cambios y el cron diario existente sirve como respaldo de reintentos, sin sondeo periódico frecuente. Desconectar elimina la credencial local y solicita a Google revocar el permiso; los eventos ya creados se conservan en Google Calendar.
