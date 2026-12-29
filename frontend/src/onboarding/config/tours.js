@@ -137,7 +137,7 @@ const usuarioTours = [
         placement: "bottom"
       },
       {
-        selector: "#btnHeaderTheme",
+        selector: '[data-tour-target="theme"]',
         routeLabel: "Resumen · Preferencias",
         title: "Cambia el tema visual",
         description: "Este botón alterna entre tema claro y oscuro; no cambia tus datos.",
@@ -145,7 +145,7 @@ const usuarioTours = [
         placement: "bottom"
       },
       {
-        selector: "#btnHeaderSync",
+        selector: '[data-tour-target="sync"]',
         routeLabel: "Resumen · Sincronización",
         title: "Comprueba la sincronización",
         description: "El indicador informa si los cambios están sincronizados con tu cuenta.",
@@ -153,7 +153,7 @@ const usuarioTours = [
         placement: "bottom"
       },
       {
-        openSelector: "#btnHeaderBackup",
+        openSelector: '[data-tour-target="backup"]',
         selector: "#btnModalExportJson",
         routeLabel: "Resumen · Respaldo",
         title: "Respalda tus datos",
@@ -190,7 +190,7 @@ const usuarioTours = [
         modal: true
       },
       {
-        selector: "#btnLogout",
+        selector: '[data-tour-target="logout"]',
         routeLabel: "Resumen · Cuenta",
         title: "Cierra sesión al terminar",
         description: "Cerrar sesión sale de la cuenta; no elimina tus registros. No pulses este control durante el recorrido.",
@@ -198,7 +198,7 @@ const usuarioTours = [
         placement: "bottom"
       },
       {
-        selector: "#btnHeaderHelp",
+        selector: '[data-tour-target="help"]',
         routeLabel: "Resumen",
         title: "Ayuda cuando la necesites",
         description: "El centro de ayuda guarda avances y puede repetir recorridos.",
@@ -632,7 +632,7 @@ const usuarioTours = [
     steps: [
       {
         route: "hoy",
-        selector: "#btnHeaderCalendar",
+        selector: '[data-tour-target="calendar"]',
         routeLabel: "Resumen",
         title: "Google Calendar: integración opcional",
         description: "Este botón abre el estado de conexión y las acciones para conectar o sincronizar. La guía solo explica la función; no inicia la autorización ni modifica tus citas.",
@@ -2721,7 +2721,7 @@ const usuarioTours = [
     routeLabel: "Resumen · Respaldo",
     steps: [
       {
-        openSelector: "#btnHeaderBackup",
+        openSelector: '[data-tour-target="backup"]',
         selector: "#btnModalExportJson",
         title: "Exporta una copia",
         description: "El respaldo JSON conserva los datos actuales. Revisamos el control sin descargar archivos.",
@@ -2765,7 +2765,7 @@ const usuarioTours = [
         }
       },
       {
-        selector: "#btnHeaderHelp",
+        selector: '[data-tour-target="help"]',
         routeLabel: "Resumen",
         title: "Ayuda sin riesgo",
         description: "Los recorridos enseñan los controles sin ejecutar acciones ni guardar datos.",
