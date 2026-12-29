@@ -55,6 +55,15 @@ test("admin page provides the shared confirmation dialog mount points", () => {
   assert.match(html, /id="modalSheet"/);
 });
 
+test("admin build precompiles the shared confirmation dialog template", () => {
+  const build = readFileSync(new URL("../../frontend/scripts/build.mjs", import.meta.url), "utf8");
+  const adminTemplates = build.match(
+    /const adminJsPaquete = await paqueteJs\("src\/admin\.js",\s*({[\s\S]*?})\s*\);/
+  )?.[1] || "";
+
+  assert.match(adminTemplates, /["']modal-confirm["']:\s*templatesMapear\["modal-confirm"\]/);
+});
+
 test("the authenticated user name remains visible on narrow screens", () => {
   const css = readFileSync(new URL("../../frontend/assets/css/responsive.css", import.meta.url), "utf8");
   const narrowRule = css.match(/@media \(max-width: 420px\)[\s\S]*?@media \(max-width: 359px\)/)?.[0] || "";

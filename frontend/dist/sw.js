@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
   "./assets/app.8f3f7f9852.css",
   "./assets/app.8343416bd9.js",
   "./assets/admin.143ac75e83.css",
-  "./assets/admin.6dd60edf4b.js"
+  "./assets/admin.e2d78f70ab.js"
 ];
 
 self.addEventListener("install", (event) => {

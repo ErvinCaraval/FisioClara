@@ -294,7 +294,8 @@ async function main() {
     history: templatesMapear.history,
     adminUserActions: templatesMapear.adminUserActions,
     adminUserList: templatesMapear.adminUserList,
-    adminUserDetail: templatesMapear.adminUserDetail
+    adminUserDetail: templatesMapear.adminUserDetail,
+    "modal-confirm": templatesMapear["modal-confirm"]
   });
   const adminJsHash = hashContenido(adminJsPaquete);
   const adminJsRel = `assets/admin.${adminJsHash}.js`;
