@@ -75,9 +75,13 @@ prueba("onboarding muestra bienvenida, tour y centro de ayuda", async ({ page: p
   const faqButton = pagina.locator(".onboarding-help-tab").filter({ hasText: "Preguntas frecuentes" });
   await expect(pagina.locator(".onboarding-help-tab")).toHaveCount(2);
   await expect(guidesView.locator(".onboarding-help-section")).toHaveCount(3);
-  await expect(guidesView.locator("h3").nth(0)).toHaveText("Ayuda para esta pantalla");
+  await expect(guidesView.locator("h3").nth(0)).toHaveText("Ayuda según lo que estás viendo");
   await expect(guidesView.locator("h3").nth(1)).toHaveText("Primeros pasos");
   await expect(guidesView.locator("h3").nth(2)).toHaveText("Guías paso a paso");
+  await expect(guidesView.locator(".onboarding-contextual-current"))
+    .toContainText("Estás en:");
+  await expect(guidesView.locator(".onboarding-contextual-tour-actions"))
+    .toBeVisible();
   await expect(guidesView).toBeVisible();
   await expect(faqView).toBeHidden();
   await faqButton.click();
@@ -1308,7 +1312,7 @@ prueba("el administrador conserva los diez primeros pasos en la aplicación prin
   const guidesView = pagina.locator(".onboarding-help-view-guides");
   const faqView = pagina.locator(".onboarding-help-view-faq");
   await expect(guidesView.locator(".onboarding-help-section")).toHaveCount(3);
-  await expect(guidesView.locator("h3").nth(0)).toHaveText("Ayuda para esta pantalla");
+  await expect(guidesView.locator("h3").nth(0)).toHaveText("Ayuda según lo que estás viendo");
   await expect(guidesView.locator("h3").nth(1)).toHaveText("Primeros pasos");
   await expect(guidesView.locator("h3").nth(2)).toHaveText("Guías paso a paso");
   const tourGroups = guidesView.locator(".onboarding-tour-group");
