@@ -274,7 +274,9 @@ test("los recorridos de primeros pasos no dependen de datos existentes", () => {
   const resumen = obtenerTour("usuario", "resumen");
   assert.ok(resumen?.steps.some((step) => step.selector === "#btnModalRestoreJson"));
   assert.ok(resumen?.steps.some((step) => step.selector === "#btnModalResetData"));
-  assert.ok(resumen?.steps.some((step) => step.selector === "#btnLogout"));
+  assert.ok(resumen?.steps.some(
+    (step) => step.selector === '[data-tour-target="logout"]'
+  ));
 });
 
 test("onboarding usa el servidor como fuente y conserva caché local como fallback", async () => {

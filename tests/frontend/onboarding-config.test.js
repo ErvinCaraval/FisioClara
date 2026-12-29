@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { CHECKLIST } from "../../frontend/src/onboarding/config/checklist.js";
 import { obtenerTours } from "../../frontend/src/onboarding/config/tours.js";
 
@@ -101,4 +104,31 @@ test("los recorridos no activan automáticamente controles de eliminación", () 
       assert.equal(step.openSelector, undefined, `${step.selector} no debe activarse automáticamente`);
     }
   }
+});
+
+test("los recorridos principales usan objetivos estables de encabezado y ayuda", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const template = readFileSync(
+    path.join(testDir, "../../frontend/templates/pages/index.html"),
+    "utf8"
+  );
+  const tours = obtenerTours("usuario").flatMap(({ steps }) => steps);
+  const stableTargets = ["theme", "sync", "logout", "backup", "calendar"];
+
+  for (const target of stableTargets) {
+    assert.match(template, new RegExp(`data-tour-target="${target}"`));
+  }
+
+  for (const target of ["theme", "sync", "logout", "calendar"]) {
+    assert.ok(
+      tours.some(({ selector }) => selector === `[data-tour-target="${target}"]`),
+      `debe existir un recorrido que use el objetivo estable ${target}`
+    );
+  }
+
+  assert.ok(
+    tours.some(
+      ({ openSelector }) => openSelector === '[data-tour-target="backup"]'
+    )
+  );
 });

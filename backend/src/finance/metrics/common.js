@@ -1,7 +1,7 @@
 import { enRango } from "../calendar.js";
 
 /**
- * Determina si un movimiento pertenece al rango por `periodoId` explícito o por fecha.
+ * Determina si uns movimiento pertenece al rango por `periodoId` explícito o por fecha.
  * @param {Object} movimiento Registro con posible `periodoId`.
  * @param {string|null} fecha Fecha efectiva del movimiento.
  * @param {string} inicioISO Inicio inclusivo `YYYY-MM-DD`.
