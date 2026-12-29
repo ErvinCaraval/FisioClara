@@ -49,6 +49,12 @@ test("admin destructive confirmations use the shared dialog system", () => {
   assert.doesNotMatch(source, /window\.confirm/);
 });
 
+test("admin page provides the shared confirmation dialog mount points", () => {
+  const html = readFileSync(new URL("../../frontend/templates/pages/admin.html", import.meta.url), "utf8");
+  assert.match(html, /id="modalBackdrop"/);
+  assert.match(html, /id="modalSheet"/);
+});
+
 test("the authenticated user name remains visible on narrow screens", () => {
   const css = readFileSync(new URL("../../frontend/assets/css/responsive.css", import.meta.url), "utf8");
   const narrowRule = css.match(/@media \(max-width: 420px\)[\s\S]*?@media \(max-width: 359px\)/)?.[0] || "";
